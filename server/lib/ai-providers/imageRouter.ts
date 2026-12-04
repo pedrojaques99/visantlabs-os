@@ -103,7 +103,7 @@ const PROVIDER_SIGNALS = [
 export function isRequestError(error: unknown): boolean {
   const message = (error instanceof Error ? error.message : String(error)).toLowerCase();
   if (PROVIDER_SIGNALS.some((s) => message.includes(s))) return false;
-  if (/(401|402|403|404|429|5dd)/.test(message)) return false;
+  if (/\b(401|402|403|404|429|5\d\d)\b/.test(message)) return false;
   if (message.includes('400') || message.includes('invalid')) return true;
   if (
     message.includes('422') ||

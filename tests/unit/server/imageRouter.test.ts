@@ -195,3 +195,11 @@ describe('imageRouter — fallbacks must honor the request', () => {
     ).rejects.toMatchObject({ code: 'image_generation_unavailable' });
   });
 });
+
+describe('imageRouter — bare HTTP status codes', () => {
+  it('cascades on status-only provider errors even when the body says "invalid"', () => {
+    expect(isRequestError(new Error('Seedream API failed: 404 - invalid endpoint'))).toBe(false);
+    expect(isRequestError(new Error('API failed: 503 - invalid upstream'))).toBe(false);
+    expect(isRequestError(new Error('API failed: 401 - invalid token'))).toBe(false);
+  });
+});

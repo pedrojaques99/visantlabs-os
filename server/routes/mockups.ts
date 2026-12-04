@@ -1289,7 +1289,7 @@ router.post(
             // provider down: retry ONCE with the server key before cascading.
             const m = String(byokErr?.message || '').toLowerCase();
             const isKeyProblem =
-              /(401|403)/.test(m) ||
+              /\b(401|403)\b/.test(m) ||
               /api key|api_key|leaked|permission|unauthorized|forbidden/.test(m);
             if (!key || !isKeyProblem) throw byokErr;
             console.warn(
