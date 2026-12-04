@@ -132,3 +132,66 @@ describe('imageRouter — generateImageWithFallback', () => {
     ).rejects.toThrow(/image_generation_unavailable/);
   });
 });
+
+describe('imageRouter — provider signals beat the "invalid" heuristic', () => {
+  it('cascades on auth / model-not-enabled errors that contain "invalid"', () => {
+    expect(
+      isRequestError(new Error('Invalid BytePlus API key. Please check your BYTEPLUS_API_KEY.'))
+    ).toBe(false);
+    expect(
+      isRequestError(
+        new Error(
+          'Seedream API failed: 404 - {"error":{"code":"InvalidEndpointOrModel.NotFound","message":"The model or endpoint seedream-5-0-260128 does not exist or you do not have access to it."}}'
+        )
+      )
+    ).toBe(false);
+    expect(
+      isRequestError(
+        new Error('{"error":{"code":403,"message":"Your API key was reported as leaked."}}')
+      )
+    ).toBe(false);
+    expect(isRequestError(new Error('429 You have no credits remaining.'))).toBe(false);
+  });
+  it('still stops on real payload errors', () => {
+    expect(isRequestError(new Error('400 invalid_request: prompt too long'))).toBe(true);
+    expect(isRequestError(new Error('Ideogram safety filter triggered'))).toBe(true);
+  });
+});
+
+describe('imageRouter — fallbacks must honor the request', () => {
+  it('never falls back to a model that cannot take the references', () => {
+    const c = buildCandidates({
+      requestedModel: GEMINI_MODELS.IMAGE_PRO,
+      requestedProvider: 'gemini',
+      strategy: 'quality',
+      usableProviders: ALL,
+      refCount: 3,
+    });
+    expect(c[0].model).toBe(GEMINI_MODELS.IMAGE_PRO);
+    expect(c.some((x) => x.provider === 'ideogram')).toBe(false); // 1 ref max
+    expect(c.some((x) => x.provider === 'imagen')).toBe(false); // text-only
+  });
+  it('keeps single-reference-capable fallbacks when there is one reference', () => {
+    const c = buildCandidates({
+      requestedModel: GEMINI_MODELS.IMAGE_PRO,
+      requestedProvider: 'gemini',
+      strategy: 'quality',
+      usableProviders: ALL,
+      refCount: 1,
+    });
+    expect(c.some((x) => x.provider === 'ideogram')).toBe(true);
+  });
+  it('fails with every reason when nothing can honor it', async () => {
+    await expect(
+      generateImageWithFallback({
+        requestedModel: GEMINI_MODELS.IMAGE_PRO,
+        requestedProvider: 'gemini',
+        usableProviders: new Set(['gemini', 'ideogram']),
+        refCount: 3,
+        run: async (cand: ImageCandidate) => {
+          throw new Error(`503 ${cand.model} down`);
+        },
+      })
+    ).rejects.toMatchObject({ code: 'image_generation_unavailable' });
+  });
+});

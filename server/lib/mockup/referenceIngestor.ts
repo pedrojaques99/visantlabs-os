@@ -361,9 +361,9 @@ export async function enrichReference(id: string): Promise<IngestReferenceResult
 
   // 2. Extract dimensions via structured Gemini call
   const apiKey = (
+    process.env.GEMINI_API_KEY ||
     process.env.VITE_GEMINI_API_KEY ||
     process.env.VITE_API_KEY ||
-    process.env.GEMINI_API_KEY ||
     ''
   ).trim();
   const ai = new GoogleGenAI({ apiKey });

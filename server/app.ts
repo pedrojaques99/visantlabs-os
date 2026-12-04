@@ -42,6 +42,7 @@ import analyticsRoutes from './routes/analytics.js';
 import llmsRoutes from './routes/llms.js';
 import appRoutes from './routes/apps.js';
 import referralRoutes from './routes/referral.js';
+import { installProviderAlerts } from './lib/providerAlerts.js';
 import budgetRoutes from './routes/budget.js';
 import visantTemplatesRoutes from './routes/visant-templates.js';
 import workflowRoutes from './routes/workflows.js';
@@ -116,6 +117,8 @@ import {
 } from './lib/mcp-constants.js';
 
 export function createApp() {
+  // Provider outage → e-mail the admins (circuit breaker hook, idempotent).
+  installProviderAlerts();
   const app = express();
   app.set('trust proxy', 1);
 

@@ -241,9 +241,9 @@ export function safeCropFromBox(box: { x0: number; y0: number; x1: number; y1: n
 
 function geminiKey(): string {
   return (
+    process.env.GEMINI_API_KEY ||
     process.env.VITE_GEMINI_API_KEY ||
     process.env.VITE_API_KEY ||
-    process.env.GEMINI_API_KEY ||
     ''
   ).trim();
 }

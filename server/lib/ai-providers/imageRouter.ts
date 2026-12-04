@@ -51,6 +51,10 @@ export interface ImageRouterParams {
   strategy?: FallbackStrategy;
   /** Providers that are usable right now (system env key OR user BYOK present). */
   usableProviders: Set<string>;
+  /** Reference images in the request (excluding the base image). */
+  refCount?: number;
+  /** Request carries a base image (img2img). */
+  hasBaseImage?: boolean;
   /**
    * Runs ONE candidate end-to-end (key resolution + provider dispatch), wrapped
    * by the caller in `withResilience(provider, …)`. Throws on failure.
@@ -65,8 +69,41 @@ export interface ImageRouterParams {
  * provider will not help — re-running the same prompt elsewhere fails the same
  * way (and may even burn credits). Stop and propagate.
  */
+/**
+ * Provider-side signals that must ALWAYS cascade, checked before the payload
+ * heuristics: "Invalid API key" and BytePlus "InvalidEndpointOrModel.NotFound"
+ * contain "invalid" but are the provider's problem (auth / model not enabled /
+ * retired model), not the user's prompt. Treating them as request errors used
+ * to stop the cascade and surface another provider's error to the user.
+ */
+const PROVIDER_SIGNALS = [
+  'api key',
+  'api_key',
+  'apikey',
+  'leaked',
+  'permission',
+  'unauthorized',
+  'forbidden',
+  'credits',
+  'billing',
+  'quota',
+  'not found',
+  'notfound',
+  'does not exist',
+  'not exist',
+  'no access',
+  'not activated',
+  'modelnotopen',
+  'model_not_found',
+  'deprecated',
+  'decommissioned',
+  'organization must be verified',
+];
+
 export function isRequestError(error: unknown): boolean {
   const message = (error instanceof Error ? error.message : String(error)).toLowerCase();
+  if (PROVIDER_SIGNALS.some((s) => message.includes(s))) return false;
+  if (/(401|402|403|404|429|5dd)/.test(message)) return false;
   if (message.includes('400') || message.includes('invalid')) return true;
   if (
     message.includes('422') ||
@@ -119,11 +156,27 @@ export function buildCandidates(params: {
   resolution?: Resolution;
   strategy: FallbackStrategy;
   usableProviders: Set<string>;
+  refCount?: number;
+  hasBaseImage?: boolean;
 }): ImageCandidate[] {
-  const { requestedModel, requestedProvider, resolution, strategy, usableProviders } = params;
+  const {
+    requestedModel,
+    requestedProvider,
+    resolution,
+    strategy,
+    usableProviders,
+    refCount = 0,
+    hasBaseImage = false,
+  } = params;
+
+  // A fallback must be able to honor the request. A model that can't take the
+  // references (or the base image) would silently drop them and return a
+  // plausible-looking but WRONG image — worse than failing, and it still costs.
+  const canHonor = (m: ImageModelEntry) =>
+    m.maxRefImages >= refCount && (!hasBaseImage || m.supportsLogoRef);
 
   const others = IMAGE_MODEL_REGISTRY.filter(
-    (m) => m.id !== requestedModel && usableProviders.has(m.provider)
+    (m) => m.id !== requestedModel && usableProviders.has(m.provider) && canHonor(m)
   );
 
   others.sort((a, b) => {
@@ -144,8 +197,13 @@ export function buildCandidates(params: {
     ...others.map((m) => ({ model: m.id, provider: m.provider })),
   ];
 
-  // Anchor: always have the always-configured default at the end.
-  if (!ordered.some((c) => c.model === DEFAULT_IMAGE_MODEL_ID)) {
+  // Anchor: always have the always-configured default at the end (if it can
+  // honor the request).
+  const defaultEntry = registryByModel.get(DEFAULT_IMAGE_MODEL_ID);
+  if (
+    !ordered.some((c) => c.model === DEFAULT_IMAGE_MODEL_ID) &&
+    (!defaultEntry || canHonor(defaultEntry))
+  ) {
     ordered.push({
       model: DEFAULT_IMAGE_MODEL_ID,
       provider: providerOf(DEFAULT_IMAGE_MODEL_ID, 'gemini'),
@@ -166,6 +224,8 @@ export async function generateImageWithFallback(
     resolution,
     strategy = 'quality',
     usableProviders,
+    refCount,
+    hasBaseImage,
     run,
     log = () => {},
   } = params;
@@ -176,6 +236,8 @@ export async function generateImageWithFallback(
     resolution,
     strategy,
     usableProviders,
+    refCount,
+    hasBaseImage,
   });
 
   const failedAttempts: ImageRouterResult['failedAttempts'] = [];
@@ -208,6 +270,7 @@ export async function generateImageWithFallback(
       // The user's prompt/payload is the problem — no provider will fix it.
       if (isRequestError(error)) {
         log('[imageRouter] request error — not cascading', { ...candidate, error: msg });
+        if (error && typeof error === 'object') (error as any).failedAttempts = failedAttempts;
         throw error;
       }
 
@@ -221,4 +284,21 @@ export async function generateImageWithFallback(
   (err as any).code = 'image_generation_unavailable';
   (err as any).failedAttempts = failedAttempts;
   throw err;
+}
+
+/**
+ * Caller-safe view of the attempts: one line per provider with its real reason,
+ * keys redacted and truncated. Goes into API responses so an agent asking for
+ * gpt-image-2 sees why gpt-image-2 failed, not only the last provider's error.
+ */
+export function summarizeAttempts(
+  attempts: ImageRouterResult['failedAttempts']
+): Array<{ model: string; provider: string; error: string }> {
+  return attempts.map((a) => ({
+    model: a.model,
+    provider: a.provider,
+    error: String(a.error)
+      .replace(/AIza[\w-]{20,}|AQ\.[\w-]{20,}|sk-[\w-]{20,}/g, '[key]')
+      .slice(0, 240),
+  }));
 }

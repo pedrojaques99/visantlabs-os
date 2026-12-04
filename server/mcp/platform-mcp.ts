@@ -348,6 +348,17 @@ import {
 } from '../lib/credits.js';
 import { getBrandQuota } from '../lib/brandQuota.js';
 
+/** One line per failed provider, so the agent sees every real reason. */
+function formatAttempts(attempts: unknown): string {
+  if (!Array.isArray(attempts) || !attempts.length) return '';
+  return (
+    'tried: ' +
+    attempts
+      .map((a: any) => `${a.model} (${a.provider}): ${String(a.error).slice(0, 160)}`)
+      .join(' | ')
+  );
+}
+
 function jsonResponse(data: unknown) {
   const text = JSON.stringify(data, null, 2);
   if (text.length <= MCP_RESULT_MAX_CHARS) {
@@ -1317,7 +1328,14 @@ PREFER imageUrl for the input — every generation tool already returns one, so 
         });
         const result = (await response.json()) as any;
         if (!response.ok) {
-          const detail = [result.error, result.message, result.hint].filter(Boolean).join(' — ');
+          const detail = [
+            result.error,
+            result.message,
+            result.hint,
+            formatAttempts(result.failedAttempts),
+          ]
+            .filter(Boolean)
+            .join(' — ');
           return ERR.internal(detail || `Image generation failed (${response.status})`);
         }
         const quota = await getQuotaMeta(currentUserId);
@@ -1330,6 +1348,7 @@ PREFER imageUrl for the input — every generation tool already returns one, so 
           provider: result.providerUsed ?? null,
           modelRequested: model,
           fellBack: result.fellBack ?? false,
+          failedAttempts: result.failedAttempts ?? [],
           aspectRatio,
           resolutionRequested: resolution,
           // Dimensão medida na imagem que saiu. É o único campo que responde
@@ -1442,7 +1461,14 @@ Example call: { "prompt": "business card on white surface, natural light", "bran
         });
         const result = (await response.json()) as any;
         if (!response.ok) {
-          const detail = [result.error, result.message, result.hint].filter(Boolean).join(' — ');
+          const detail = [
+            result.error,
+            result.message,
+            result.hint,
+            formatAttempts(result.failedAttempts),
+          ]
+            .filter(Boolean)
+            .join(' — ');
           return ERR.internal(detail || `Generation failed (${response.status})`);
         }
         const quota = await getQuotaMeta(currentUserId);
@@ -1455,6 +1481,7 @@ Example call: { "prompt": "business card on white surface, natural light", "bran
           provider: result.providerUsed ?? result.provider ?? provider,
           modelRequested: model,
           fellBack: result.fellBack ?? false,
+          failedAttempts: result.failedAttempts ?? [],
           width: result.width ?? null,
           height: result.height ?? null,
           aspectRatio,
@@ -1574,7 +1601,14 @@ Example call: { "prompt": "business card on white surface, natural light", "bran
         });
         const result = (await response.json()) as any;
         if (!response.ok) {
-          const detail = [result.error, result.message, result.hint].filter(Boolean).join(' — ');
+          const detail = [
+            result.error,
+            result.message,
+            result.hint,
+            formatAttempts(result.failedAttempts),
+          ]
+            .filter(Boolean)
+            .join(' — ');
           return ERR.internal(detail || `Video generation failed (${response.status})`);
         }
         const quota = await getQuotaMeta(currentUserId);
@@ -1795,7 +1829,14 @@ Example call: { "prompt": "business card on white surface, natural light", "bran
         });
         const result = (await response.json()) as any;
         if (!response.ok) {
-          const detail = [result.error, result.message, result.hint].filter(Boolean).join(' — ');
+          const detail = [
+            result.error,
+            result.message,
+            result.hint,
+            formatAttempts(result.failedAttempts),
+          ]
+            .filter(Boolean)
+            .join(' — ');
           return ERR.internal(detail || `Branding generation failed (${response.status})`);
         }
         const quota = await getQuotaMeta(currentUserId);
@@ -4183,7 +4224,14 @@ server can reject a truncated payload instead of returning a broken URL.`,
         });
         const result = await response.json();
         if (!response.ok) {
-          const detail = [result.error, result.message, result.hint].filter(Boolean).join(' — ');
+          const detail = [
+            result.error,
+            result.message,
+            result.hint,
+            formatAttempts(result.failedAttempts),
+          ]
+            .filter(Boolean)
+            .join(' — ');
           return ERR.internal(detail || `Creative generation failed (${response.status})`);
         }
         const quota = await getQuotaMeta(currentUserId);
@@ -4246,7 +4294,14 @@ server can reject a truncated payload instead of returning a broken URL.`,
         });
         const result = (await response.json()) as any;
         if (!response.ok) {
-          const detail = [result.error, result.message, result.hint].filter(Boolean).join(' — ');
+          const detail = [
+            result.error,
+            result.message,
+            result.hint,
+            formatAttempts(result.failedAttempts),
+          ]
+            .filter(Boolean)
+            .join(' — ');
           return ERR.internal(detail || `Render failed (${response.status})`);
         }
 
@@ -5955,6 +6010,61 @@ server can reject a truncated payload instead of returning a broken URL.`,
         });
         if (!res.ok) return ERR.internal(await res.text());
         return jsonResponse(await res.json());
+      } catch (err: any) {
+        return ERR.internal(err.message);
+      }
+    }
+  );
+
+  // ─── Settings: BYOK set / remove ───────────────────────────────────────────
+  // A personal key takes priority over the server key. When it breaks (revoked,
+  // leaked), the owner needs to drop it from the CLI, not hunt for a settings page.
+  const BYOK_PROVIDERS = ['gemini', 'openai', 'seedream'] as const;
+
+  server.tool(
+    'settings-byok-remove',
+    "Remove the user's own API key (BYOK) for a provider. Generation then uses the platform key (and charges credits as usual). Use when a personal key was revoked, leaked or lost access.",
+    { provider: z.enum(BYOK_PROVIDERS).describe('Which provider key to remove.') },
+    { title: 'Remove BYOK Key', destructiveHint: true },
+    async ({ provider }) => {
+      const currentUserId = getMcpUserId();
+      if (!currentUserId) return ERR.auth();
+      const scopeErr = requireScope('write');
+      if (scopeErr) return mcpError('FORBIDDEN', scopeErr);
+      try {
+        const res = await fetch(`${INTERNAL_API_BASE}/api/users/settings/${provider}-api-key`, {
+          method: 'DELETE',
+          headers: { 'x-mcp-user-id': currentUserId },
+        });
+        if (!res.ok) return ERR.internal(await res.text());
+        return jsonResponse({ removed: provider, ...(await res.json().catch(() => ({}))) });
+      } catch (err: any) {
+        return ERR.internal(err.message);
+      }
+    }
+  );
+
+  server.tool(
+    'settings-byok-set',
+    "Save or replace the user's own API key (BYOK) for a provider. The key is encrypted at rest and never returned. It takes priority over the platform key for that provider.",
+    {
+      provider: z.enum(BYOK_PROVIDERS).describe('Which provider this key is for.'),
+      apiKey: z.string().min(20).describe('The provider API key.'),
+    },
+    { title: 'Set BYOK Key', destructiveHint: false },
+    async ({ provider, apiKey }) => {
+      const currentUserId = getMcpUserId();
+      if (!currentUserId) return ERR.auth();
+      const scopeErr = requireScope('write');
+      if (scopeErr) return mcpError('FORBIDDEN', scopeErr);
+      try {
+        const res = await fetch(`${INTERNAL_API_BASE}/api/users/settings/${provider}-api-key`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', 'x-mcp-user-id': currentUserId },
+          body: JSON.stringify({ apiKey }),
+        });
+        if (!res.ok) return ERR.internal(await res.text());
+        return jsonResponse({ saved: provider });
       } catch (err: any) {
         return ERR.internal(err.message);
       }

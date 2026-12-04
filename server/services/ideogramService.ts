@@ -199,7 +199,7 @@ export async function generateIdeogramImage(
         if (styleType) formData.append('style_type', styleType);
         if (typeof seed === 'number') formData.append('seed', String(seed));
 
-        for (const ref of referenceImages!.slice(0, 4)) {
+        for (const ref of referenceImages!.slice(0, 1)) {
           try {
             const refBuffer = await resolveImageToBuffer(ref);
             const refMime = getMimeType(ref);
@@ -370,7 +370,7 @@ export async function remixIdeogramImage(
       if (typeof seed === 'number') formData.append('seed', String(seed));
 
       if (referenceImages?.length) {
-        for (const ref of referenceImages.slice(0, 4)) {
+        for (const ref of referenceImages.slice(0, 1)) {
           try {
             const refBuffer = await resolveImageToBuffer(ref);
             const refMime = getMimeType(ref);
