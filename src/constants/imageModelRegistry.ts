@@ -19,6 +19,12 @@ export interface ImageModelEntry {
   description: string;
   envVar?: string;
   supportsLogoRef: boolean;
+  /**
+   * Max reference images (excluding the base image) this model actually uses.
+   * 0 = text-only. The fallback router skips a model that can't honor the
+   * request's reference count instead of silently dropping references.
+   */
+  maxRefImages: number;
   /** Provider has no system-wide key; the user must supply their own (BYOK) for it to work. */
   requiresByok?: boolean;
 }
@@ -36,6 +42,8 @@ export const IMAGE_MODEL_REGISTRY: ImageModelEntry[] = [
       description: c.description,
       envVar: 'OPENAI_KEY or OPENAI_API_KEY',
       supportsLogoRef: c.supportsImageEdit,
+      // images/edits accepts up to 16 inputs (base included).
+      maxRefImages: c.supportsImageEdit ? 15 : 0,
     };
   }),
 
@@ -49,6 +57,7 @@ export const IMAGE_MODEL_REGISTRY: ImageModelEntry[] = [
       description: `${c.label}: up to ${c.maxRefImages} ref images`,
       envVar: 'GEMINI_API_KEY',
       supportsLogoRef: true,
+      maxRefImages: c.maxRefImages,
     };
   }),
 
@@ -62,6 +71,7 @@ export const IMAGE_MODEL_REGISTRY: ImageModelEntry[] = [
       description: c.description,
       envVar: 'GEMINI_API_KEY',
       supportsLogoRef: false,
+      maxRefImages: 0,
     };
   }),
 
@@ -75,6 +85,7 @@ export const IMAGE_MODEL_REGISTRY: ImageModelEntry[] = [
       description: c.description,
       envVar: 'BYTEPLUS_API_KEY',
       supportsLogoRef: !c.requiresImage,
+      maxRefImages: c.maxRefImages,
       // Seedream has no system fallback key in production — flag it so agents/UIs
       // can warn before selecting it (E2E audit 2026-06-11).
       requiresByok: true,
@@ -91,6 +102,8 @@ export const IMAGE_MODEL_REGISTRY: ImageModelEntry[] = [
       description: c.description,
       envVar: 'IDEOGRAM_API_KEY',
       supportsLogoRef: c.supportsI2I,
+      // Ideogram's character_reference_images accepts ONE image; V4 has no i2i.
+      maxRefImages: c.supportsI2I ? 1 : 0,
     };
   }),
 
@@ -104,6 +117,8 @@ export const IMAGE_MODEL_REGISTRY: ImageModelEntry[] = [
       description: c.description,
       envVar: 'REVE_API_KEY',
       supportsLogoRef: c.supportsEdit,
+      // reveService remix sends at most 6 references.
+      maxRefImages: c.supportsRemix ? 6 : 0,
     };
   }),
 ];

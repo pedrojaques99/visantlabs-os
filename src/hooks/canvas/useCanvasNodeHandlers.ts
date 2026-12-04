@@ -59,7 +59,6 @@ import type { Mockup } from '@/services/mockupApi';
 // ========== IMPORTS - Serviços ==========
 import { detectMimeType } from '@/services/reactFlowService';
 import { subscriptionService } from '@/services/subscriptionService';
-import { generateMergePrompt } from '@/services/geminiService';
 import { mockupApi } from '@/services/mockupApi';
 import { videoApi } from '@/services/videoApi';
 import { extractBrandIdentity } from '@/services/brandIdentityService';

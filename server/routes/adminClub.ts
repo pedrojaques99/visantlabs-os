@@ -160,7 +160,8 @@ export function filtroMembros(scope: Escopo, q: string, produto: string): Record
   if (scope === 'club') e.push(ASSINANTE);
   if (scope === 'compradores') e.push(COMPRADOR);
   if (scope === 'pagantes') e.push({ $or: [ASSINANTE, COMPRADOR] });
-  if (produto) e.push({ 'entitlements.sku': { $regex: `^${escapeRegex(produto)}$`, $options: 'i' } });
+  if (produto)
+    e.push({ 'entitlements.sku': { $regex: `^${escapeRegex(produto)}$`, $options: 'i' } });
   if (q) {
     const rx = { $regex: escapeRegex(q), $options: 'i' };
     e.push({ $or: [{ email: rx }, { name: rx }] });

@@ -451,6 +451,8 @@ token only changes quality.
 - \`payments-usage\` (R) — Usage breakdown
 - \`payments-plans\` (R) — Available plans and pricing
 - \`settings-byok-status\` (R) — BYOK (Bring Your Own Key) status
+- \`settings-byok-set\` (W) — Save/replace own provider key (gemini, openai, seedream)
+- \`settings-byok-remove\` (W) — Remove own provider key (falls back to platform key)
 
 ### OAuth Management
 

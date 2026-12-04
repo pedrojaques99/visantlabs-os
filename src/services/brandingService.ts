@@ -8,33 +8,11 @@ let ai: GoogleGenAI | null = null;
 
 const getAI = (): GoogleGenAI => {
   if (!ai) {
-    // Try process.env first (server-side), then import.meta.env (client-side)
+    // Server only: the browser goes through /branding/generate-step
+    // (brandingStepClient). A VITE_ key ships in the public bundle (leaked 2026-12).
     let apiKey = '';
-
-    // Server-side: check process.env
     if (typeof process !== 'undefined' && process.env) {
-      apiKey = (
-        process.env.GEMINI_API_KEY ||
-        process.env.API_KEY ||
-        process.env.VITE_GEMINI_API_KEY ||
-        process.env.VITE_API_KEY ||
-        ''
-      ).trim();
-    }
-
-    // Client-side: check import.meta.env if not found in process.env
-    if (!apiKey || apiKey === 'undefined' || apiKey.length === 0) {
-      try {
-        if (typeof import.meta !== 'undefined' && import.meta.env) {
-          apiKey = (
-            import.meta.env.VITE_GEMINI_API_KEY ||
-            import.meta.env.VITE_API_KEY ||
-            ''
-          ).trim();
-        }
-      } catch (e) {
-        // Ignore errors accessing import.meta
-      }
+      apiKey = (process.env.GEMINI_API_KEY || process.env.API_KEY || '').trim();
     }
 
     if (!apiKey || apiKey === 'undefined' || apiKey.length === 0) {

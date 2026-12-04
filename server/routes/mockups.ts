@@ -13,7 +13,12 @@ import {
 } from '../../src/services/geminiService.js';
 import { enrichWithCuratedReferences } from '../lib/mockup/referenceEnricher.js';
 import { withResilience } from '../lib/ai-resilience.js';
-import { generateImageWithFallback, type ImageCandidate } from '../lib/ai-providers/imageRouter.js';
+import {
+  generateImageWithFallback,
+  summarizeAttempts,
+  type ImageCandidate,
+} from '../lib/ai-providers/imageRouter.js';
+import { notifyProviderDown } from '../lib/providerAlerts.js';
 import { generateSeedreamImage } from '../services/seedreamService.js';
 import { generateOpenAIImage } from '../services/openaiImageService.js';
 import { generateImagenImage } from '../services/imagenService.js';
@@ -1272,10 +1277,31 @@ router.post(
         resolution: resolution as any,
         strategy: fallbackStrategy,
         usableProviders,
+        refCount: finalReferenceImages?.length ?? 0,
+        hasBaseImage: !!finalBaseImage,
         log: (msg, meta) => console.log(logPrefix, msg, meta || {}),
         run: async (candidate) => {
           const key = await resolveUserKey(candidate.provider);
-          return withResilience(candidate.provider, () => dispatchProvider(candidate, key));
+          try {
+            return await withResilience(candidate.provider, () => dispatchProvider(candidate, key));
+          } catch (byokErr: any) {
+            // A broken personal key (revoked, leaked, no access) must not take the
+            // provider down: retry ONCE with the server key before cascading.
+            const m = String(byokErr?.message || '').toLowerCase();
+            const isKeyProblem =
+              /\b(401|403)\b/.test(m) ||
+              /api key|api_key|leaked|permission|unauthorized|forbidden/.test(m);
+            if (!key || !isKeyProblem) throw byokErr;
+            console.warn(
+              `${logPrefix} [API KEY] BYOK ${candidate.provider} failed — retrying with system key`,
+              byokErr?.message
+            );
+            void notifyProviderDown(candidate.provider, `BYOK key failed: ${byokErr?.message}`, {
+              userId: req.userId,
+              scope: 'byok',
+            });
+            return withResilience(candidate.provider, () => dispatchProvider(candidate, undefined));
+          }
         },
       });
 
@@ -1580,6 +1606,7 @@ router.post(
         modelUsed: effectiveModel,
         providerUsed: effectiveProvider,
         fellBack: routed.fellBack,
+        failedAttempts: summarizeAttempts(routed.failedAttempts),
         creditsDeducted: actualCreditsDeducted,
         creditsRemaining: totalCreditsRemaining,
         isAdmin,
@@ -1776,6 +1803,17 @@ router.post(
           message: msg || 'Image generation failed. Please try again.',
           hint: 'If the issue persists, try a different model.',
         };
+      }
+
+      // Every provider's real reason, not just the last one — otherwise a
+      // gpt-image-2 request reports Seedream's error and nobody knows why.
+      if (Array.isArray(error?.failedAttempts) && error.failedAttempts.length) {
+        errorResponse.failedAttempts = summarizeAttempts(error.failedAttempts);
+      }
+      if (error?.code === 'image_generation_unavailable') {
+        void notifyProviderDown('all-image-providers', msg, {
+          failedAttempts: summarizeAttempts(error.failedAttempts || []),
+        });
       }
 
       console.error(

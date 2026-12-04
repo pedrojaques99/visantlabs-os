@@ -341,7 +341,7 @@
         "email": {
           "type": "string",
           "format": "email",
-          "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
           "description": "Account email."
         },
         "password": {
@@ -361,7 +361,7 @@
         "email": {
           "type": "string",
           "format": "email",
-          "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+          "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
           "description": "User email address."
         },
         "password": {
@@ -2654,14 +2654,7 @@
         },
         "linkedGuidelineId": {
           "description": "Brand guideline ID to link.",
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": ["string", "null"]
         }
       },
       "cost": "free",
@@ -3112,36 +3105,15 @@
         },
         "brandId": {
           "description": "Brand guideline ID to associate.",
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": ["string", "null"]
         },
         "campaignId": {
           "description": "Campaign ID to link this creative to (groups creatives under a campaign).",
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": ["string", "null"]
         },
         "backgroundUrl": {
           "description": "Background image URL.",
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": ["string", "null"]
         },
         "overlay": {
           "description": "Overlay config from creative plan.",
@@ -3160,14 +3132,7 @@
         },
         "thumbnailUrl": {
           "description": "Thumbnail image URL.",
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": ["string", "null"]
         }
       },
       "cost": "free",
@@ -3260,25 +3225,11 @@
         },
         "brandId": {
           "description": "Brand guideline ID to associate.",
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": ["string", "null"]
         },
         "backgroundUrl": {
           "description": "Updated background image URL.",
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": ["string", "null"]
         },
         "overlay": {
           "description": "Updated overlay config.",
@@ -3297,14 +3248,7 @@
         },
         "thumbnailUrl": {
           "description": "Updated thumbnail URL.",
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
+          "type": ["string", "null"]
         }
       },
       "cost": "free",
@@ -3613,7 +3557,7 @@
         "provider": {
           "description": "Provider override. Inferred from model by default.",
           "type": "string",
-          "enum": ["openai", "gemini", "imagen", "seedream", "ideogram", "reve"]
+          "enum": ["openai", "gemini", "seedream", "ideogram", "reve"]
         },
         "aspectRatio": {
           "default": "1:1",
@@ -4393,6 +4337,41 @@
       },
       "cost": "free",
       "category": "references",
+      "auth": true
+    },
+    {
+      "name": "settings-byok-remove",
+      "description": "Remove the user's own API key (BYOK) for a provider. Generation then uses the platform key (and charges credits as usual). Use when a personal key was revoked, leaked or lost access.",
+      "required": ["provider"],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": ["gemini", "openai", "seedream"],
+          "description": "Which provider key to remove."
+        }
+      },
+      "cost": "free",
+      "category": "account",
+      "auth": true
+    },
+    {
+      "name": "settings-byok-set",
+      "description": "Save or replace the user's own API key (BYOK) for a provider. The key is encrypted at rest and never returned. It takes priority over the platform key for that provider.",
+      "required": ["provider", "apiKey"],
+      "properties": {
+        "provider": {
+          "type": "string",
+          "enum": ["gemini", "openai", "seedream"],
+          "description": "Which provider this key is for."
+        },
+        "apiKey": {
+          "type": "string",
+          "minLength": 20,
+          "description": "The provider API key."
+        }
+      },
+      "cost": "free",
+      "category": "account",
       "auth": true
     },
     {
