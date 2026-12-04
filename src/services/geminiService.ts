@@ -39,11 +39,8 @@ const getAI = (apiKey?: string): GoogleGenAI => {
     return undefined;
   };
 
-  const storedKey =
-    getEnvVar('VITE_GEMINI_API_KEY') ||
-    getEnvVar('VITE_API_KEY') ||
-    getEnvVar('GEMINI_API_KEY') ||
-    '';
+  // Server only. A VITE_ key ends up in the public bundle (leaked 2026-12).
+  const storedKey = getEnvVar('GEMINI_API_KEY') || '';
   const currentKey = storedKey.trim();
 
   // Otherwise use cached instance or create from environment
@@ -88,28 +85,8 @@ const getAI = (apiKey?: string): GoogleGenAI => {
   return ai;
 };
 
-export class RateLimitError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'RateLimitError';
-  }
-}
-
-export class ModelOverloadedError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'ModelOverloadedError';
-  }
-}
-
-export class ModelResponseTextError extends Error {
-  modelResponse: string;
-  constructor(modelResponse: string) {
-    super(`MODEL_RESPONSE_TEXT:${modelResponse}`);
-    this.name = 'ModelResponseTextError';
-    this.modelResponse = modelResponse;
-  }
-}
+import { RateLimitError, ModelOverloadedError, ModelResponseTextError } from './aiErrors.js';
+export { RateLimitError, ModelOverloadedError, ModelResponseTextError };
 
 interface RetryOptions {
   maxRetries?: number;

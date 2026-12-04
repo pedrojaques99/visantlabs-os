@@ -1,6 +1,6 @@
 import { authService } from './authService';
 import { trackEvent } from '../utils/analytics';
-import { RateLimitError } from './geminiService';
+import { RateLimitError } from './aiErrors';
 import { toast } from 'sonner';
 import { hasGeminiApiKey } from './userSettingsService';
 

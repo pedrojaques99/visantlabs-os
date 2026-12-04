@@ -60,7 +60,7 @@ export const useCanvasStrategyHandler = ({
 
       try {
         const { generatePersona, generateArchetypes, generateMarketResearch } =
-          await import('@/services/brandingService');
+          await import('@/services/brandingStepClient');
 
         const newStrategyData: any = { ...strategyData.strategyData };
 
@@ -201,7 +201,7 @@ export const useCanvasStrategyHandler = ({
       );
 
       try {
-        const { generateMarketResearch } = await import('@/services/brandingService');
+        const { generateMarketResearch } = await import('@/services/brandingStepClient');
 
         const newStrategyData: any = { ...strategyData.strategyData };
 
@@ -314,7 +314,7 @@ export const useCanvasStrategyHandler = ({
           generateColorPalettes,
           generateVisualElements,
           generateMockupIdeas,
-        } = await import('@/services/brandingService');
+        } = await import('@/services/brandingStepClient');
 
         const newStrategyData: any = { ...strategyData.strategyData };
         const marketResearch = getMarketResearchString(newStrategyData.marketResearch);
@@ -513,7 +513,7 @@ export const useCanvasStrategyHandler = ({
           generateColorPalettes,
           generateVisualElements,
           generateMockupIdeas,
-        } = await import('@/services/brandingService');
+        } = await import('@/services/brandingStepClient');
 
         const newStrategyData: any = { ...strategyData.strategyData };
 

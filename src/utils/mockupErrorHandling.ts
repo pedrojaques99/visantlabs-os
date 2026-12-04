@@ -1,4 +1,4 @@
-import { RateLimitError, ModelOverloadedError } from '@/services/geminiService';
+import { RateLimitError, ModelOverloadedError } from '@/services/aiErrors';
 
 export type TFunction = (key: string, params?: Record<string, string | number>) => string;
 
