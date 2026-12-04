@@ -10,7 +10,10 @@ describe('filtroMembros', () => {
   it('pagantes = assinante ativo OU dono de produto', () => {
     const f = filtroMembros('pagantes', '', '') as any;
     expect(f.$and[0].$or).toEqual([
-      { subscriptionTier: { $in: ['club', 'fundador', 'visantista'] }, subscriptionStatus: 'active' },
+      {
+        subscriptionTier: { $in: ['club', 'fundador', 'visantista'] },
+        subscriptionStatus: 'active',
+      },
       { 'entitlements.0': { $exists: true } },
     ]);
   });
@@ -24,7 +27,14 @@ describe('filtroMembros', () => {
 
   it('all sem filtro de pagante', () => {
     expect(filtroMembros('all', 'pedro', '')).toEqual({
-      $and: [{ $or: [{ email: { $regex: 'pedro', $options: 'i' } }, { name: { $regex: 'pedro', $options: 'i' } }] }],
+      $and: [
+        {
+          $or: [
+            { email: { $regex: 'pedro', $options: 'i' } },
+            { name: { $regex: 'pedro', $options: 'i' } },
+          ],
+        },
+      ],
     });
   });
 });
