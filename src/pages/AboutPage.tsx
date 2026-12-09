@@ -102,8 +102,10 @@ export const AboutPage: React.FC = () => {
       />
       <OrganizationSchema />
 
+      {/* O fundo é escuro fixo (momento de marca). `dark` faz o texto de dentro
+          seguir esse fundo: no tema claro o título virava escuro sobre escuro. */}
       <div
-        className="min-h-screen text-foreground relative overflow-hidden"
+        className="dark min-h-screen text-foreground relative overflow-hidden"
         style={{
           background:
             'linear-gradient(180deg, oklch(0.10 0 0) 0%, oklch(0.145 0 0) 40%, oklch(0.13 0.015 198.6) 100%)',
