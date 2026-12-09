@@ -136,7 +136,7 @@ export const LogoChapter: React.FC<{
       actions={actions}
     >
       {hero && (
-        <ChapterBody bleed>
+        <ChapterBody>
           <figure>
             <LogoPlate
               url={hero.url}
@@ -282,7 +282,7 @@ export const LogoChapter: React.FC<{
       </ChapterBody>
 
       {rest.length > 0 && (
-        <ChapterBody bleed className="mt-20 md:mt-24">
+        <ChapterBody className="mt-20 md:mt-24">
           <h3 className="mb-6 text-sm text-[var(--brand-text)]/60">
             {t('brandbook.logo.variations')}
           </h3>

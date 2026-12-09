@@ -86,59 +86,69 @@ export const CoverChapter: React.FC<CoverProps> = ({
       aria-labelledby="brandbook-cover-title"
       className="scroll-mt-14 pb-20 pt-12 md:pb-28 md:pt-20"
     >
-      <div className="grid grid-cols-12 gap-x-6 gap-y-6">
-        <div className="col-span-12 flex flex-wrap items-center justify-between gap-4">
-          <ChapterNumber number={chapter.number} />
-          {editing && (
-            <ChapterEditControl sections={chapter.sections} actions={actions} onEdit={onEdit} />
-          )}
-        </div>
-        <h1
-          id="brandbook-cover-title"
-          className="col-span-12 break-words text-[clamp(3.25rem,10vw,9rem)] leading-[0.92] tracking-tight"
-          style={HEADING_FONT}
-        >
-          {name || t('publicBrand.namePlaceholder')}
-        </h1>
-        {tagline && (
-          <p className="col-span-12 max-w-[34ch] text-2xl leading-snug text-[var(--brand-text)]/75 md:col-span-9 md:text-3xl">
-            {tagline}
-          </p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <ChapterNumber number={chapter.number} />
+        {editing && (
+          <ChapterEditControl sections={chapter.sections} actions={actions} onEdit={onEdit} />
         )}
       </div>
+      <h1
+        id="brandbook-cover-title"
+        className="mt-6 break-words text-[clamp(3.25rem,10vw,9rem)] leading-[0.92] tracking-tight"
+        style={HEADING_FONT}
+      >
+        {name || t('publicBrand.namePlaceholder')}
+      </h1>
 
-      <div className="mt-16 grid grid-cols-12 items-start gap-x-6 gap-y-10 md:mt-24">
-        {(description || editing) && (
+      {/* Tagline and description read as one paragraph group under the name; the
+          mark sits beside them on its plate. No logo → the text keeps its measure. */}
+      <div className="mt-8 grid grid-cols-12 items-start gap-x-6 gap-y-12 md:mt-12">
+        {(tagline || description || editing) && (
           <div
             className={cn('col-span-12', logoUrl || editing ? 'md:col-span-6' : 'md:col-span-9')}
           >
+            {tagline && (
+              <p className="max-w-[34ch] text-2xl leading-snug text-[var(--brand-text)]/75 md:text-3xl">
+                {tagline}
+              </p>
+            )}
             {description ? (
-              <p className="max-w-[60ch] text-lg leading-relaxed text-[var(--brand-text)]/80 md:text-xl">
+              <p
+                className={cn(
+                  'max-w-[60ch] text-lg leading-relaxed text-[var(--brand-text)]/80 md:text-xl',
+                  tagline && 'mt-6 md:mt-8'
+                )}
+              >
                 {description}
               </p>
             ) : (
-              editing && <AddSlot section="identity" onAdd={() => onEdit('identity')} />
+              editing && (
+                <div className={cn(tagline && 'mt-6 md:mt-8')}>
+                  <AddSlot section="identity" onAdd={() => onEdit('identity')} />
+                </div>
+              )
             )}
           </div>
         )}
-        {/* No description: the mark takes the opening column, no empty half-page. */}
-        <div
-          className={cn(
-            'col-span-12',
-            description || editing ? 'md:col-span-5 md:col-start-8' : 'md:col-span-7'
-          )}
-        >
-          {logoUrl ? (
-            <LogoPlate
-              url={logoUrl}
-              alt={name}
-              className="aspect-[4/3] w-full p-[14%]"
-              imgClassName="h-full w-full"
-            />
-          ) : (
-            editing && <AddSlot section="logos" onAdd={() => onEdit('logos')} />
-          )}
-        </div>
+        {(logoUrl || editing) && (
+          <div
+            className={cn(
+              'col-span-12',
+              tagline || description || editing ? 'md:col-span-5 md:col-start-8' : 'md:col-span-7'
+            )}
+          >
+            {logoUrl ? (
+              <LogoPlate
+                url={logoUrl}
+                alt={name}
+                className="aspect-[4/3] w-full p-[14%]"
+                imgClassName="h-full w-full"
+              />
+            ) : (
+              <AddSlot section="logos" onAdd={() => onEdit('logos')} />
+            )}
+          </div>
+        )}
       </div>
 
       {colors.length > 0 && (
@@ -265,9 +275,9 @@ export const BackCover: React.FC<{
   const tagline = g.identity?.tagline || g.tagline;
   return (
     <footer className="border-t border-[var(--brand-text)]/10 pb-16 pt-20 md:pb-20 md:pt-28">
-      <div className="grid grid-cols-12 gap-x-6 gap-y-10">
-        <ChapterNumber number="" className="col-span-12 md:col-span-2 md:pt-4" />
-        <div className="col-span-12 md:col-span-10">
+      <div>
+        <ChapterNumber number="" className="mb-5 md:mb-6" />
+        <div>
           <p className="text-4xl leading-[1.02] tracking-tight md:text-6xl" style={HEADING_FONT}>
             {name}
           </p>

@@ -8615,7 +8615,6 @@
   "brandView": {
     "identity": "Identidade",
     "tagline": "Tagline",
-    "descriptionPlaceholder": "O que a marca é, em uma ou duas frases…",
     "taglinePlaceholder": "Tagline…",
     "coreMessage": "Mensagem central",
     "product": "Produto",
@@ -8627,26 +8626,16 @@
     "tension": "Tensão",
     "promise": "Promessa",
     "archetypes": "Arquétipos",
-    "details": "Ver detalhes",
-    "hideDetails": "Esconder",
     "personas": "Personas",
-    "persona": "Persona",
-    "theBrand": "a marca",
-    "photo": "Foto:",
     "desires": "O que deseja",
-    "desiresQuestion": "O que sente ao ser atendido por {brand}?",
     "painPoints": "Dores e atritos",
     "voice": "Tom de voz",
     "copyExamples": "Exemplos de copy",
     "copyHex": "Copiar {hex}",
-    "usagePct": "{pct}% de uso",
     "untitled": "Sem nome",
     "copied": "{hex} copiado",
     "colors": "Cores",
     "typography": "Tipografia",
-    "pangram": "Zebras caolhas de Java querem passar fax para moçambicanos.",
-    "fontStyle": "Estilo",
-    "baseSize": "Tamanho base",
     "copiedPng": "Copiado como PNG",
     "copyImageFailed": "Não foi possível copiar a imagem",
     "copiedSvg": "Código SVG copiado",
@@ -10000,7 +9989,23 @@
       "cmykApprox": "CMYK (aprox.)",
       "black": "Preto",
       "white": "Branco",
-      "ruleNoUsage": "A cor principal puxa a fila. As outras acompanham."
+      "ruleNoUsage": "A cor principal puxa a fila. As outras acompanham.",
+      "role": {
+        "primary": "Primária",
+        "secondary": "Secundária",
+        "tertiary": "Terciária",
+        "accent": "Destaque",
+        "background": "Fundo",
+        "surface": "Superfície",
+        "text": "Texto",
+        "neutral": "Neutra",
+        "muted": "Apagada",
+        "border": "Borda",
+        "success": "Sucesso",
+        "warning": "Alerta",
+        "error": "Erro",
+        "info": "Informação"
+      }
     },
     "type": {
       "rule": "Uma fonte pra título, outra pra leitura. A hierarquia fica na escala abaixo.",
@@ -10015,7 +10020,17 @@
         "body": "Texto",
         "caption": "Legenda"
       },
-      "weights": "Pesos"
+      "weights": "Pesos",
+      "role": {
+        "heading": "Título",
+        "body": "Texto",
+        "display": "Display",
+        "subheading": "Subtítulo",
+        "caption": "Legenda",
+        "accent": "Destaque",
+        "mono": "Monoespaçada",
+        "ui": "Interface"
+      }
     },
     "voice": {
       "rule": "Como a marca fala: o que diz, como diz e o que nunca diz.",

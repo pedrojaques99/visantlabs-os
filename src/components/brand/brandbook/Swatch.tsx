@@ -47,6 +47,19 @@ function useCopy() {
   return { copied, copy };
 }
 
+/**
+ * Data roles are stored in English (`primary`, `background`…). Known ones get
+ * the reader's language; anything custom is shown as the author wrote it.
+ */
+export function roleLabel(
+  role: string | undefined,
+  tOr: (key: string, fallback: string) => string
+): string {
+  const raw = role?.trim();
+  if (!raw) return '';
+  return tOr(`brandbook.colors.role.${raw.toLowerCase()}`, raw);
+}
+
 const focusRing =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--brand-bg)]';
 
@@ -57,7 +70,7 @@ export const Swatch: React.FC<SwatchProps> = ({
   grow,
   className,
 }) => {
-  const { t } = useTranslation();
+  const { t, tOr } = useTranslation();
   const { copied, copy } = useCopy();
   const hex = normalizeHex(color.hex);
   if (!hex) return null;
@@ -131,7 +144,7 @@ export const Swatch: React.FC<SwatchProps> = ({
         className="flex aspect-[4/3] flex-col justify-between rounded-md p-5 ring-1 ring-inset ring-[var(--brand-text)]/10"
         style={{ backgroundColor: hex, color: ink }}
       >
-        <span className="text-xs opacity-80">{color.role || ' '}</span>
+        <span className="text-xs opacity-80">{roleLabel(color.role, tOr) || ' '}</span>
         <span className="text-xl font-medium leading-tight md:text-2xl">
           {color.name || spec.hex}
         </span>

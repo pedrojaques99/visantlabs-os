@@ -34,12 +34,23 @@ export function weightOfStyle(style?: string): number | undefined {
   return STYLE_WEIGHT[style.toLowerCase().replace(/[\s-]/g, '')];
 }
 
+/** Roles are stored in English (`heading`, `body`); custom ones show as written. */
+export function fontRoleLabel(
+  role: string | undefined,
+  tOr: (key: string, fallback: string) => string
+): string {
+  const raw = role?.trim();
+  if (!raw) return '';
+  return tOr(`brandbook.type.role.${raw.toLowerCase()}`, raw);
+}
+
 export const TypeSpecimen: React.FC<{
   font: BrandGuidelineTypography;
   className?: string;
 }> = ({ font, className }) => {
-  const { t } = useTranslation();
+  const { t, tOr } = useTranslation();
   const family = fontFamilyOf(font) || '';
+  const role = fontRoleLabel(font.role, tOr);
   useGoogleFonts(family ? [family] : []);
   const stack = fontStack(family);
   const declared = [
@@ -66,7 +77,7 @@ export const TypeSpecimen: React.FC<{
             {family}
           </h3>
           <p className="text-sm text-[var(--brand-text)]/60">
-            {[font.role, font.style].filter(Boolean).join(' · ')}
+            {[role, font.style].filter(Boolean).join(' · ')}
           </p>
         </div>
       </div>

@@ -8,7 +8,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import type { BrandGuideline, BrandGuidelineTypography } from '@/lib/figma-types';
 import { fontFamilyOf, fontStack } from '@/components/brand/brand-shared-config';
 import { Chapter, ChapterBody, SubBlock } from './Chapter';
-import { TypeSpecimen, weightOfStyle } from './TypeSpecimen';
+import { TypeSpecimen, fontRoleLabel, weightOfStyle } from './TypeSpecimen';
 import type { BrandEditorSection, VisibleChapter } from './chapters';
 
 const SUGGESTED: Array<{ key: string; size: number; heading: boolean }> = [
@@ -28,7 +28,7 @@ export const TypeChapter: React.FC<{
   editing: boolean;
   onEdit: (section: BrandEditorSection) => void;
 }> = ({ guideline, chapter, editing, onEdit }) => {
-  const { t } = useTranslation();
+  const { t, tOr } = useTranslation();
   const fonts = (guideline.typography || []).filter((f) => fontFamilyOf(f));
   const headingFont = fonts.find((f) => isHeadingRole(f.role)) || fonts[0];
   const bodyFont = fonts.find((f) => !isHeadingRole(f.role)) || fonts[fonts.length - 1];
@@ -43,7 +43,12 @@ export const TypeChapter: React.FC<{
   }> = declared.length
     ? [...declared]
         .sort((a, b) => (b.size ?? 0) - (a.size ?? 0))
-        .map((f) => ({ label: f.role, size: f.size as number, font: f, lineHeight: f.lineHeight }))
+        .map((f) => ({
+          label: fontRoleLabel(f.role, tOr),
+          size: f.size as number,
+          font: f,
+          lineHeight: f.lineHeight,
+        }))
     : SUGGESTED.map((s) => ({
         label: t(`brandbook.type.scale.${s.key}`),
         size: s.size,
@@ -58,7 +63,7 @@ export const TypeChapter: React.FC<{
       editing={editing}
       onEdit={onEdit}
     >
-      <ChapterBody bleed>
+      <ChapterBody>
         <div className="flex flex-col gap-20 md:gap-28">
           {fonts.map((f, i) => (
             <TypeSpecimen key={`${fontFamilyOf(f)}-${i}`} font={f} />

@@ -148,30 +148,25 @@ export const Chapter: React.FC<ChapterProps> = ({
         className
       )}
     >
-      <header className="mb-12 grid grid-cols-12 gap-x-6 gap-y-4 md:mb-16">
-        <ChapterNumber
-          number={chapter.number}
-          className="col-span-12 self-start md:col-span-2 md:pt-5"
-        />
-        <div className="col-span-12 md:col-span-10">
-          <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
-            <h2
-              id={headingId}
-              className="min-w-0 text-4xl leading-[1.02] tracking-tight md:text-6xl"
-              style={HEADING_FONT}
-            >
-              {title}
-            </h2>
-            {editing && !chapter.empty && (
-              <ChapterEditControl sections={chapter.sections} actions={actions} onEdit={onEdit} />
-            )}
-          </div>
-          {rule && !chapter.empty && (
-            <p className="mt-5 max-w-[68ch] text-base leading-relaxed text-[var(--brand-text)]/70 md:text-lg">
-              {rule}
-            </p>
+      <header className="mb-12 md:mb-16">
+        <ChapterNumber number={chapter.number} className="mb-5 md:mb-6" />
+        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+          <h2
+            id={headingId}
+            className="min-w-0 text-4xl leading-[1.02] tracking-tight md:text-6xl"
+            style={HEADING_FONT}
+          >
+            {title}
+          </h2>
+          {editing && !chapter.empty && (
+            <ChapterEditControl sections={chapter.sections} actions={actions} onEdit={onEdit} />
           )}
         </div>
+        {rule && !chapter.empty && (
+          <p className="mt-5 max-w-[68ch] text-base leading-relaxed text-[var(--brand-text)]/70 md:text-lg">
+            {rule}
+          </p>
+        )}
       </header>
       {chapter.empty ? (
         <ChapterBody>
@@ -197,17 +192,18 @@ export const Chapter: React.FC<ChapterProps> = ({
   );
 };
 
-/** Content column aligned with the chapter title; `bleed` spans the full grid. */
+/**
+ * Chapter content. Every block of every chapter starts on the same left edge as
+ * the chapter number and title — one column, no indented sub-grid. Reading
+ * measure is held by each block's own max-width (ch), never by a column offset.
+ * A body whose blocks all rendered nothing collapses (`empty:hidden`), margin
+ * included.
+ */
 export const ChapterBody: React.FC<{
-  bleed?: boolean;
   className?: string;
   children: React.ReactNode;
-}> = ({ bleed, className, children }) => (
-  <div className="grid grid-cols-12 gap-x-6">
-    <div className={cn('col-span-12', !bleed && 'md:col-span-10 md:col-start-3', className)}>
-      {children}
-    </div>
-  </div>
+}> = ({ className, children }) => (
+  <div className={cn('min-w-0 empty:hidden', className)}>{children}</div>
 );
 
 /**

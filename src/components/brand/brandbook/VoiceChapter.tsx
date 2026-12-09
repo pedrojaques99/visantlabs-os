@@ -31,7 +31,7 @@ export const VoiceChapter: React.FC<{
   editing: boolean;
   onEdit: (section: BrandEditorSection) => void;
 }> = ({ guideline, chapter, editing, onEdit }) => {
-  const { t } = useTranslation();
+  const { t, tOr } = useTranslation();
   const gl = guideline.guidelines || {};
   const st = guideline.strategy || {};
   const archetypes = st.archetypes || [];
@@ -82,7 +82,7 @@ export const VoiceChapter: React.FC<{
                 </h4>
                 {a.role && (
                   <p className="mt-1 text-sm text-[var(--brand-text)]/60">
-                    {t(`brandbook.voice.archetypeRole.${a.role}`)}
+                    {tOr(`brandbook.voice.archetypeRole.${a.role}`, a.role)}
                   </p>
                 )}
                 {a.description && (

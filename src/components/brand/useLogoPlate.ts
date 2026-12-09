@@ -84,10 +84,15 @@ export function useLogoPlate(url?: string | null): LogoPlate {
   return plate;
 }
 
-/** Plate surface classes (fixed light/dark — independent of the page theme). */
+/**
+ * Plate surface classes (fixed light/dark — independent of the page theme).
+ * The plate must read as a plate on a page of its own tone too: the dark one
+ * sits a step above near-black canvases (not below them) with a hairline that
+ * still shows there; the light one keeps an edge on white pages.
+ */
 export const LOGO_PLATE_CLASS: Record<LogoPlate, string> = {
-  light: 'bg-white border-black/5',
-  dark: 'bg-neutral-950 border-white/10',
+  light: 'bg-white border-black/[0.12]',
+  dark: 'bg-neutral-900 border-white/[0.16]',
   neutral: 'border-[var(--brand-text)]/10',
 };
 

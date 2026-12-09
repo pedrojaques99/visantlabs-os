@@ -108,7 +108,7 @@ export const ImageryChapter: React.FC<{
       </ChapterBody>
 
       {images.length > 0 ? (
-        <ChapterBody bleed>
+        <ChapterBody>
           <Masonry
             items={images}
             breakpoints={{ base: 1, sm: 2, lg: 2, xl: 3 }}
@@ -148,7 +148,7 @@ export const ImageryChapter: React.FC<{
           editing={false}
           onEdit={onEdit}
         >
-          <ul className="grid max-w-[68ch] gap-1">
+          <ul className="-mx-2 grid max-w-[calc(68ch+1rem)] gap-1">
             {files.map((f) => (
               <li key={f.id}>
                 <button

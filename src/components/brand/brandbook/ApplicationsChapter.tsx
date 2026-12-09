@@ -120,7 +120,7 @@ export const ApplicationsChapter: React.FC<{
       onEdit={onEdit}
       actions={actions}
     >
-      <ChapterBody bleed>
+      <ChapterBody>
         <Masonry
           items={list}
           breakpoints={{ base: 1, sm: 1, lg: 2, xl: 2 }}

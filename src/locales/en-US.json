@@ -8615,7 +8615,6 @@
   "brandView": {
     "identity": "Identity",
     "tagline": "Tagline",
-    "descriptionPlaceholder": "What the brand is, in one or two lines…",
     "taglinePlaceholder": "Tagline…",
     "coreMessage": "Core message",
     "product": "Product",
@@ -8627,26 +8626,16 @@
     "tension": "Tension",
     "promise": "Promise",
     "archetypes": "Archetypes",
-    "details": "Details",
-    "hideDetails": "Hide",
     "personas": "Personas",
-    "persona": "Persona",
-    "theBrand": "the brand",
-    "photo": "Photo:",
     "desires": "What they want",
-    "desiresQuestion": "How does it feel to be served by {brand}?",
     "painPoints": "Pains and friction",
     "voice": "Tone of voice",
     "copyExamples": "Copy examples",
     "copyHex": "Copy {hex}",
-    "usagePct": "{pct}% usage",
     "untitled": "Untitled",
     "copied": "Copied {hex}",
     "colors": "Colors",
     "typography": "Typography",
-    "pangram": "The quick brown fox jumps over the lazy dog.",
-    "fontStyle": "Style",
-    "baseSize": "Base size",
     "copiedPng": "Copied as PNG",
     "copyImageFailed": "Couldn't copy the image",
     "copiedSvg": "SVG code copied",
@@ -10000,7 +9989,23 @@
       "cmykApprox": "CMYK (approx.)",
       "black": "Black",
       "white": "White",
-      "ruleNoUsage": "Lead with the primary color. The others support it."
+      "ruleNoUsage": "Lead with the primary color. The others support it.",
+      "role": {
+        "primary": "Primary",
+        "secondary": "Secondary",
+        "tertiary": "Tertiary",
+        "accent": "Accent",
+        "background": "Background",
+        "surface": "Surface",
+        "text": "Text",
+        "neutral": "Neutral",
+        "muted": "Muted",
+        "border": "Border",
+        "success": "Success",
+        "warning": "Warning",
+        "error": "Error",
+        "info": "Info"
+      }
     },
     "type": {
       "rule": "One face for headings, one for reading. Keep the hierarchy to the scale below.",
@@ -10015,7 +10020,17 @@
         "body": "Body",
         "caption": "Caption"
       },
-      "weights": "Weights"
+      "weights": "Weights",
+      "role": {
+        "heading": "Heading",
+        "body": "Body",
+        "display": "Display",
+        "subheading": "Subheading",
+        "caption": "Caption",
+        "accent": "Accent",
+        "mono": "Monospace",
+        "ui": "Interface"
+      }
     },
     "voice": {
       "rule": "How the brand talks: what it says, how it says it, and what it never says.",

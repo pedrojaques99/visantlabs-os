@@ -68,7 +68,7 @@ export const ColorChapter: React.FC<{
       editing={editing}
       onEdit={onEdit}
     >
-      <ChapterBody bleed>
+      <ChapterBody>
         <div className="grid grid-cols-1 gap-x-6 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">
           {colors.map((c, i) => (
             <Swatch key={`${c.hex}-${i}`} color={c} variant="spec" />
