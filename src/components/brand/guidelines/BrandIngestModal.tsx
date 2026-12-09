@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { Swatch } from '@/components/brand/brandbook/Swatch';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Modal } from '@/components/ui/Modal';
 import { Button } from '@/components/ui/button';
@@ -14,16 +15,17 @@ import { FlyingPaperLoader } from '@/components/ui/FlyingPaperLoader';
 import { BrandIngestDropZone } from './BrandIngestDropZone';
 import { useTranslation } from '@/hooks/useTranslation';
 // ─── Section order ────────────────────────────────────────────────────────────
-const SECTION_ORDER: Array<{ key: FigCategory; label: string }> = [
-  { key: 'colors', label: 'Colors' },
-  { key: 'typography', label: 'Typography' },
-  { key: 'borders', label: 'Borders' },
-  { key: 'radii', label: 'Border Radius' },
-  { key: 'shadows', label: 'Shadows' },
-  { key: 'gradients', label: 'Gradients' },
-  { key: 'strategy', label: 'Brand Copy' },
-  { key: 'components', label: 'Components' },
-  { key: 'images', label: 'Assets' },
+// Labels resolve through i18n: `brandIngest.section.<key>`.
+const SECTION_ORDER: Array<{ key: FigCategory }> = [
+  { key: 'colors' },
+  { key: 'typography' },
+  { key: 'borders' },
+  { key: 'radii' },
+  { key: 'shadows' },
+  { key: 'gradients' },
+  { key: 'strategy' },
+  { key: 'components' },
+  { key: 'images' },
 ];
 
 // ─── Item selection state ─────────────────────────────────────────────────────
@@ -43,10 +45,10 @@ function getItems(state: FigStreamState, key: FigCategory): any[] {
     const s = state.strategy;
     if (!s) return [];
     return [
-      s.tagline && { label: 'Tagline', value: s.tagline, field: 'tagline' },
-      s.manifesto && { label: 'Manifesto', value: s.manifesto, field: 'manifesto' },
-      s.description && { label: 'Description', value: s.description, field: 'description' },
-      ...(s.claims || []).map((c) => ({ label: 'Claim', value: c, field: 'claim' })),
+      s.tagline && { value: s.tagline, field: 'tagline' },
+      s.manifesto && { value: s.manifesto, field: 'manifesto' },
+      s.description && { value: s.description, field: 'description' },
+      ...(s.claims || []).map((c) => ({ value: c, field: 'claim' })),
     ].filter(Boolean);
   }
   if (key === 'typography') {
@@ -148,10 +150,7 @@ const ColorsSection: React.FC<{ data: any[]; sel: Set<number>; toggle: (i: numbe
   <div className="grid grid-cols-2 gap-0.5">
     {data.map((c, i) => (
       <ItemCheck key={i} checked={sel.has(i)} onToggle={() => toggle(i)} dim>
-        <div
-          className="w-5 h-5 rounded border border-border flex-shrink-0"
-          style={{ backgroundColor: c.hex }}
-        />
+        <Swatch color={c} variant="dot" size={20} className="rounded ring-border" />
         <span className="text-xs text-neutral-300 truncate">{c.name || c.hex}</span>
         <span className="text-2xs font-mono text-neutral-600 ml-auto">{c.hex}</span>
       </ItemCheck>
@@ -263,16 +262,21 @@ const StrategySection: React.FC<{
   items: any[];
   sel: Set<number>;
   toggle: (i: number) => void;
-}> = ({ items, sel, toggle }) => (
-  <div className="space-y-0">
-    {items.map((item, i) => (
-      <ItemCheck key={i} checked={sel.has(i)} onToggle={() => toggle(i)} dim>
-        <span className="text-2xs font-mono text-neutral-600 flex-shrink-0 w-16">{item.label}</span>
-        <span className="text-xs text-neutral-400 truncate italic">"{item.value}"</span>
-      </ItemCheck>
-    ))}
-  </div>
-);
+}> = ({ items, sel, toggle }) => {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-0">
+      {items.map((item, i) => (
+        <ItemCheck key={i} checked={sel.has(i)} onToggle={() => toggle(i)} dim>
+          <span className="text-2xs text-neutral-600 flex-shrink-0 w-16">
+            {t(`brandIngest.field.${item.field}`)}
+          </span>
+          <span className="text-xs text-neutral-400 truncate italic">"{item.value}"</span>
+        </ItemCheck>
+      ))}
+    </div>
+  );
+};
 
 const ComponentsSection: React.FC<{
   data: any[];
@@ -405,7 +409,7 @@ export const BrandIngestModal: React.FC<BrandIngestModalProps> = ({
     setApplying(true);
     try {
       if (!guideline.id) {
-        toast.error('Guideline ID missing');
+        toast.error(t('brandIngest.missingId'));
         return;
       }
       const payload: any = { replace: mode === 'replace', source };
@@ -507,11 +511,11 @@ export const BrandIngestModal: React.FC<BrandIngestModalProps> = ({
         );
       });
 
-      toast.success('Brand tokens applied');
+      toast.success(t('brandIngest.applied'));
       onSuccess();
     } catch (err: any) {
       console.error('[apply-fig] error', err);
-      toast.error(err?.message || 'Failed to apply');
+      toast.error(err?.message || t('brandIngest.applyFailed'));
     } finally {
       setApplying(false);
     }
@@ -637,7 +641,7 @@ export const BrandIngestModal: React.FC<BrandIngestModalProps> = ({
             exit={{ opacity: 0, scale: 0.95 }}
             transition={{ duration: 0.4 }}
           >
-            <FlyingPaperLoader label={state.statusMessage || 'Extracting brand tokens…'} />
+            <FlyingPaperLoader label={state.statusMessage || t('brandIngest.extracting')} />
           </motion.div>
         )}
 
@@ -654,7 +658,8 @@ export const BrandIngestModal: React.FC<BrandIngestModalProps> = ({
               <p className="text-sm text-destructive py-4 text-center">{state.error}</p>
             )}
 
-            {SECTION_ORDER.map(({ key, label }) => {
+            {SECTION_ORDER.map(({ key }) => {
+              const label = t(`brandIngest.section.${key}`);
               const items = getItems(state, key);
               const content = renderContent(key);
               const isLoading = isStreaming && !items.length;
@@ -694,10 +699,10 @@ export const BrandIngestModal: React.FC<BrandIngestModalProps> = ({
                 animate={{ opacity: 0.3 }}
                 transition={{ duration: 0.5 }}
               >
-                {SECTION_ORDER.slice(totalLoaded, totalLoaded + 2).map(({ key, label }) => (
+                {SECTION_ORDER.slice(totalLoaded, totalLoaded + 2).map(({ key }) => (
                   <SectionShell
                     key={key}
-                    label={label}
+                    label={t(`brandIngest.section.${key}`)}
                     loading
                     allChecked={false}
                     someChecked={false}

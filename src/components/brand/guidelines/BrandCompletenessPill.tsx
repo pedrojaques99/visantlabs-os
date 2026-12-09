@@ -6,6 +6,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
@@ -17,9 +18,18 @@ import { BrandHealthDialog } from './BrandHealthDialog';
 
 interface BrandCompletenessPillProps {
   guideline: BrandGuideline;
+  /** Opens the editor that fixes a gap (rule.id). Without it the list is read-only. */
+  onOpenGap?: (ruleId: string) => void;
 }
 
-export const BrandCompletenessPill: React.FC<BrandCompletenessPillProps> = ({ guideline }) => {
+/**
+ * The brand's single quality meter: "N pendências", each one a link to the
+ * editor that resolves it, plus the deeper AI audit at the bottom.
+ */
+export const BrandCompletenessPill: React.FC<BrandCompletenessPillProps> = ({
+  guideline,
+  onOpenGap,
+}) => {
   const { t, tOr } = useTranslation();
   // Leitura neutra: o número já diz o quanto falta; semáforo vermelho/verde
   // transformava "marca em construção" em alarme.
@@ -52,7 +62,7 @@ export const BrandCompletenessPill: React.FC<BrandCompletenessPillProps> = ({ gu
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className="flex items-center gap-1.5 h-8 px-2.5 rounded-full border border-border bg-muted/40 text-2xs font-medium text-foreground transition-colors hover:bg-muted"
+            className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs text-[var(--brand-text)]/80 transition-colors duration-150 ease-out hover:bg-[var(--brand-text)]/[0.06] hover:text-[var(--brand-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
             aria-label={t('brandGuidelines.readiness.aria', { score: report.score })}
           >
             <span>
@@ -87,9 +97,9 @@ export const BrandCompletenessPill: React.FC<BrandCompletenessPillProps> = ({ gu
                 {t('brandGuidelines.completenessAllSet')}
               </div>
             ) : (
-              <ul className="flex flex-col">
-                {report.missing.map((rule) => (
-                  <li key={rule.id} className="px-2 py-2 rounded-md">
+              <ul className="flex flex-col" role={onOpenGap ? 'none' : undefined}>
+                {report.missing.map((rule) => {
+                  const body = (
                     <div className="flex items-start gap-2.5">
                       <span
                         className="mt-[7px] w-1 h-1 rounded-full shrink-0 bg-muted-foreground"
@@ -106,8 +116,21 @@ export const BrandCompletenessPill: React.FC<BrandCompletenessPillProps> = ({ gu
                         )}
                       </div>
                     </div>
-                  </li>
-                ))}
+                  );
+                  return onOpenGap ? (
+                    <DropdownMenuItem
+                      key={rule.id}
+                      onSelect={() => onOpenGap(rule.id)}
+                      className="cursor-pointer px-2 py-2 rounded-md"
+                    >
+                      {body}
+                    </DropdownMenuItem>
+                  ) : (
+                    <li key={rule.id} className="px-2 py-2 rounded-md">
+                      {body}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>

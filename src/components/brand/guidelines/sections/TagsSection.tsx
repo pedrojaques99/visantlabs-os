@@ -17,7 +17,7 @@ type Editing = { cat: string; idx: number } | null;
 
 export const TagsSection: React.FC<TagsSectionProps> = ({ guideline, onUpdate, span }) => {
   const { t } = useTranslation();
-  // No local tags state — derive from guideline prop (draft via GuidelineDetail)
+  // No local tags state — derive from guideline prop (the editor draft)
   const tags = guideline.tags || {};
 
   // UI-only state

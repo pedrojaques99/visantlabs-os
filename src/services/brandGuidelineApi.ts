@@ -731,10 +731,13 @@ export const brandGuidelineApi = {
     return response.json();
   },
 
+  /** `countView` marks the visit's first load — only that one counts as a page view. */
   async getPublic(
-    slug: string
+    slug: string,
+    countView?: boolean
   ): Promise<{ guideline: BrandGuideline; canEdit: boolean; isOwner: boolean }> {
-    const response = await fetch(`${API_BASE_URL}/brand-guidelines/public/${slug}`, {
+    const qs = countView ? '?view=1' : '';
+    const response = await fetch(`${API_BASE_URL}/brand-guidelines/public/${slug}${qs}`, {
       headers: getAuthHeaders(),
     });
 

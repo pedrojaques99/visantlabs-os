@@ -4659,7 +4659,12 @@
       "nearDuplicate": "Looks similar to \"{label}\", added anyway",
       "anExistingAsset": "an existing asset",
       "selectedCount": "{count} selected",
-      "rename": "Rename"
+      "rename": "Rename",
+      "renamed": "Asset renamed",
+      "renameFailed": "Couldn't rename the asset",
+      "renamePrompt": "New name for the asset:",
+      "categoryFailed": "Couldn't change the category",
+      "tag": "Tag"
     },
     "modelSelection": "0. Model_selection_",
     "modelSelectionDescription": "Choose your AI model for generation.",
@@ -7742,26 +7747,12 @@
   "public": {
     "brand": {
       "guideline": {
-        "visant_labs": "Visant // Labs®",
-        "version": "Version",
-        "connect_to_your_ai": "Connect your AI",
         "connecting": "Connecting…",
-        "assets": "Assets",
-        "search_assets_colors_or_spe": "Search assets, colors or specs…",
         "download_brand_variables_as": "Download brand variables as CSS",
         "download_brand_guidelines_a": "Download brand guidelines as JSON",
-        "brand_sections": "Brand sections",
-        "downloaded_as_css": "Downloaded as CSS",
-        "downloaded_as_json": "Downloaded as JSON",
-        "edit_mode": "Edit",
-        "viewing_mode": "View",
-        "edit_section": "Edit section",
-        "editing_section": "Editing",
-        "connect": "Connect",
         "connect_brand_aria": "Connect brand to Claude, Cursor or other AI tools",
         "download": "Download",
-        "download_brand_aria": "Download brand guidelines",
-        "css_variables": "CSS Variables"
+        "download_brand_aria": "Download brand guidelines"
       }
     }
   },
@@ -8722,7 +8713,27 @@
     "replace": "Replace",
     "discard": "Discard",
     "applying": "Applying…",
-    "apply": "Apply ({count})"
+    "apply": "Apply ({count})",
+    "missingId": "This brand hasn't been saved yet",
+    "applied": "Brand tokens applied",
+    "applyFailed": "Couldn't apply",
+    "section": {
+      "colors": "Colors",
+      "typography": "Typography",
+      "borders": "Borders",
+      "radii": "Corner radius",
+      "shadows": "Shadows",
+      "gradients": "Gradients",
+      "strategy": "Brand copy",
+      "components": "Components",
+      "images": "Assets"
+    },
+    "field": {
+      "tagline": "Tagline",
+      "manifesto": "Manifesto",
+      "description": "Description",
+      "claim": "Claim"
+    }
   },
   "brandRender": {
     "needTemplate": "Pick a template and write the headline",
@@ -8749,8 +8760,6 @@
       "approved": "Approved",
       "needsWork": "Needs work"
     },
-    "approve": "Looks good",
-    "needsWork": "Needs work",
     "section": {
       "colors": "Color palette",
       "typography": "Typography",
@@ -8764,28 +8773,12 @@
       "editorial": "Editorial voice",
       "strategy": "Strategy"
     },
-    "sub": {
-      "colors": "{count} colors",
-      "logos": "{count} variants",
-      "gradients": "{count} gradients",
-      "shadows": "{count} shadows"
-    },
-    "empty": {
-      "title": "Nothing to review yet",
-      "hint": "Drop a PDF, .fig, image, .txt or .md to extract brand tokens. Pasting with Ctrl+V works too."
-    },
-    "title": "Design system review",
-    "progress": "{approved}/{total} approved",
-    "allDone": "All approved",
-    "description": "Each component is rendered with your brand tokens. Approve or ask for changes, you can review again later.",
-    "needsAttention": "{count} sections need work",
-    "complete": "Complete review",
-    "skip": "Go to detail view"
+    "sub": {},
+    "empty": {}
   },
   "guidelineExport": {
     "exported": "Exported as {format}",
     "saved": "Saved",
-    "review": "Review",
     "group": {
       "Devs": "For devs",
       "Docs": "For docs",
@@ -8799,18 +8792,13 @@
     "networkBody": "Something failed reaching the server. Check your connection and try again.",
     "notFoundTitle": "Brand not found",
     "notFoundBody": "This brand is private or doesn't exist.",
-    "generate": "Generate",
     "share": "Share",
     "menu": {
       "create": "Import and create",
       "ingest": "Import files",
-      "export": "Export and connect",
       "copied": "Copied",
-      "useInFigma": "Use in Figma",
-      "quality": "Quality",
-      "display": "Display"
+      "useInFigma": "Use in Figma"
     },
-    "advancedEditor": "Advanced editor",
     "theme": {
       "label": "Theme",
       "brand": "Brand theme",
@@ -8820,16 +8808,11 @@
       "defaultSaved": "Public theme updated"
     },
     "namePlaceholder": "Brand name",
-    "createWith": "Create with this brand",
-    "createWithName": "Create with {name}",
     "saveFailed": "Couldn't save your change",
     "signInTitle": "Sign in to open this brand",
     "signInBody": "This link opens a brand in your account. Sign in and it loads right here."
   },
-  "brandPreview": {
-    "title": "Brand preview",
-    "count": "{count} designs"
-  },
+  "brandPreview": {},
   "shareGuideline": {
     "linkCreated": "Public link created",
     "linkRemoved": "Public access removed",
@@ -9603,8 +9586,6 @@
     "shadowName": "Shadow name",
     "blur": "Blur",
     "spread": "Spread",
-    "brandStrategy": "Brand strategy",
-    "noArchetypes": "No archetypes",
     "tags": "Tags",
     "addCategory": "Add category",
     "noTagsAdd": "No tags yet. Click + to add a category.",
@@ -9963,6 +9944,184 @@
       "savedAt": "Saved at",
       "unsaved": "Unsaved",
       "error": "Not saved"
+    }
+  },
+  "brandbook": {
+    "index": "Contents",
+    "openIndex": "Open contents",
+    "emptyChapter": "Nothing here yet",
+    "edit": "Edit",
+    "doneEditing": "Done",
+    "add": "Add",
+    "downloadMenu": "Download",
+    "copied": "Copied",
+    "copyValue": "Copy {value}",
+    "seoTitle": "{name} · Brand book",
+    "section": {
+      "figma": "Figma"
+    },
+    "menu": {
+      "aiPopulate": "Fill in with AI",
+      "mockup": "Create mockup",
+      "moreSettings": "More settings"
+    },
+    "chapter": {
+      "brand": "Brand",
+      "logo": "Logo",
+      "colors": "Color",
+      "typography": "Typography",
+      "voice": "Voice",
+      "imagery": "Imagery and files",
+      "applications": "Applications"
+    },
+    "logo": {
+      "rule": "Use the logo on its own plate, with room to breathe. Never redraw, stretch or recolor it.",
+      "download": "Download {ext}",
+      "clearSpace": "Clear space",
+      "minSize": "Minimum size",
+      "screen": "Screen",
+      "print": "Print",
+      "backgrounds": "Backgrounds",
+      "verdictOk": "Works",
+      "verdictCaution": "Use with care",
+      "verdictFail": "Avoid",
+      "variations": "Variations"
+    },
+    "colors": {
+      "rule": "Lead with the primary color. The others support it, in the proportions below.",
+      "usage": "Proportion",
+      "contrast": "Contrast pairs",
+      "sample": "Readable text",
+      "pair": "{fg} on {bg}",
+      "gradeAAA": "AAA · any text size",
+      "gradeAA": "AA · body text",
+      "gradeLarge": "AA · large text only",
+      "gradeFail": "Below AA · decorative only",
+      "cmykApprox": "CMYK (approx.)",
+      "black": "Black",
+      "white": "White",
+      "ruleNoUsage": "Lead with the primary color. The others support it."
+    },
+    "type": {
+      "rule": "One face for headings, one for reading. Keep the hierarchy to the scale below.",
+      "sample": "The quick brown fox jumps over the lazy dog",
+      "scaleBrand": "Scale",
+      "scaleSuggested": "Suggested scale",
+      "scale": {
+        "display": "Display",
+        "h1": "Heading 1",
+        "h2": "Heading 2",
+        "lead": "Lead",
+        "body": "Body",
+        "caption": "Caption"
+      },
+      "weights": "Weights"
+    },
+    "voice": {
+      "rule": "How the brand talks: what it says, how it says it, and what it never says.",
+      "values": "Voice values",
+      "archetypeRole": {
+        "primary": "Primary",
+        "secondary": "Secondary"
+      },
+      "copyType": {
+        "headline": "Headline",
+        "tagline": "Tagline",
+        "cta": "Call to action",
+        "body": "Body copy"
+      }
+    },
+    "imagery": {
+      "rule": "The images that sound like the brand. Use them as a reference for light, framing and subject.",
+      "gs": {
+        "patterns": "Patterns",
+        "grafisms": "Graphic elements",
+        "imageRules": "Image rules"
+      },
+      "files": "Files",
+      "document": "Document"
+    },
+    "apps": {
+      "rule": "The brand in use. Every piece below is drawn live from this book.",
+      "showAll": "Show {count} more layouts",
+      "showLess": "Show fewer layouts",
+      "open": "Open {name}",
+      "shuffle": "Try another variation",
+      "expand": "Expand",
+      "exportFailed": "Couldn't export this piece",
+      "resetText": "Reset text",
+      "field": {
+        "name": "Name",
+        "tagline": "Tagline",
+        "headline": "Headline",
+        "headlinePh": "Write a headline",
+        "body": "Text",
+        "bodyPh": "Write a short paragraph"
+      },
+      "editorialHero": "Editorial cover",
+      "website": "Website",
+      "instagram": "Instagram feed",
+      "stories": "Stories",
+      "poster": "Poster",
+      "businessCard": "Business card",
+      "linkedin": "LinkedIn post",
+      "email": "Email header",
+      "editorialStory": "Editorial story",
+      "cardShowcase": "Card showcase",
+      "pattern": "Pattern",
+      "cardScatterFigma": "Card showcase (Figma)",
+      "editorialLayout": "Editorial layout"
+    },
+    "back": {
+      "connectBody": "Give your AI this brand. Claude, ChatGPT or Cursor will write and design with it.",
+      "connect": "Connect to your AI",
+      "shareBody": "Anyone with the link sees this book, always up to date.",
+      "share": "Share link",
+      "credit": "Made with Visant Labs"
+    }
+  },
+  "brandAi": {
+    "field": {
+      "generate": "Generate with AI",
+      "generated": "Content generated",
+      "empty": "Nothing was generated",
+      "failed": "Couldn't generate"
+    },
+    "populate": {
+      "allFilled": "Every field is already filled in.",
+      "generating": "Generating…",
+      "generateFailed": "Couldn't generate the content",
+      "applied": "Fields filled in",
+      "applyFailed": "Couldn't apply",
+      "selectAll": "Select all",
+      "deselectAll": "Clear selection"
+    },
+    "group": {
+      "strategy": "Strategy",
+      "guidelines": "Guidelines",
+      "identity": "Identity"
+    },
+    "section": {
+      "strategy": {
+        "coreMessage": "Core message",
+        "pillars": "Pillars",
+        "manifesto": "Manifesto",
+        "archetypes": "Archetypes",
+        "personas": "Personas",
+        "voiceValues": "Tone of voice",
+        "positioning": "Positioning"
+      },
+      "guidelines": {
+        "voice": "Brand voice",
+        "dos": "Do",
+        "donts": "Don't",
+        "imagery": "Imagery"
+      },
+      "tags": "Tags",
+      "identity": {
+        "description": "Description",
+        "tagline": "Tagline"
+      }
     }
   }
 }

@@ -163,12 +163,20 @@ function retryTransient(failureCount: number, err: unknown): boolean {
  * (logo change, AI populate, inline edit, share) shows up immediately, instead
  * of the page holding a stale local copy.
  */
+/**
+ * Slugs already counted as a view in this page session. Refetches (focus,
+ * stale, after a save) must not count again — one visit, one view.
+ */
+const viewedSlugs = new Set<string>();
+
 export function useBrandGuidelineView({ id, slug }: { id?: string; slug?: string }) {
   const qc = useQueryClient();
   const publicQuery = useQuery({
     queryKey: KEYS.publicMeta(slug ?? ''),
     queryFn: async () => {
-      const r = await brandGuidelineApi.getPublic(slug as string);
+      const first = !viewedSlugs.has(slug as string);
+      const r = await brandGuidelineApi.getPublic(slug as string, first);
+      viewedSlugs.add(slug as string);
       const gid = (r.guideline.id ?? (r.guideline as { _id?: string })._id) as string;
       qc.setQueryData(KEYS.detail(gid), { ...r.guideline, id: gid });
       return { id: gid, canEdit: r.canEdit, isOwner: r.isOwner };

@@ -1,5 +1,4 @@
 export { IdentitySection } from './IdentitySection';
-export { StrategySection } from './StrategySection';
 export { ManifestoSection } from './ManifestoSection';
 export { ArchetypesSection } from './ArchetypesSection';
 export { MensagemCentralSection } from './MensagemCentralSection';

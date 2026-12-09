@@ -4656,7 +4656,12 @@
       "nearDuplicate": "Parecida com \"{label}\", adicionada mesmo assim",
       "anExistingAsset": "um asset existente",
       "selectedCount": "{count} selecionados",
-      "rename": "Renomear"
+      "rename": "Renomear",
+      "renamed": "Nome alterado",
+      "renameFailed": "Não deu pra renomear",
+      "renamePrompt": "Novo nome do arquivo:",
+      "categoryFailed": "Não deu pra trocar a categoria",
+      "tag": "Tag"
     },
     "modelSelection": "0. Modelo_",
     "modelSelectionDescription": "Escolha o modelo de IA para a geração.",
@@ -7742,26 +7747,12 @@
   "public": {
     "brand": {
       "guideline": {
-        "visant_labs": "Visant // Labs®",
-        "version": "Versão",
-        "connect_to_your_ai": "Conectar sua IA",
         "connecting": "Conectando…",
-        "assets": "Arquivos",
-        "search_assets_colors_or_spe": "Buscar assets, cores ou specs…",
         "download_brand_variables_as": "Baixar as variáveis da marca em CSS",
         "download_brand_guidelines_a": "Baixar a brand guideline em JSON",
-        "brand_sections": "Seções da marca",
-        "downloaded_as_css": "Baixado em CSS",
-        "downloaded_as_json": "Baixado em JSON",
-        "edit_mode": "Editar",
-        "viewing_mode": "Ver",
-        "edit_section": "Editar seção",
-        "editing_section": "Editando",
-        "connect": "Conectar",
         "connect_brand_aria": "Conectar marca ao Claude, Cursor ou outras ferramentas de IA",
         "download": "Baixar",
-        "download_brand_aria": "Baixar brand guidelines",
-        "css_variables": "Variáveis CSS"
+        "download_brand_aria": "Baixar brand guidelines"
       }
     }
   },
@@ -8722,7 +8713,27 @@
     "replace": "Substituir",
     "discard": "Descartar",
     "applying": "Aplicando…",
-    "apply": "Aplicar ({count})"
+    "apply": "Aplicar ({count})",
+    "missingId": "Essa marca ainda não foi salva",
+    "applied": "Tokens da marca aplicados",
+    "applyFailed": "Não deu pra aplicar",
+    "section": {
+      "colors": "Cores",
+      "typography": "Tipografia",
+      "borders": "Bordas",
+      "radii": "Arredondamento",
+      "shadows": "Sombras",
+      "gradients": "Degradês",
+      "strategy": "Textos da marca",
+      "components": "Componentes",
+      "images": "Arquivos"
+    },
+    "field": {
+      "tagline": "Assinatura",
+      "manifesto": "Manifesto",
+      "description": "Descrição",
+      "claim": "Frase"
+    }
   },
   "brandRender": {
     "needTemplate": "Escolha um template e escreva a manchete",
@@ -8749,8 +8760,6 @@
       "approved": "Aprovado",
       "needsWork": "Precisa ajuste"
     },
-    "approve": "Está bom",
-    "needsWork": "Precisa ajuste",
     "section": {
       "colors": "Paleta de cores",
       "typography": "Tipografia",
@@ -8764,28 +8773,12 @@
       "editorial": "Voz editorial",
       "strategy": "Estratégia"
     },
-    "sub": {
-      "colors": "{count} cores",
-      "logos": "{count} variantes",
-      "gradients": "{count} gradientes",
-      "shadows": "{count} sombras"
-    },
-    "empty": {
-      "title": "Nada pra revisar ainda",
-      "hint": "Solte um PDF, .fig, imagem, .txt ou .md pra extrair os tokens da marca. Colar com Ctrl+V também funciona."
-    },
-    "title": "Revisão do design system",
-    "progress": "{approved}/{total} aprovados",
-    "allDone": "Tudo aprovado",
-    "description": "Cada componente aparece renderizado com os tokens da marca. Aprove ou peça ajuste, dá pra revisar de novo depois.",
-    "needsAttention": "{count} seções precisam de ajuste",
-    "complete": "Concluir revisão",
-    "skip": "Ir pra visão detalhada"
+    "sub": {},
+    "empty": {}
   },
   "guidelineExport": {
     "exported": "Exportado como {format}",
     "saved": "Salvo",
-    "review": "Revisar",
     "group": {
       "Devs": "Pra devs",
       "Docs": "Pra docs",
@@ -8799,18 +8792,13 @@
     "networkBody": "Algo falhou no caminho até o servidor. Confira a conexão e tente de novo.",
     "notFoundTitle": "Marca não encontrada",
     "notFoundBody": "Esta marca é privada ou não existe.",
-    "generate": "Gerar",
     "share": "Compartilhar",
     "menu": {
       "create": "Importar e criar",
       "ingest": "Importar arquivos",
-      "export": "Exportar e conectar",
       "copied": "Copiado",
-      "useInFigma": "Usar no Figma",
-      "quality": "Qualidade",
-      "display": "Exibição"
+      "useInFigma": "Usar no Figma"
     },
-    "advancedEditor": "Editor avançado",
     "theme": {
       "label": "Tema",
       "brand": "Tema da marca",
@@ -8820,16 +8808,11 @@
       "defaultSaved": "Tema público atualizado"
     },
     "namePlaceholder": "Nome da marca",
-    "createWith": "Criar com esta marca",
-    "createWithName": "Criar com {name}",
     "saveFailed": "Não deu pra salvar a alteração",
     "signInTitle": "Entre pra abrir esta marca",
     "signInBody": "Este link abre uma marca da sua conta. Entre e ela carrega aqui mesmo."
   },
-  "brandPreview": {
-    "title": "Prévia da marca",
-    "count": "{count} designs"
-  },
+  "brandPreview": {},
   "shareGuideline": {
     "linkCreated": "Link público criado",
     "linkRemoved": "Acesso público removido",
@@ -9603,8 +9586,6 @@
     "shadowName": "Nome da sombra",
     "blur": "Desfoque",
     "spread": "Espalhamento",
-    "brandStrategy": "Estratégia da marca",
-    "noArchetypes": "Nenhum arquétipo",
     "tags": "Tags",
     "addCategory": "Adicionar categoria",
     "noTagsAdd": "Nenhuma tag ainda. Clique em + pra adicionar uma categoria.",
@@ -9963,6 +9944,184 @@
       "savedAt": "Salvo às",
       "unsaved": "Não salvo",
       "error": "Não salvou"
+    }
+  },
+  "brandbook": {
+    "index": "Sumário",
+    "openIndex": "Abrir sumário",
+    "emptyChapter": "Ainda vazio",
+    "edit": "Editar",
+    "doneEditing": "Concluir",
+    "add": "Adicionar",
+    "downloadMenu": "Baixar",
+    "copied": "Copiado",
+    "copyValue": "Copiar {value}",
+    "seoTitle": "{name} · Manual da marca",
+    "section": {
+      "figma": "Figma"
+    },
+    "menu": {
+      "aiPopulate": "Preencher com IA",
+      "mockup": "Criar mockup",
+      "moreSettings": "Mais configurações"
+    },
+    "chapter": {
+      "brand": "Marca",
+      "logo": "Logo",
+      "colors": "Cor",
+      "typography": "Tipografia",
+      "voice": "Voz",
+      "imagery": "Imagens e arquivos",
+      "applications": "Aplicações"
+    },
+    "logo": {
+      "rule": "Use o logo na base certa, com espaço em volta. Nunca redesenhe, distorça ou troque a cor.",
+      "download": "Baixar {ext}",
+      "clearSpace": "Área de proteção",
+      "minSize": "Tamanho mínimo",
+      "screen": "Tela",
+      "print": "Impressão",
+      "backgrounds": "Fundos",
+      "verdictOk": "Funciona",
+      "verdictCaution": "Use com cuidado",
+      "verdictFail": "Evite",
+      "variations": "Variações"
+    },
+    "colors": {
+      "rule": "A cor principal puxa a fila. As outras acompanham, na proporção abaixo.",
+      "usage": "Proporção",
+      "contrast": "Pares de contraste",
+      "sample": "Texto legível",
+      "pair": "{fg} sobre {bg}",
+      "gradeAAA": "AAA · qualquer tamanho de texto",
+      "gradeAA": "AA · texto corrido",
+      "gradeLarge": "AA · só texto grande",
+      "gradeFail": "Abaixo de AA · só decorativo",
+      "cmykApprox": "CMYK (aprox.)",
+      "black": "Preto",
+      "white": "Branco",
+      "ruleNoUsage": "A cor principal puxa a fila. As outras acompanham."
+    },
+    "type": {
+      "rule": "Uma fonte pra título, outra pra leitura. A hierarquia fica na escala abaixo.",
+      "sample": "Zebras caolhas de Java querem passar fax para moças gigantes",
+      "scaleBrand": "Escala",
+      "scaleSuggested": "Escala sugerida",
+      "scale": {
+        "display": "Display",
+        "h1": "Título 1",
+        "h2": "Título 2",
+        "lead": "Destaque",
+        "body": "Texto",
+        "caption": "Legenda"
+      },
+      "weights": "Pesos"
+    },
+    "voice": {
+      "rule": "Como a marca fala: o que diz, como diz e o que nunca diz.",
+      "values": "Valores de voz",
+      "archetypeRole": {
+        "primary": "Principal",
+        "secondary": "Secundário"
+      },
+      "copyType": {
+        "headline": "Título",
+        "tagline": "Assinatura",
+        "cta": "Chamada",
+        "body": "Texto"
+      }
+    },
+    "imagery": {
+      "rule": "As imagens que têm a cara da marca. Use como referência de luz, enquadramento e assunto.",
+      "gs": {
+        "patterns": "Padrões",
+        "grafisms": "Grafismos",
+        "imageRules": "Regras de imagem"
+      },
+      "files": "Arquivos",
+      "document": "Documento"
+    },
+    "apps": {
+      "rule": "A marca em uso. Cada peça aqui é montada na hora, a partir deste manual.",
+      "showAll": "Ver mais {count} layouts",
+      "showLess": "Ver menos layouts",
+      "open": "Abrir {name}",
+      "shuffle": "Ver outra variação",
+      "expand": "Ampliar",
+      "exportFailed": "Não deu pra exportar essa peça",
+      "resetText": "Voltar o texto original",
+      "field": {
+        "name": "Nome",
+        "tagline": "Assinatura",
+        "headline": "Título",
+        "headlinePh": "Escreva um título",
+        "body": "Texto",
+        "bodyPh": "Escreva um parágrafo curto"
+      },
+      "editorialHero": "Capa editorial",
+      "website": "Site",
+      "instagram": "Feed do Instagram",
+      "stories": "Stories",
+      "poster": "Pôster",
+      "businessCard": "Cartão de visita",
+      "linkedin": "Post no LinkedIn",
+      "email": "Topo de e-mail",
+      "editorialStory": "Matéria editorial",
+      "cardShowcase": "Vitrine de cartões",
+      "pattern": "Padronagem",
+      "cardScatterFigma": "Vitrine de cartões (Figma)",
+      "editorialLayout": "Layout editorial"
+    },
+    "back": {
+      "connectBody": "Passe esta marca pra sua IA. Claude, ChatGPT ou Cursor vão escrever e criar com ela.",
+      "connect": "Conectar à sua IA",
+      "shareBody": "Quem tiver o link vê este manual, sempre atualizado.",
+      "share": "Compartilhar link",
+      "credit": "Feito com Visant Labs"
+    }
+  },
+  "brandAi": {
+    "field": {
+      "generate": "Gerar com IA",
+      "generated": "Conteúdo gerado",
+      "empty": "Nada foi gerado",
+      "failed": "Não deu pra gerar"
+    },
+    "populate": {
+      "allFilled": "Todos os campos já estão preenchidos.",
+      "generating": "Gerando…",
+      "generateFailed": "Não deu pra gerar o conteúdo",
+      "applied": "Campos preenchidos",
+      "applyFailed": "Não deu pra aplicar",
+      "selectAll": "Marcar tudo",
+      "deselectAll": "Desmarcar tudo"
+    },
+    "group": {
+      "strategy": "Estratégia",
+      "guidelines": "Diretrizes",
+      "identity": "Identidade"
+    },
+    "section": {
+      "strategy": {
+        "coreMessage": "Mensagem central",
+        "pillars": "Pilares",
+        "manifesto": "Manifesto",
+        "archetypes": "Arquétipos",
+        "personas": "Personas",
+        "voiceValues": "Tom de voz",
+        "positioning": "Posicionamento"
+      },
+      "guidelines": {
+        "voice": "Voz da marca",
+        "dos": "Faça",
+        "donts": "Evite",
+        "imagery": "Imagens"
+      },
+      "tags": "Tags",
+      "identity": {
+        "description": "Descrição",
+        "tagline": "Assinatura"
+      }
     }
   }
 }

@@ -247,26 +247,6 @@ function isVivid(hex: string): boolean {
   return s >= 25 && l >= 20 && l <= 88;
 }
 
-export function toCSSVariables(g: BrandGuideline): string {
-  const lines: string[] = [':root {'];
-  g.colors?.forEach((c) => {
-    const name = (c.name || 'color')
-      .toLowerCase()
-      .replace(/\s+/g, '-')
-      .replace(/[^a-z0-9-]/g, '');
-    lines.push(`  --color-${name}: ${c.hex};`);
-  });
-  g.typography?.forEach((t) => {
-    const role = (t.role || 'font')
-      .toLowerCase()
-      .replace(/\s+/g, '-')
-      .replace(/[^a-z0-9-]/g, '');
-    lines.push(`  --font-${role}: ${fontStack(fontFamilyOf(t))};`);
-  });
-  lines.push('}');
-  return lines.join('\n');
-}
-
 export type BrandTheme = {
   accent: string;
   accentRgb: string;

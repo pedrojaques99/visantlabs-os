@@ -1,211 +1,12 @@
 /**
- * brand-shared-config.ts — Single source of truth for brand section metadata
- * shared between admin (BrandGuidelinesPage) and public (PublicBrandGuideline).
- *
- * Both pages derive their tabs, icons, section visibility, and download utils from here.
+ * brand-shared-config.ts — brand helpers shared across the brandbook, the
+ * cockpit and the list: downloads, the brand's primary color, readable ink,
+ * font stacks, the avatar mark. (Chapter structure lives in brandbook/chapters.)
  */
 
-import {
-  FileText,
-  Compass,
-  Image as ImageIcon,
-  Palette,
-  Type,
-  Tag,
-  Layers,
-  ShieldCheck,
-  Link,
-  BookOpen,
-  Blend,
-  Layers2,
-  Zap,
-  Frame,
-  MessageCircle,
-  User,
-  Diamond,
-  MessageSquare,
-  LayoutTemplate,
-  Globe,
-  Smartphone,
-} from '@/lib/ui/icons';
-import type { BrandViewSection } from './BrandReadOnlyView';
 import type { BrandGuideline } from '@/lib/figma-types';
 import { colord } from 'colord';
 import { getBrandLogoUrl, getBrandInitial } from '@/utils/brandLogo';
-
-// ── Icon Map ────────────────────────────────────────────────────────────────
-
-export const SECTION_ICON_MAP: Record<
-  string,
-  React.ComponentType<{ size?: number; className?: string }>
-> = {
-  identity: FileText,
-  strategy: Compass,
-  logos: ImageIcon,
-  colors: Palette,
-  typography: Type,
-  tags: Tag,
-  tokens: Layers,
-  editorial: FileText,
-  media: ImageIcon,
-  accessibility: ShieldCheck,
-  knowledge: BookOpen,
-  figma: Link,
-  gradients: Blend,
-  shadows: Layers2,
-  motion: Zap,
-  borders: Frame,
-  manifesto: BookOpen,
-  archetypes: Diamond,
-  mensagem_central: MessageSquare,
-  voice: MessageCircle,
-  personas: User,
-  preview: LayoutTemplate,
-  'design-system-output': Layers,
-};
-
-// ── Section visibility per context ──────────────────────────────────────────
-
-export interface SectionVisibility {
-  admin: boolean;
-  public: boolean;
-  label: string;
-}
-
-export const SECTION_VISIBILITY: Record<string, SectionVisibility> = {
-  identity: { admin: true, public: true, label: 'Identity' },
-  manifesto: { admin: true, public: true, label: 'Manifesto' },
-  archetypes: { admin: true, public: true, label: 'Archetypes' },
-  mensagem_central: { admin: true, public: false, label: 'Mensagem Central' },
-  voice: { admin: true, public: true, label: 'Tone of Voice' },
-  personas: { admin: true, public: true, label: 'Personas' },
-  colors: { admin: true, public: true, label: 'Colors' },
-  typography: { admin: true, public: true, label: 'Typography' },
-  logos: { admin: true, public: true, label: 'Logos' },
-  media: { admin: true, public: true, label: 'Media Kit' },
-  editorial: { admin: true, public: true, label: 'Editorial' },
-  tags: { admin: true, public: false, label: 'Tags' },
-  tokens: { admin: true, public: false, label: 'Design Tokens' },
-  gradients: { admin: true, public: true, label: 'Gradients' },
-  shadows: { admin: true, public: true, label: 'Shadows' },
-  borders: { admin: true, public: false, label: 'Borders' },
-  motion: { admin: true, public: false, label: 'Motion' },
-  accessibility: { admin: true, public: true, label: 'Accessibility' },
-  knowledge: { admin: true, public: false, label: 'Knowledge' },
-  figma: { admin: true, public: false, label: 'Figma' },
-  preview: { admin: true, public: true, label: 'Preview' },
-  'design-system-output': { admin: true, public: false, label: 'Design System Output' },
-};
-
-// ── Public page tab groups ──────────────────────────────────────────────────
-
-export interface PublicTab {
-  id: string;
-  label: string;
-  /** Chave i18n da aba (brandView.*); `label` fica só como fallback de dev. */
-  labelKey: string;
-  icon: React.ComponentType<{ size?: number; className?: string }>;
-  sections: BrandViewSection[];
-}
-
-export const PUBLIC_TABS: PublicTab[] = [
-  {
-    id: 'all',
-    label: 'Overview',
-    labelKey: 'brandView.tabOverview',
-    icon: Globe,
-    sections: [
-      'identity',
-      'coreMessage',
-      'pillars',
-      'manifesto',
-      'archetypes',
-      'personas',
-      'voiceValues',
-      'colors',
-      'typography',
-      'logos',
-      'media',
-      'guidelines',
-    ],
-  },
-  {
-    id: 'identity',
-    label: 'Identity',
-    labelKey: 'brandView.identity',
-    icon: FileText,
-    sections: ['identity', 'guidelines'],
-  },
-  {
-    id: 'strategy',
-    label: 'Strategy',
-    labelKey: 'brandView.tabStrategy',
-    icon: Compass,
-    sections: [
-      'coreMessage',
-      'pillars',
-      'manifesto',
-      'archetypes',
-      'personas',
-      'voiceValues',
-      'guidelines',
-    ],
-  },
-  {
-    id: 'colors',
-    label: 'Colors',
-    labelKey: 'brandView.colors',
-    icon: Palette,
-    sections: ['colors'],
-  },
-  {
-    id: 'typography',
-    label: 'Typography',
-    labelKey: 'brandView.typography',
-    icon: Type,
-    sections: ['typography'],
-  },
-  {
-    id: 'logos',
-    label: 'Assets',
-    labelKey: 'brandView.tabAssets',
-    icon: ImageIcon,
-    sections: ['logos'],
-  },
-  {
-    id: 'media',
-    label: 'Library',
-    labelKey: 'brandView.tabLibrary',
-    icon: ImageIcon,
-    sections: ['media'],
-  },
-  {
-    id: 'preview',
-    label: 'Preview',
-    labelKey: 'brandView.tabPreview',
-    icon: Smartphone,
-    sections: [],
-  },
-];
-
-// ── Tab ↔ URL slug mapping ───────────────────────────────────────────────────
-// Drives the per-tab dynamic route (public: /brand/:slug/<seg>, admin: ?tab=<seg>).
-// `all` (Overview) is the base route — it has no segment. Slugs follow the tab
-// *label* where it differs from the internal id (logos→assets, media→library).
-export const TAB_SLUGS: Record<string, string> = {
-  all: 'overview',
-  identity: 'identity',
-  strategy: 'strategy',
-  colors: 'colors',
-  typography: 'typography',
-  logos: 'assets',
-  media: 'library',
-  preview: 'preview',
-};
-
-export const SLUG_TO_TAB: Record<string, string> = Object.fromEntries(
-  Object.entries(TAB_SLUGS).map(([id, slug]) => [slug, id])
-);
 
 // ── Download utilities ──────────────────────────────────────────────────────
 
@@ -310,10 +111,22 @@ export function fontStack(family?: string, generic: 'sans-serif' | 'serif' = 'sa
   return `'${f.replace(/'/g, '')}', ${generic}`;
 }
 
+/**
+ * The brand's primary color: the one whose role says "primary" (any casing,
+ * pt "primária" included), else the first color. Normalized to `#rrggbb`;
+ * undefined when there is no valid color. One resolver for the avatar, the
+ * list cards and anything else that needs "the" brand color.
+ */
+export function resolvePrimaryColor(g?: Pick<BrandGuideline, 'colors'> | null): string | undefined {
+  const colors = Array.isArray(g?.colors) ? g.colors : [];
+  const hex = (colors.find((c) => /primar/i.test(c?.role || '')) ?? colors[0])?.hex;
+  if (!hex) return undefined;
+  const c = colord(hex.startsWith('#') ? hex : `#${hex}`);
+  return c.isValid() ? c.toHex() : undefined;
+}
+
 export function getBrandAvatar(g?: BrandGuideline | null): BrandAvatar {
-  const colors = g?.colors || [];
-  const primary = colors.find((c) => c.role?.toUpperCase() === 'PRIMARY') || colors[0];
-  const bg = primary?.hex || '#888888';
+  const bg = resolvePrimaryColor(g) || '#888888';
   return {
     logoUrl: getBrandLogoUrl(g, 'primary'),
     initial: getBrandInitial(g),

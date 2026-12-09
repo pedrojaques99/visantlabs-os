@@ -1,4 +1,5 @@
 import React, { useState, useCallback } from 'react';
+import { Swatch } from '@/components/brand/brandbook/Swatch';
 import { toast } from 'sonner';
 import { RefreshCw, Copy, Loader2, Layout, ArrowUpRight, ArrowRight } from '@/lib/ui/icons';
 import { BrandRenderDialog } from '@/components/brand/guidelines/BrandRenderDialog';
@@ -48,7 +49,7 @@ const STATIC_STARTERS: Array<{ titleKey: string; labelKey: string; prompt: strin
  *      allowed to generate.
  *
  * Glass-minimal, themed off the brand CSS vars (`--brand-surface`, `--brand-text`,
- * `--accent`) exactly like the sibling BrandOverviewBento — accent stays scarce
+ * `--accent`) exactly like the brandbook page — accent stays scarce
  * (primary action + selected state only). Reuses GlassPanel + MicroTitle; adds no
  * new primitives.
  */
@@ -487,12 +488,7 @@ export const BrandInteractivePanel: React.FC<Props> = ({
             aria-label={t('cockpit.hero.palette')}
           >
             {paletteColors.map((c) => (
-              <span
-                key={c.hex}
-                title={c.name || c.hex}
-                className="w-4 h-4 rounded-full border border-[var(--brand-text)]/15 shrink-0"
-                style={{ backgroundColor: c.hex }}
-              />
+              <Swatch key={c.hex} color={c} variant="dot" />
             ))}
           </div>
         )}

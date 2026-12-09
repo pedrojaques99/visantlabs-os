@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import { brandGuidelineApi } from '@/services/brandGuidelineApi';
 import { toast } from 'sonner';
 import type { BrandGuideline } from '@/lib/figma-types';
+import { useTranslation } from '@/hooks/useTranslation';
 
 interface AiFieldButtonProps {
   guideline: BrandGuideline;
@@ -20,6 +21,7 @@ export const AiFieldButton: React.FC<AiFieldButtonProps> = ({
   disabled,
   className,
 }) => {
+  const { t } = useTranslation();
   const [loading, setLoading] = useState(false);
 
   const handleClick = useCallback(
@@ -32,24 +34,25 @@ export const AiFieldButton: React.FC<AiFieldButtonProps> = ({
         const result = await brandGuidelineApi.aiPopulate(guideline.id!, [section]);
         if (result.patch && Object.keys(result.patch).length > 0) {
           onResult(result.patch);
-          toast.success('Conteúdo gerado');
+          toast.success(t('brandAi.field.generated'));
         } else {
-          toast.info('Nenhum conteúdo gerado');
+          toast.info(t('brandAi.field.empty'));
         }
       } catch (err: any) {
-        toast.error(err.message || 'Erro ao gerar');
+        toast.error(err.message || t('brandAi.field.failed'));
       } finally {
         setLoading(false);
       }
     },
-    [guideline.id, section, onResult, loading, disabled]
+    [guideline.id, section, onResult, loading, disabled, t]
   );
 
   return (
     <button
       onClick={handleClick}
       disabled={loading || disabled}
-      title="Gerar com IA"
+      title={t('brandAi.field.generate')}
+      aria-label={t('brandAi.field.generate')}
       className={cn(
         'inline-flex items-center justify-center w-5 h-5 rounded-full transition-[color,background-color,border-color,opacity]',
         'border border-warning/30 bg-warning/10 text-warning',

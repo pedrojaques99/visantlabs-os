@@ -11,6 +11,7 @@ import { SEO } from '@/components/SEO';
 import { AuthModal } from '@/components/AuthModal';
 import { Button } from '@/components/ui/button';
 import { PublicBrandGuideline } from '@/pages/PublicBrandGuideline';
+import { resolvePrimaryColor } from '@/components/brand/brand-shared-config';
 import { BrandAvatar } from '@/components/brand/BrandAvatar';
 import { Badge } from '@/components/ui/badge';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -99,16 +100,6 @@ const findMedia = (g: BrandGuideline, categories: readonly string[]): string | n
 const getCoverUrl = (g: BrandGuideline, latestMockup?: string): string | null =>
   findMedia(g, COVER_CATEGORIES) ?? latestMockup ?? findMedia(g, ASSET_FALLBACK_CATEGORIES);
 
-const primaryHex = (g: BrandGuideline): string | undefined => {
-  const colors = Array.isArray(g.colors) ? g.colors : [];
-  const hex = (colors.find((c) => /primar/i.test(c?.role || '')) ?? colors[0])?.hex;
-  return hex && /^#?[0-9a-f]{3,8}$/i.test(hex)
-    ? hex.startsWith('#')
-      ? hex
-      : `#${hex}`
-    : undefined;
-};
-
 /** Logo solto como capa; se a imagem falhar, cai no avatar (inicial) da marca. */
 const CoverLogo = ({ guideline }: { guideline: BrandGuideline }) => {
   const [failed, setFailed] = useState(false);
@@ -146,7 +137,7 @@ const BrandCard = ({
 }) => {
   const { t } = useTranslation();
   const coverUrl = getCoverUrl(guideline, latestMockup);
-  const brandHex = primaryHex(guideline);
+  const brandHex = resolvePrimaryColor(guideline);
   const brandName = guideline.identity?.name || guideline.name || t('brandGuidelines.untitled');
 
   const hasMenu = !!(onArchive || onUnarchive || onQuickEdit);

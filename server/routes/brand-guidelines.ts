@@ -2653,13 +2653,17 @@ router.get('/public/:slug', publicRateLimiter, async (req: AuthRequest, res) => 
     if (!guideline)
       return res.status(404).json({ error: 'Brand guideline not found or not public' });
 
-    // Increment view count (non-blocking)
-    prisma.brandGuideline
-      .update({
-        where: { id: guideline.id },
-        data: { publicViews: { increment: 1 }, lastViewedAt: new Date() },
-      })
-      .catch(() => {});
+    // Count a VIEW only when the client says this is the visit's first load
+    // (`?view=1`). The page refetches by slug on focus/stale/after saves; each
+    // of those used to inflate publicViews.
+    if (req.query.view === '1') {
+      prisma.brandGuideline
+        .update({
+          where: { id: guideline.id },
+          data: { publicViews: { increment: 1 }, lastViewedAt: new Date() },
+        })
+        .catch(() => {});
+    }
 
     // Resolve edit permission — SAME rule as PUT /:id (owner or in canEdit[]).
     const access = requestUserId

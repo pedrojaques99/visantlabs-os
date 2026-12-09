@@ -16,7 +16,8 @@ User edits section
 
 | Purpose                   | File                                      |
 | ------------------------- | ----------------------------------------- |
-| Section metadata registry | `sections-manifest.ts`                    |
+| Section editor (one sheet)| `PublicSectionEditSheet.tsx`              |
+| Chapters / editable ids   | `../brandbook/chapters.ts`                |
 | Section barrel export     | `sections/index.ts`                       |
 | Shared debounce hook      | `src/hooks/useDebounceAndPersist.ts`      |
 | CSS string builders       | `src/utils/brand-css.ts`                  |
@@ -29,11 +30,10 @@ User edits section
 
 1. Create `sections/MySection.tsx` — use `useDebounceAndPersist` hook, follow ColorsSection as template
 2. Export from `sections/index.ts`
-3. Add metadata to `sections-manifest.ts` (id, label, icon, defaultSpan)
-4. Add a `case 'mySection'` to `GuidelineDetail.tsx` renderSection()
+3. Add its id to `BrandEditorSection` + `EDITOR_SECTION_LABEL_KEYS` in `../brandbook/chapters.ts`
+   (to a chapter's `sections`, or to `SETTINGS_SECTIONS` for "Mais configurações")
+4. Add a `case` to `PublicSectionEditSheet.tsx`
 5. Add field to `BrandGuideline` in `figma-types.ts`
-
-That's it. Sidebar toggle, DEFAULT_BLOCKS, and barrel export are all derived automatically.
 
 ## Section template
 
