@@ -107,11 +107,6 @@ const ChangeLogoDialog = lazyWithRetry(() =>
     default: m.ChangeLogoDialog,
   }))
 );
-const BrandCreateShowcase = lazyWithRetry(() =>
-  import('@/components/brand/BrandCreateShowcase').then((m) => ({
-    default: m.BrandCreateShowcase,
-  }))
-);
 const ShareGuidelineDialog = lazyWithRetry(() =>
   import('@/components/brand/guidelines/ShareGuidelineDialog').then((m) => ({
     default: m.ShareGuidelineDialog,
@@ -934,14 +929,6 @@ export const PublicBrandGuideline: React.FC<{ idOverride?: string; onBack?: () =
               open={changeLogoOpen}
               onOpenChange={setChangeLogoOpen}
             />
-          </React.Suspense>
-        )}
-
-        {/* Owner-only "Create" showcase — invites the owner to put this brand to
-            work across the apps, deep-linking pre-scoped to the brand. */}
-        {canEdit && activeTab === 'all' && guideline.id && (
-          <React.Suspense fallback={null}>
-            <BrandCreateShowcase brandId={guideline.id} />
           </React.Suspense>
         )}
 
