@@ -386,6 +386,34 @@ describe('cheapText router', () => {
     );
   });
 
+  // Produção 2026-12-09: Gemini 3 pensava no nível padrão (high), o pensamento
+  // comia o max_tokens, o JSON do Naming saía cortado e a rota dava zero nomes.
+  it('asks Gemini for low reasoning so thinking does not eat the output budget', async () => {
+    const { mod, safeFetch } = await load({ GEMINI_API_KEY: 'gm' }, () => ok('{}'));
+    await mod.completeText({ system: 's', user: 'u', json: true, tier: 'quality' });
+    const body = JSON.parse((safeFetch.mock.calls[0][1] as any).body);
+    expect(body.reasoning_effort).toBe('low');
+  });
+
+  it('cascades past a JSON reply cut off at max_tokens instead of returning it', async () => {
+    const cut = {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        choices: [{ message: { content: '{"names":[{"na' }, finish_reason: 'length' }],
+      }),
+      text: async () => '',
+    };
+    const { mod } = await load({ GROQ_API_KEY: 'g', GEMINI_API_KEY: 'gm' }, (url) =>
+      url.includes('groq') ? cut : ok('{"names":[]}')
+    );
+    const res = await mod.completeText({ system: 's', user: 'u', json: true });
+    expect(res.provider).toBe('gemini');
+    expect(mod.cheapTextStatus).toBeDefined();
+    const status = await mod.cheapTextStatus();
+    expect(status.find((p: any) => p.id === 'groq')?.coolingDownMs).toBe(0); // culpa do pedido, sem pausa
+  });
+
   it('gives images a longer timeout than a short text suggestion', async () => {
     const { mod, safeFetch } = await load({ GEMINI_API_KEY: 'gm' }, () => ok('{}'));
     await mod.completeText({ system: 's', user: 'u' });

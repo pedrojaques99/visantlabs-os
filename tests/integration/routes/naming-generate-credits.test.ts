@@ -69,9 +69,28 @@ describe('generate-naming — cobrança', () => {
     expect(await creditsUsed(user.id)).toBe(1);
   });
 
+  // Produção 2026-12-09: JSON cortado virava `names: []` com 200 — zero nomes,
+  // nenhum erro, e o usuário pagava. Lista vazia agora é falha com estorno.
+  it('trata lista vazia como falha e ESTORNA o crédito', async () => {
+    hoisted.completeText.mockResolvedValue({
+      text: '{"names":[{"na',
+      provider: 'gemini',
+      model: 'gemini-3-flash-preview',
+      usedUserKey: false,
+    });
+
+    const { user } = await createUser({ monthlyCredits: 20, creditsUsed: 0 });
+    const res = await postNaming(user.id, user.email);
+
+    expect(res.status).toBe(500);
+    expect(await creditsUsed(user.id)).toBe(0);
+  });
+
   it('expõe qual provider serviu — a UI precisa saber quando houve fallback', async () => {
     hoisted.completeText.mockResolvedValue({
-      text: JSON.stringify({ names: [] }),
+      text: JSON.stringify({
+        names: [{ name: 'LUNORA', rationale: 'r', technique: 'blend', territory: 't' }],
+      }),
       provider: 'openai',
       model: 'gpt-4o',
       usedUserKey: false,

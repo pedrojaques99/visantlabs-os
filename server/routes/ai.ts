@@ -1415,6 +1415,9 @@ router.post('/generate-naming', apiRateLimiter, authenticate, async (req: AuthRe
     };
 
     const round1 = await runRound(seenArr || [], requestCount);
+    // Resposta ilegível virava `names: []` com status 200: zero nomes e nenhum
+    // erro na tela. Agora vira erro, cai no catch e o crédito é estornado.
+    if (!round1.names.length) throw new Error('naming: model returned no readable names');
     const parsed: any = { names: round1.names };
     let totalTokens = round1.tokens;
     if (!Array.isArray(parsed.names)) {
