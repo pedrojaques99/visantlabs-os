@@ -655,7 +655,7 @@ export const PromptNode = memo(
         <div className="node-margin">
           {hasTextNodeConnection && (
             <div className="mb-1.5 flex items-center gap-1.5 text-2xs text-foreground">
-              <span aria-hidden="true" className="size-1.5 rounded-full bg-brand-cyan" />
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-muted-foreground" />
               <span>{t('canvasNodes.promptNode.connectedToTextNode')}</span>
             </div>
           )}
