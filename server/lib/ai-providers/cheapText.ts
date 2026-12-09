@@ -313,6 +313,11 @@ async function callProvider(
     temperature: opts.temperature ?? 0.7,
     max_tokens: opts.maxTokens ?? 1024,
     ...(responseFormat ? { response_format: responseFormat } : {}),
+    // Gemini 3 Flash pensa em nível 'high' por padrão, e o pensamento conta no
+    // max_tokens: no Naming (8000 tokens) o raciocínio comia o orçamento, o JSON
+    // saía cortado e a rota devolvia zero nomes. Texto daqui não precisa de
+    // raciocínio longo; 'low' também corta a latência.
+    ...(p.id === 'gemini' ? { reasoning_effort: 'low' } : {}),
   };
 
   const res = await safeFetch(`${p.baseUrl}/chat/completions`, {
@@ -345,6 +350,14 @@ async function callProvider(
   const data: any = await res.json();
   const text: string = data?.choices?.[0]?.message?.content || '';
   if (!text.trim()) throw new Error(`${p.id}: empty completion`);
+  // JSON cortado no meio não é resposta: quem chama recebe `null` do parse e
+  // trata como "nada", sem erro. Melhor tentar o próximo provider. 422 = culpa
+  // do pedido, não do provider, então não entra em pausa.
+  if (opts.json && data?.choices?.[0]?.finish_reason === 'length') {
+    const err = new Error(`${p.id}: JSON truncated at max_tokens`) as Error & { status?: number };
+    err.status = 422;
+    throw err;
+  }
   // Todo provider OpenAI-compat devolve `usage`. Repassar input e output
   // SEPARADOS importa: `usage_records` precifica os dois de forma diferente
   // (saída custa mais), então jogar o total em `outputTokens` inflaria o custo.
