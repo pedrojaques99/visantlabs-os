@@ -75,8 +75,11 @@ export const useCanvasCollaboration = ({
 
   // ── All Liveblocks hooks — called unconditionally (Rules of Hooks) ──────────
   const status = useStatus();
-  const liveNodes = useStorage((root) => root.nodes);
-  const liveEdges = useStorage((root) => root.edges);
+  // Tipados como `unknown` de propósito: o tipo imutável profundo que o
+  // useStorage infere para FlowNodeData estourava a memória do tsc no CI
+  // quando estreitado com Array.isArray. Quem usa estreita para array simples.
+  const liveNodes: unknown = useStorage((root) => root.nodes as unknown);
+  const liveEdges: unknown = useStorage((root) => root.edges as unknown);
   const others = useOthers();
   const updateMyPresence = useUpdateMyPresence();
 

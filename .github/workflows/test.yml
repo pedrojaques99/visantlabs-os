@@ -24,7 +24,11 @@ jobs:
           node-version: '20'
           cache: 'npm'
       - run: npm ci
+      # O tsc do projeto passa de 4 GB; o padrão do Node no runner (~2 GB)
+      # fazia o passo cair por memória de forma intermitente (máquina tem 16 GB).
       - run: npm run type-check
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
       - run: npm run lint
       - run: npm run format:check
       # Catraca de UI: falha se slop (cyan fora de CTA/selecionado, mono caixa-alta
