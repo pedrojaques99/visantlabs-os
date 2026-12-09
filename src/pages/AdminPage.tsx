@@ -133,7 +133,7 @@ function formatCurrency(cents: number, currency: 'BRL' | 'USD'): string {
 const AdminDashboardSkeleton: React.FC = () => (
   <div className="space-y-6 animate-in fade-in duration-300">
     {/* Tabs Skeleton */}
-    <Card className="bg-neutral-900 border border-white/10 rounded-xl">
+    <Card className="bg-card border border-border rounded-xl">
       <CardContent className="p-4">
         <div className="flex items-center justify-between gap-4">
           <div className="flex gap-2">
@@ -149,7 +149,7 @@ const AdminDashboardSkeleton: React.FC = () => (
     {/* KPI Cards Grid Skeleton */}
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
       {[...Array(4)].map((_, i) => (
-        <Card key={i} className="bg-neutral-900 border border-white/10 rounded-xl">
+        <Card key={i} className="bg-card border border-border rounded-xl">
           <CardContent className="p-6">
             <div className="flex items-start justify-between mb-4">
               <SkeletonLoader width="410px" height="410px" className="rounded-md" />
@@ -166,7 +166,7 @@ const AdminDashboardSkeleton: React.FC = () => (
     </div>
 
     {/* Revenue Card Skeleton */}
-    <Card className="bg-neutral-900 border border-white/10 rounded-xl">
+    <Card className="bg-card border border-border rounded-xl">
       <CardContent className="p-6">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div className="flex items-center gap-4">
@@ -191,7 +191,7 @@ const AdminDashboardSkeleton: React.FC = () => (
     </Card>
 
     {/* Chart Skeleton */}
-    <Card className="bg-neutral-900 border border-white/10 rounded-xl">
+    <Card className="bg-card border border-border rounded-xl">
       <CardHeader>
         <SkeletonLoader width="200px" height="24px" className="rounded mb-2" />
         <SkeletonLoader width="280px" height="16px" className="rounded" />
@@ -213,7 +213,7 @@ const AdminDashboardSkeleton: React.FC = () => (
     {/* Referral Stats Skeleton */}
     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
       {[...Array(3)].map((_, i) => (
-        <Card key={i} className="bg-neutral-900 border border-white/10 rounded-xl">
+        <Card key={i} className="bg-card border border-border rounded-xl">
           <CardContent className="p-6">
             <div className="flex items-start justify-between mb-4">
               <SkeletonLoader width="410px" height="410px" className="rounded-md" />
@@ -257,7 +257,7 @@ const KpiGridSkeleton: React.FC<{ count?: number; gridClass?: string }> = ({
 }) => (
   <div className={`${gridClass} animate-in fade-in duration-300`}>
     {[...Array(count)].map((_, i) => (
-      <Card key={i} className="bg-neutral-900 border border-white/10 rounded-xl">
+      <Card key={i} className="bg-card border border-border rounded-xl">
         <CardContent className="p-6">
           <div className="flex items-start justify-between mb-4">
             <SkeletonLoader width="48px" height="48px" className="rounded-md" />
@@ -275,7 +275,7 @@ const KpiGridSkeleton: React.FC<{ count?: number; gridClass?: string }> = ({
 );
 
 const ChartCardSkeleton: React.FC<{ height?: number }> = ({ height = 300 }) => (
-  <Card className="bg-neutral-900 border border-white/10 rounded-xl animate-in fade-in duration-300">
+  <Card className="bg-card border border-border rounded-xl animate-in fade-in duration-300">
     <CardHeader>
       <SkeletonLoader width="200px" height="24px" className="rounded mb-2" />
       <SkeletonLoader width="280px" height="16px" className="rounded" />
@@ -308,16 +308,16 @@ const SectionError: React.FC<{ onRetry: () => void; message?: string }> = ({
   onRetry,
   message,
 }) => (
-  <Card className="bg-neutral-900 border border-destructive/30 rounded-xl animate-in fade-in duration-300">
+  <Card className="bg-card border border-destructive/30 rounded-xl animate-in fade-in duration-300">
     <CardContent className="p-6 flex flex-col items-center gap-3 text-center">
-      <p className="text-sm text-neutral-400 font-mono">
+      <p className="text-sm text-muted-foreground font-mono">
         {message || 'Falha ao carregar esta seção.'}
       </p>
       <Button
         variant="outline"
         size="sm"
         onClick={onRetry}
-        className="border-neutral-800 hover:bg-neutral-800/50"
+        className="border-border hover:bg-muted/50"
       >
         <RefreshCw className="h-3.5 w-3.5 mr-2" />
         Tentar novamente
@@ -823,7 +823,7 @@ export const AdminPage: React.FC = () => {
           <DataTableEditableCell
             row={row}
             field="name"
-            className="font-medium text-neutral-200"
+            className="font-medium text-foreground"
             placeholder={t('admin.noName')}
             onSave={handleSaveUser}
           />
@@ -835,7 +835,7 @@ export const AdminPage: React.FC = () => {
         accessorKey: 'email',
         header: 'Email',
         cell: ({ row }) => (
-          <span className="text-xs text-neutral-500 font-mono select-all">
+          <span className="text-xs text-muted-foreground font-mono select-all">
             {row.original.email}
           </span>
         ),
@@ -877,7 +877,7 @@ export const AdminPage: React.FC = () => {
               { label: 'Canceled', value: 'canceled' },
               { label: 'Past Due', value: 'past_due' },
             ]}
-            className="text-xs font-mono text-neutral-400"
+            className="text-xs font-mono text-muted-foreground"
             onSave={handleSaveUser}
           />
         ),
@@ -964,7 +964,7 @@ export const AdminPage: React.FC = () => {
         header: t('admin.referredBy'),
         cell: ({ row }) => (
           <span
-            className="text-2xs text-neutral-500 truncate max-w-[150px] inline-block"
+            className="text-2xs text-muted-foreground truncate max-w-[150px] inline-block"
             title={row.original.referredBy || ''}
           >
             {row.original.referredBy
@@ -998,7 +998,7 @@ export const AdminPage: React.FC = () => {
           <span
             className={cn(
               'text-xs font-mono',
-              row.original.totalSpentBRL > 0 ? 'text-success' : 'text-neutral-500'
+              row.original.totalSpentBRL > 0 ? 'text-success' : 'text-muted-foreground'
             )}
           >
             {row.original.totalSpentBRL > 0
@@ -1016,7 +1016,7 @@ export const AdminPage: React.FC = () => {
           <span
             className={cn(
               'text-xs font-mono',
-              row.original.totalSpentUSD > 0 ? 'text-success' : 'text-neutral-500'
+              row.original.totalSpentUSD > 0 ? 'text-success' : 'text-muted-foreground'
             )}
           >
             {row.original.totalSpentUSD > 0
@@ -1034,14 +1034,14 @@ export const AdminPage: React.FC = () => {
           <div className="text-xs font-mono">
             {row.original.apiCostUSD > 0 ? (
               <>
-                <p className="text-neutral-300">
+                <p className="text-foreground/80">
                   ${' '}
                   {row.original.apiCostUSD.toLocaleString('pt-BR', {
                     minimumFractionDigits: 2,
                     maximumFractionDigits: 2,
                   })}
                 </p>
-                <p className="text-neutral-400 text-2xs">
+                <p className="text-muted-foreground text-2xs">
                   {(row.original.apiCostUSD * 6).toLocaleString('pt-BR', {
                     style: 'currency',
                     currency: 'BRL',
@@ -1049,7 +1049,7 @@ export const AdminPage: React.FC = () => {
                 </p>
               </>
             ) : (
-              <p className="text-neutral-500">—</p>
+              <p className="text-muted-foreground">—</p>
             )}
           </div>
         ),
@@ -1060,7 +1060,7 @@ export const AdminPage: React.FC = () => {
         accessorKey: 'createdAt',
         header: t('admin.createdAt'),
         cell: ({ row }) => (
-          <span className="text-xs font-mono text-neutral-400 text-center block">
+          <span className="text-xs font-mono text-muted-foreground text-center block">
             {formatDate(row.original.createdAt)}
           </span>
         ),
@@ -1082,7 +1082,7 @@ export const AdminPage: React.FC = () => {
         accessorKey: 'totalTokensUsed',
         header: 'Tokens',
         cell: ({ row }) => (
-          <span className="text-2xs font-mono text-neutral-400 text-center block">
+          <span className="text-2xs font-mono text-muted-foreground text-center block">
             {(row.original.totalTokensUsed ?? 0).toLocaleString()}
           </span>
         ),
@@ -1094,9 +1094,9 @@ export const AdminPage: React.FC = () => {
         header: 'BYOK',
         cell: ({ row }) => {
           const b = row.original.byok;
-          if (!b) return <span className="text-neutral-600 text-xs">—</span>;
+          if (!b) return <span className="text-muted-foreground/70 text-xs">—</span>;
           const active = [b.gemini && 'G', b.seedream && 'SD', b.openai && 'OAI'].filter(Boolean);
-          if (!active.length) return <span className="text-neutral-600 text-xs">—</span>;
+          if (!active.length) return <span className="text-muted-foreground/70 text-xs">—</span>;
           return (
             <div className="flex gap-1 flex-wrap">
               {b.gemini && (
@@ -1127,7 +1127,7 @@ export const AdminPage: React.FC = () => {
             <Button
               variant="outline"
               size="sm"
-              className="h-8 border-neutral-800 hover:bg-neutral-800 text-2xs font-mono"
+              className="h-8 border-border hover:bg-muted text-2xs font-mono"
               onClick={() => handleViewHistory(row.original)}
             >
               <History className="h-3 w-3 mr-1" />
@@ -1144,7 +1144,7 @@ export const AdminPage: React.FC = () => {
   return (
     <>
       <SEO title={t('admin.title')} description={t('admin.description')} noindex={true} />
-      <div className="min-h-full bg-neutral-950 text-neutral-300 relative">
+      <div className="min-h-full bg-background text-foreground/80 relative">
         <div className="absolute inset-0 z-0"></div>
 
         {/* Auth-resolution skeleton — only while confirming admin; sections handle their own loading. */}
@@ -1157,11 +1157,13 @@ export const AdminPage: React.FC = () => {
         {/* Access Denied States */}
         {!isCheckingAuth && !isAuthenticated && (
           <div className="max-w-md mx-auto px-4 pt-[30px]">
-            <Card className="bg-neutral-900 border border-white/10 rounded-xl">
+            <Card className="bg-card border border-border rounded-xl">
               <CardContent className="p-6 md:p-8 space-y-4 text-center">
                 {isUserAuthenticated === false ? (
                   <>
-                    <p className="text-neutral-400 font-mono mb-4">{t('admin.loginRequired')}</p>
+                    <p className="text-muted-foreground font-mono mb-4">
+                      {t('admin.loginRequired')}
+                    </p>
                     <Button
                       variant="ghost"
                       onClick={() => navigate('/')}
@@ -1171,7 +1173,9 @@ export const AdminPage: React.FC = () => {
                     </Button>
                   </>
                 ) : isAdmin === false ? (
-                  <p className="text-neutral-400 font-mono mb-4">{t('admin.accessDeniedFull')}</p>
+                  <p className="text-muted-foreground font-mono mb-4">
+                    {t('admin.accessDeniedFull')}
+                  </p>
                 ) : null}
               </CardContent>
             </Card>
@@ -1225,13 +1229,13 @@ export const AdminPage: React.FC = () => {
                 {/* Header */}
                 <div className="flex items-center justify-between mb-6">
                   <div className="flex items-center gap-3">
-                    <ShieldCheck className="h-5 w-5 text-neutral-500 hidden md:block" />
+                    <ShieldCheck className="h-5 w-5 text-muted-foreground hidden md:block" />
                     <div>
-                      <h1 className="text-lg md:text-xl font-semibold text-neutral-200">
+                      <h1 className="text-lg md:text-xl font-semibold text-foreground">
                         {adminNavItems.find((i) => i.id === activeTab)?.label ||
                           t('admin.panelTitle')}
                       </h1>
-                      <p className="text-neutral-600 text-xs font-mono">
+                      <p className="text-muted-foreground/70 text-xs font-mono">
                         {t('admin.panelSubtitle')}
                       </p>
                     </div>
@@ -1241,7 +1245,7 @@ export const AdminPage: React.FC = () => {
                     disabled={isRefreshing}
                     variant="outline"
                     size="sm"
-                    className="border-neutral-800 hover:bg-neutral-800/50 h-8 w-8 p-0"
+                    className="border-border hover:bg-muted/50 h-8 w-8 p-0"
                     aria-label="Refresh data"
                   >
                     <RefreshCw className={`h-3.5 w-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
@@ -1257,25 +1261,25 @@ export const AdminPage: React.FC = () => {
                         {/* KPI Grid - Top Level Metrics */}
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
                           {/* Total Users */}
-                          <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-neutral-600/30 transition-colors">
+                          <Card className="bg-card border border-border rounded-xl hover:border-border transition-colors">
                             <CardContent className="p-6">
                               <div className="flex items-start justify-between mb-4">
                                 <div className="p-3 bg-brand-cyan/10 rounded-md">
                                   <User className="h-6 w-6 text-foreground" />
                                 </div>
-                                <div className="flex items-center gap-1 text-xs text-neutral-500 font-mono">
+                                <div className="flex items-center gap-1 text-xs text-muted-foreground font-mono">
                                   <TrendingUp className="h-3 w-3 text-foreground" />
                                   <span>+12.5%</span>
                                 </div>
                               </div>
                               <div>
-                                <p className="text-3xl font-bold text-neutral-300 mb-2 font-mono">
+                                <p className="text-3xl font-bold text-foreground/80 mb-2 font-mono">
                                   {data.totalUsers}
                                 </p>
-                                <p className="text-sm text-neutral-500 font-mono">
+                                <p className="text-sm text-muted-foreground font-mono">
                                   {t('admin.totalUsers')}
                                 </p>
-                                <p className="text-xs text-neutral-400 font-mono mt-1">
+                                <p className="text-xs text-muted-foreground font-mono mt-1">
                                   {t('admin.registeredInSystem')}
                                 </p>
                               </div>
@@ -1283,7 +1287,7 @@ export const AdminPage: React.FC = () => {
                           </Card>
 
                           {/* Active Subscriptions */}
-                          <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-neutral-600/30 transition-colors">
+                          <Card className="bg-card border border-border rounded-xl hover:border-border transition-colors">
                             <CardContent className="p-6">
                               <div className="flex items-start justify-between mb-4">
                                 <div className="p-3 bg-brand-cyan/10 rounded-md">
@@ -1294,10 +1298,10 @@ export const AdminPage: React.FC = () => {
                                 <p className="text-3xl font-bold text-foreground mb-2 font-mono">
                                   {data.activeSubscriptions}
                                 </p>
-                                <p className="text-sm text-neutral-500 font-mono">
+                                <p className="text-sm text-muted-foreground font-mono">
                                   {t('admin.activeSubscriptions')}
                                 </p>
-                                <p className="text-xs text-neutral-400 font-mono mt-1">
+                                <p className="text-xs text-muted-foreground font-mono mt-1">
                                   {t('admin.recurringPlans')}
                                 </p>
                               </div>
@@ -1305,7 +1309,7 @@ export const AdminPage: React.FC = () => {
                           </Card>
 
                           {/* Total Transactions */}
-                          <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-neutral-600/30 transition-colors">
+                          <Card className="bg-card border border-border rounded-xl hover:border-border transition-colors">
                             <CardContent className="p-6">
                               <div className="flex items-start justify-between mb-4">
                                 <div className="p-3 bg-brand-cyan/10 rounded-md">
@@ -1313,13 +1317,13 @@ export const AdminPage: React.FC = () => {
                                 </div>
                               </div>
                               <div>
-                                <p className="text-3xl font-bold text-neutral-300 mb-2 font-mono">
+                                <p className="text-3xl font-bold text-foreground/80 mb-2 font-mono">
                                   {data.totalTransactions}
                                 </p>
-                                <p className="text-sm text-neutral-500 font-mono">
+                                <p className="text-sm text-muted-foreground font-mono">
                                   {t('admin.transactions')}
                                 </p>
-                                <p className="text-xs text-neutral-400 font-mono mt-1">
+                                <p className="text-xs text-muted-foreground font-mono mt-1">
                                   {t('admin.completedTransactions')}
                                 </p>
                               </div>
@@ -1327,25 +1331,25 @@ export const AdminPage: React.FC = () => {
                           </Card>
 
                           {/* New Users (Last 30 Days) */}
-                          <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-neutral-600/30 transition-colors">
+                          <Card className="bg-card border border-border rounded-xl hover:border-border transition-colors">
                             <CardContent className="p-6">
                               <div className="flex items-start justify-between mb-4">
                                 <div className="p-3 bg-brand-cyan/10 rounded-md">
                                   <UserPlus className="h-6 w-6 text-foreground" />
                                 </div>
-                                <div className="flex items-center gap-1 text-xs text-neutral-500 font-mono">
+                                <div className="flex items-center gap-1 text-xs text-muted-foreground font-mono">
                                   <TrendingUp className="h-3 w-3 text-foreground" />
                                   <span>30d</span>
                                 </div>
                               </div>
                               <div>
-                                <p className="text-3xl font-bold text-neutral-300 mb-2 font-mono">
+                                <p className="text-3xl font-bold text-foreground/80 mb-2 font-mono">
                                   {data.newUsers30d}
                                 </p>
-                                <p className="text-sm text-neutral-500 font-mono">
+                                <p className="text-sm text-muted-foreground font-mono">
                                   {t('admin.novos_usurios')}
                                 </p>
-                                <p className="text-xs text-neutral-400 font-mono mt-1">
+                                <p className="text-xs text-muted-foreground font-mono mt-1">
                                   {t('admin.ltimos_30_dias')}
                                 </p>
                               </div>
@@ -1356,7 +1360,7 @@ export const AdminPage: React.FC = () => {
                         {/* Additional Summary Cards */}
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
                           {/* Total Mockups */}
-                          <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-neutral-600/30 transition-colors">
+                          <Card className="bg-card border border-border rounded-xl hover:border-border transition-colors">
                             <CardContent className="p-6">
                               <div className="flex items-start justify-between mb-4">
                                 <div className="p-3 bg-brand-cyan/10 rounded-md">
@@ -1367,10 +1371,10 @@ export const AdminPage: React.FC = () => {
                                 <p className="text-3xl font-bold text-foreground mb-2 font-mono">
                                   {data.totalMockupsGenerated}
                                 </p>
-                                <p className="text-sm text-neutral-500 font-mono">
+                                <p className="text-sm text-muted-foreground font-mono">
                                   {t('admin.mockupsCreated')}
                                 </p>
-                                <p className="text-xs text-neutral-400 font-mono mt-1">
+                                <p className="text-xs text-muted-foreground font-mono mt-1">
                                   {t('admin.totalMockupsGenerated')}
                                 </p>
                               </div>
@@ -1378,7 +1382,7 @@ export const AdminPage: React.FC = () => {
                           </Card>
 
                           {/* Total Credits Used */}
-                          <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-neutral-600/30 transition-colors">
+                          <Card className="bg-card border border-border rounded-xl hover:border-border transition-colors">
                             <CardContent className="p-6">
                               <div className="flex items-start justify-between mb-4">
                                 <div className="p-3 bg-brand-cyan/10 rounded-md">
@@ -1389,10 +1393,10 @@ export const AdminPage: React.FC = () => {
                                 <p className="text-3xl font-bold text-foreground mb-2 font-mono">
                                   {data.totalCreditsUsed}
                                 </p>
-                                <p className="text-sm text-neutral-500 font-mono">
+                                <p className="text-sm text-muted-foreground font-mono">
                                   {t('admin.creditsDistributed')}
                                 </p>
-                                <p className="text-xs text-neutral-400 font-mono mt-1">
+                                <p className="text-xs text-muted-foreground font-mono mt-1">
                                   {t('admin.totalCreditsAssigned')}
                                 </p>
                               </div>
@@ -1400,7 +1404,7 @@ export const AdminPage: React.FC = () => {
                           </Card>
 
                           {/* Total Storage Used */}
-                          <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-neutral-600/30 transition-colors">
+                          <Card className="bg-card border border-border rounded-xl hover:border-border transition-colors">
                             <CardContent className="p-6">
                               <div className="flex items-start justify-between mb-4">
                                 <div className="p-3 bg-brand-cyan/10 rounded-md">
@@ -1413,10 +1417,10 @@ export const AdminPage: React.FC = () => {
                                     ? formatBytes(data.totalStorageUsed)
                                     : '—'}
                                 </p>
-                                <p className="text-sm text-neutral-500 font-mono">
+                                <p className="text-sm text-muted-foreground font-mono">
                                   {t('admin.storage')}
                                 </p>
-                                <p className="text-xs text-neutral-400 font-mono mt-1">
+                                <p className="text-xs text-muted-foreground font-mono mt-1">
                                   {t('admin.totalDiskUsage')}
                                 </p>
                               </div>
@@ -1438,12 +1442,12 @@ export const AdminPage: React.FC = () => {
                     {usersQuery.isError ? (
                       <SectionError onRetry={() => usersQuery.refetch()} />
                     ) : usersReady ? (
-                      <Card className="bg-neutral-900 border border-white/10 rounded-xl">
+                      <Card className="bg-card border border-border rounded-xl">
                         <CardHeader>
-                          <CardTitle className="text-neutral-300">
+                          <CardTitle className="text-foreground/80">
                             {t('admin.userGrowth')}
                           </CardTitle>
-                          <CardDescription className="text-neutral-500">
+                          <CardDescription className="text-muted-foreground">
                             {t('admin.newUsersLast30Days')}
                           </CardDescription>
                         </CardHeader>
@@ -1507,7 +1511,7 @@ export const AdminPage: React.FC = () => {
                   <div className="space-y-6 admin-tab-enter">
                     {/* Summary KPIs */}
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
-                      <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-neutral-600/30 transition-colors">
+                      <Card className="bg-card border border-border rounded-xl hover:border-border transition-colors">
                         <CardContent className="p-6">
                           <div className="flex items-start justify-between mb-4">
                             <div className="p-3 bg-brand-cyan/10 rounded-md">
@@ -1521,17 +1525,17 @@ export const AdminPage: React.FC = () => {
                                 0
                               )}
                             </p>
-                            <p className="text-sm text-neutral-500 font-mono">
+                            <p className="text-sm text-muted-foreground font-mono">
                               {t('admin.images')}
                             </p>
-                            <p className="text-xs text-neutral-400 font-mono mt-1">
+                            <p className="text-xs text-muted-foreground font-mono mt-1">
                               {t('admin.total_gerado')}
                             </p>
                           </div>
                         </CardContent>
                       </Card>
 
-                      <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-neutral-600/30 transition-colors">
+                      <Card className="bg-card border border-border rounded-xl hover:border-border transition-colors">
                         <CardContent className="p-6">
                           <div className="flex items-start justify-between mb-4">
                             <div className="p-3 bg-brand-cyan/10 rounded-md">
@@ -1542,17 +1546,17 @@ export const AdminPage: React.FC = () => {
                             <p className="text-3xl font-bold text-foreground mb-2 font-mono">
                               {data.generationStats.videos.total}
                             </p>
-                            <p className="text-sm text-neutral-500 font-mono">
+                            <p className="text-sm text-muted-foreground font-mono">
                               {t('admin.videos')}
                             </p>
-                            <p className="text-xs text-neutral-400 font-mono mt-1">
+                            <p className="text-xs text-muted-foreground font-mono mt-1">
                               {t('admin.total_gerado_2')}
                             </p>
                           </div>
                         </CardContent>
                       </Card>
 
-                      <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-neutral-600/30 transition-colors">
+                      <Card className="bg-card border border-border rounded-xl hover:border-border transition-colors">
                         <CardContent className="p-6">
                           <div className="flex items-start justify-between mb-4">
                             <div className="p-3 bg-brand-cyan/10 rounded-md">
@@ -1563,17 +1567,17 @@ export const AdminPage: React.FC = () => {
                             <p className="text-3xl font-bold text-foreground mb-2 font-mono">
                               {data.generationStats.textTokens.totalSteps}
                             </p>
-                            <p className="text-sm text-neutral-500 font-mono">
+                            <p className="text-sm text-muted-foreground font-mono">
                               {t('admin.passos_de_texto')}
                             </p>
-                            <p className="text-xs text-neutral-400 font-mono mt-1">
+                            <p className="text-xs text-muted-foreground font-mono mt-1">
                               {t('admin.processamento_de_ia')}
                             </p>
                           </div>
                         </CardContent>
                       </Card>
 
-                      <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-neutral-600/30 transition-colors">
+                      <Card className="bg-card border border-border rounded-xl hover:border-border transition-colors">
                         <CardContent className="p-6">
                           <div className="flex items-start justify-between mb-4">
                             <div className="p-3 bg-brand-cyan/10 rounded-md">
@@ -1587,10 +1591,10 @@ export const AdminPage: React.FC = () => {
                                 data.generationStats.textTokens.outputTokens
                               ).toLocaleString()}
                             </p>
-                            <p className="text-sm text-neutral-500 font-mono">
+                            <p className="text-sm text-muted-foreground font-mono">
                               {t('admin.total_tokens')}
                             </p>
-                            <p className="text-xs text-neutral-400 font-mono mt-1">
+                            <p className="text-xs text-muted-foreground font-mono mt-1">
                               {t('admin.input_output')}
                             </p>
                           </div>
@@ -1601,7 +1605,7 @@ export const AdminPage: React.FC = () => {
                     {/* By Feature - Enhanced Grid */}
                     <div className="space-y-4">
                       <div className="flex items-center justify-between">
-                        <h3 className="text-lg font-semibold text-neutral-300 font-mono">
+                        <h3 className="text-lg font-semibold text-foreground/80 font-mono">
                           {t('admin.byFeature')}
                         </h3>
                       </div>
@@ -1617,7 +1621,7 @@ export const AdminPage: React.FC = () => {
                             return (
                               <Card
                                 key={feature}
-                                className="bg-neutral-900 border border-white/10 rounded-xl hover:border-neutral-600/30 transition-colors"
+                                className="bg-card border border-border rounded-xl hover:border-border transition-colors"
                               >
                                 <CardContent className="p-6">
                                   <div className="flex items-start justify-between mb-4">
@@ -1632,7 +1636,7 @@ export const AdminPage: React.FC = () => {
                                     </div>
                                     <Badge
                                       variant="outline"
-                                      className="text-2xs bg-neutral-950/70 border-neutral-600/30 text-foreground"
+                                      className="text-2xs bg-background/70 border-border text-foreground"
                                     >
                                       {total} total
                                     </Badge>
@@ -1643,7 +1647,7 @@ export const AdminPage: React.FC = () => {
                                     </p>
                                     <div className="space-y-3">
                                       <div className="flex items-center justify-between">
-                                        <span className="text-xs text-neutral-400 font-mono">
+                                        <span className="text-xs text-muted-foreground font-mono">
                                           {t('admin.images')}
                                         </span>
                                         <span className="text-sm font-bold text-foreground font-mono">
@@ -1651,7 +1655,7 @@ export const AdminPage: React.FC = () => {
                                         </span>
                                       </div>
                                       <div className="flex items-center justify-between">
-                                        <span className="text-xs text-neutral-400 font-mono">
+                                        <span className="text-xs text-muted-foreground font-mono">
                                           {t('admin.videos')}
                                         </span>
                                         <span className="text-sm font-bold text-foreground font-mono">
@@ -1659,7 +1663,7 @@ export const AdminPage: React.FC = () => {
                                         </span>
                                       </div>
                                       <div className="flex items-center justify-between">
-                                        <span className="text-xs text-neutral-400 font-mono">
+                                        <span className="text-xs text-muted-foreground font-mono">
                                           {t('admin.textSteps')}
                                         </span>
                                         <span className="text-sm font-bold text-foreground font-mono">
@@ -1667,7 +1671,7 @@ export const AdminPage: React.FC = () => {
                                         </span>
                                       </div>
                                       <div className="flex items-center justify-between">
-                                        <span className="text-xs text-neutral-400 font-mono">
+                                        <span className="text-xs text-muted-foreground font-mono">
                                           {t('admin.promptsGenerated')}
                                         </span>
                                         <span className="text-sm font-bold text-foreground font-mono">
@@ -1685,13 +1689,13 @@ export const AdminPage: React.FC = () => {
                     </div>
 
                     {/* Model Usage Chart */}
-                    <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-neutral-600/30 transition-colors duration-300">
+                    <Card className="bg-card border border-border rounded-xl hover:border-border transition-colors duration-300">
                       <CardHeader>
-                        <CardTitle className="text-neutral-300 flex items-center gap-2">
+                        <CardTitle className="text-foreground/80 flex items-center gap-2">
                           <Image className="h-5 w-5 text-foreground" />
                           {t('admin.generationsByModel')}
                         </CardTitle>
-                        <CardDescription className="text-neutral-500">
+                        <CardDescription className="text-muted-foreground">
                           Distribuição de gerações por modelo de IA
                         </CardDescription>
                       </CardHeader>
@@ -1725,13 +1729,13 @@ export const AdminPage: React.FC = () => {
                     {/* Detailed Breakdowns Grid */}
                     <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
                       {/* Images by Model */}
-                      <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-neutral-600/30 transition-colors duration-300">
+                      <Card className="bg-card border border-border rounded-xl hover:border-border transition-colors duration-300">
                         <CardHeader>
-                          <CardTitle className="text-neutral-300 flex items-center gap-2">
+                          <CardTitle className="text-foreground/80 flex items-center gap-2">
                             <Image className="h-5 w-5 text-foreground" />
                             {t('admin.imagesByModel')}
                           </CardTitle>
-                          <CardDescription className="text-neutral-500">
+                          <CardDescription className="text-muted-foreground">
                             Detalhamento por modelo e resolução
                           </CardDescription>
                         </CardHeader>
@@ -1741,7 +1745,7 @@ export const AdminPage: React.FC = () => {
                               ([model, stats]) => (
                                 <Card
                                   key={model}
-                                  className="bg-neutral-900/50 border border-white/10 rounded-md hover:border-neutral-600/20 transition-colors"
+                                  className="bg-card/50 border border-border rounded-md hover:border-border transition-colors"
                                 >
                                   <CardContent className="p-4">
                                     <p
@@ -1750,12 +1754,12 @@ export const AdminPage: React.FC = () => {
                                     >
                                       {model}
                                     </p>
-                                    <p className="text-2xl font-bold text-neutral-300 font-mono mb-3">
+                                    <p className="text-2xl font-bold text-foreground/80 font-mono mb-3">
                                       {stats.total}
                                     </p>
                                     {Object.keys(stats.byResolution).length > 0 && (
-                                      <div className="mt-3 pt-3 border-t border-white/10">
-                                        <p className="text-2xs text-neutral-500 font-mono mb-2 uppercase">
+                                      <div className="mt-3 pt-3 border-t border-border">
+                                        <p className="text-2xs text-muted-foreground font-mono mb-2 uppercase">
                                           {t('admin.resolues')}
                                         </p>
                                         <div className="flex flex-wrap gap-1">
@@ -1764,7 +1768,7 @@ export const AdminPage: React.FC = () => {
                                               <Badge
                                                 key={resolution}
                                                 variant="outline"
-                                                className="text-2xs px-1.5 py-0.5 h-5 bg-neutral-950/70 border-neutral-700/50 text-neutral-400"
+                                                className="text-2xs px-1.5 py-0.5 h-5 bg-background/70 border-border text-muted-foreground"
                                               >
                                                 {resolution}: {count}
                                               </Badge>
@@ -1782,28 +1786,28 @@ export const AdminPage: React.FC = () => {
                       </Card>
 
                       {/* Videos by Model */}
-                      <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-neutral-600/30 transition-colors duration-300">
+                      <Card className="bg-card border border-border rounded-xl hover:border-border transition-colors duration-300">
                         <CardHeader>
-                          <CardTitle className="text-neutral-300 flex items-center gap-2">
+                          <CardTitle className="text-foreground/80 flex items-center gap-2">
                             <Image className="h-5 w-5 text-foreground" />
                             {t('admin.videosByModel')}
                           </CardTitle>
-                          <CardDescription className="text-neutral-500">
+                          <CardDescription className="text-muted-foreground">
                             Detalhamento por modelo
                           </CardDescription>
                         </CardHeader>
                         <CardContent>
                           <div className="mb-4">
-                            <p className="text-3xl font-bold text-neutral-300 font-mono mb-2">
+                            <p className="text-3xl font-bold text-foreground/80 font-mono mb-2">
                               {data.generationStats.videos.total}
                             </p>
-                            <p className="text-sm text-neutral-500 font-mono">
+                            <p className="text-sm text-muted-foreground font-mono">
                               {t('admin.totalVideos')}
                             </p>
                           </div>
                           {Object.keys(data.generationStats.videos.byModel).length > 0 && (
-                            <div className="mt-4 pt-4 border-t border-white/10">
-                              <p className="text-xs text-neutral-500 font-mono mb-3 uppercase">
+                            <div className="mt-4 pt-4 border-t border-border">
+                              <p className="text-xs text-muted-foreground font-mono mb-3 uppercase">
                                 {t('admin.byModel')}:
                               </p>
                               <div className="flex flex-wrap gap-2">
@@ -1812,7 +1816,7 @@ export const AdminPage: React.FC = () => {
                                     <Badge
                                       key={model}
                                       variant="outline"
-                                      className="text-xs bg-neutral-950/10 border-neutral-700/50 text-neutral-300 px-3 py-1"
+                                      className="text-xs bg-background/10 border-border text-foreground/80 px-3 py-1"
                                     >
                                       {model}: {count}
                                     </Badge>
@@ -1826,34 +1830,34 @@ export const AdminPage: React.FC = () => {
                     </div>
 
                     {/* Text Tokens Section */}
-                    <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-neutral-600/30 transition-colors duration-300">
+                    <Card className="bg-card border border-border rounded-xl hover:border-border transition-colors duration-300">
                       <CardHeader>
-                        <CardTitle className="text-neutral-300 flex items-center gap-2">
+                        <CardTitle className="text-foreground/80 flex items-center gap-2">
                           <Type className="h-5 w-5 text-foreground" />
                           {t('admin.textProcessing')}
                         </CardTitle>
-                        <CardDescription className="text-neutral-500">
+                        <CardDescription className="text-muted-foreground">
                           Estatísticas de processamento de texto e tokens
                         </CardDescription>
                       </CardHeader>
                       <CardContent>
                         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
                           {/* Branding Steps */}
-                          <Card className="bg-neutral-900/50 border border-white/10 rounded-md hover:border-neutral-600/20 transition-colors">
+                          <Card className="bg-card/50 border border-border rounded-md hover:border-border transition-colors">
                             <CardContent className="p-4">
-                              <p className="text-xs text-neutral-500 font-mono mb-2">
+                              <p className="text-xs text-muted-foreground font-mono mb-2">
                                 {t('admin.brandingSteps')}
                               </p>
-                              <p className="text-2xl font-bold text-neutral-300 font-mono">
+                              <p className="text-2xl font-bold text-foreground/80 font-mono">
                                 {data.generationStats.textTokens.totalSteps}
                               </p>
                             </CardContent>
                           </Card>
 
                           {/* Input Tokens */}
-                          <Card className="bg-neutral-900/50 border border-white/10 rounded-md hover:border-neutral-600/20 transition-colors">
+                          <Card className="bg-card/50 border border-border rounded-md hover:border-border transition-colors">
                             <CardContent className="p-4">
-                              <p className="text-xs text-neutral-500 font-mono mb-2">
+                              <p className="text-xs text-muted-foreground font-mono mb-2">
                                 {t('admin.inputTokens')}
                               </p>
                               <p className="text-2xl font-bold text-foreground font-mono">
@@ -1863,9 +1867,9 @@ export const AdminPage: React.FC = () => {
                           </Card>
 
                           {/* Output Tokens */}
-                          <Card className="bg-neutral-900/50 border border-white/10 rounded-md hover:border-neutral-600/20 transition-colors">
+                          <Card className="bg-card/50 border border-border rounded-md hover:border-border transition-colors">
                             <CardContent className="p-4">
-                              <p className="text-xs text-neutral-500 font-mono mb-2">
+                              <p className="text-xs text-muted-foreground font-mono mb-2">
                                 {t('admin.outputTokens')}
                               </p>
                               <p className="text-2xl font-bold text-foreground font-mono">
@@ -1875,9 +1879,9 @@ export const AdminPage: React.FC = () => {
                           </Card>
 
                           {/* Analysis Cost */}
-                          <Card className="bg-neutral-900/50 border border-white/10 rounded-md hover:border-neutral-600/20 transition-colors">
+                          <Card className="bg-card/50 border border-border rounded-md hover:border-border transition-colors">
                             <CardContent className="p-4">
-                              <p className="text-xs text-neutral-500 font-mono mb-2">
+                              <p className="text-xs text-muted-foreground font-mono mb-2">
                                 {t('admin.analysisCost')}
                               </p>
                               <p className="text-2xl font-bold text-success font-mono">
@@ -1887,21 +1891,21 @@ export const AdminPage: React.FC = () => {
                           </Card>
 
                           {/* Prompt Gen Total */}
-                          <Card className="bg-neutral-900/50 border border-white/10 rounded-md hover:border-neutral-600/20 transition-colors">
+                          <Card className="bg-card/50 border border-border rounded-md hover:border-border transition-colors">
                             <CardContent className="p-4">
-                              <p className="text-xs text-neutral-500 font-mono mb-2">
+                              <p className="text-xs text-muted-foreground font-mono mb-2">
                                 {t('admin.promptGenTotal')}
                               </p>
-                              <p className="text-2xl font-bold text-neutral-300 font-mono">
+                              <p className="text-2xl font-bold text-foreground/80 font-mono">
                                 {data.generationStats.byFeature['prompt-generation'].total}
                               </p>
                             </CardContent>
                           </Card>
 
                           {/* Prompt Input Tokens */}
-                          <Card className="bg-neutral-900/50 border border-white/10 rounded-md hover:border-neutral-600/20 transition-colors">
+                          <Card className="bg-card/50 border border-border rounded-md hover:border-border transition-colors">
                             <CardContent className="p-4">
-                              <p className="text-xs text-neutral-500 font-mono mb-2">
+                              <p className="text-xs text-muted-foreground font-mono mb-2">
                                 {t('admin.promptInput')}
                               </p>
                               <p className="text-2xl font-bold text-foreground font-mono">
@@ -1916,13 +1920,13 @@ export const AdminPage: React.FC = () => {
                     </Card>
 
                     {/* Canvas Node Analytics */}
-                    <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-neutral-600/30 transition-colors duration-300">
+                    <Card className="bg-card border border-border rounded-xl hover:border-border transition-colors duration-300">
                       <CardHeader>
-                        <CardTitle className="text-neutral-300 flex items-center gap-2">
+                        <CardTitle className="text-foreground/80 flex items-center gap-2">
                           <Database className="h-5 w-5 text-foreground" />
                           Canvas Node Analytics
                         </CardTitle>
-                        <CardDescription className="text-neutral-500">
+                        <CardDescription className="text-muted-foreground">
                           Uso de nodes e taxa de sucesso de gerações (últimos 30 dias)
                         </CardDescription>
                       </CardHeader>
@@ -1930,7 +1934,7 @@ export const AdminPage: React.FC = () => {
                         {canvasEventsLoading ? (
                           <div className="flex items-center justify-center py-12">
                             <RefreshCw className="h-5 w-5 animate-spin text-foreground" />
-                            <span className="ml-2 text-neutral-500 font-mono text-sm">
+                            <span className="ml-2 text-muted-foreground font-mono text-sm">
                               {t('admin.carregando_analytics')}
                             </span>
                           </div>
@@ -1941,10 +1945,10 @@ export const AdminPage: React.FC = () => {
                               {canvasEventStats.byEvent.map((e) => (
                                 <Card
                                   key={e.event}
-                                  className="bg-neutral-900/50 border border-white/10 rounded-md"
+                                  className="bg-card/50 border border-border rounded-md"
                                 >
                                   <CardContent className="p-4">
-                                    <p className="text-xs text-neutral-500 font-mono mb-2">
+                                    <p className="text-xs text-muted-foreground font-mono mb-2">
                                       {e.event.replace(/_/g, ' ')}
                                     </p>
                                     <p
@@ -1966,7 +1970,7 @@ export const AdminPage: React.FC = () => {
                             {/* Node type ranking */}
                             {canvasEventStats.byNodeType.length > 0 && (
                               <div>
-                                <p className="text-xs text-neutral-500 font-mono mb-3 uppercase">
+                                <p className="text-xs text-muted-foreground font-mono mb-3 uppercase">
                                   {t('admin.ranking_de_nodes')}
                                 </p>
                                 <div className="space-y-2">
@@ -1975,16 +1979,16 @@ export const AdminPage: React.FC = () => {
                                     const pct = Math.round((n.count / maxCount) * 100);
                                     return (
                                       <div key={n.nodeType} className="flex items-center gap-3">
-                                        <span className="text-xs text-neutral-500 font-mono w-5 text-right">
+                                        <span className="text-xs text-muted-foreground font-mono w-5 text-right">
                                           {i + 1}.
                                         </span>
                                         <span
-                                          className="text-sm text-neutral-300 font-mono w-28 truncate"
+                                          className="text-sm text-foreground/80 font-mono w-28 truncate"
                                           title={n.nodeType}
                                         >
                                           {n.nodeType}
                                         </span>
-                                        <div className="flex-1 h-6 bg-neutral-800/50 rounded-md overflow-hidden">
+                                        <div className="flex-1 h-6 bg-muted/50 rounded-md overflow-hidden">
                                           <div
                                             className="h-full bg-brand-cyan/30 rounded-md transition-colors duration-500"
                                             style={{ width: `${pct}%` }}
@@ -2003,7 +2007,7 @@ export const AdminPage: React.FC = () => {
                             {/* Daily timeline */}
                             {canvasEventStats.timeline.length > 0 && (
                               <div>
-                                <p className="text-xs text-neutral-500 font-mono mb-3 uppercase">
+                                <p className="text-xs text-muted-foreground font-mono mb-3 uppercase">
                                   {t('admin.eventos_por_dia')}
                                 </p>
                                 <div className="h-[200px] w-full">
@@ -2041,7 +2045,7 @@ export const AdminPage: React.FC = () => {
                           </div>
                         ) : (
                           <div className="text-center py-8">
-                            <p className="text-neutral-500 font-mono text-sm">
+                            <p className="text-muted-foreground font-mono text-sm">
                               {t('admin.sem_dados_de_canvas_events_ainda')}
                             </p>
                             <button
@@ -2061,7 +2065,7 @@ export const AdminPage: React.FC = () => {
                   <div className="space-y-6 admin-tab-enter">
                     {/* Summary Stats Cards */}
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
-                      <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-neutral-600/30 transition-colors">
+                      <Card className="bg-card border border-border rounded-xl hover:border-border transition-colors">
                         <CardContent className="p-6">
                           <div className="flex items-start justify-between mb-4">
                             <div className="p-3 bg-brand-cyan/10 rounded-md">
@@ -2069,20 +2073,20 @@ export const AdminPage: React.FC = () => {
                             </div>
                           </div>
                           <div>
-                            <p className="text-3xl font-bold text-neutral-300 mb-2 font-mono">
+                            <p className="text-3xl font-bold text-foreground/80 mb-2 font-mono">
                               {data.totalUsers}
                             </p>
-                            <p className="text-sm text-neutral-500 font-mono">
+                            <p className="text-sm text-muted-foreground font-mono">
                               {t('admin.totalUsers')}
                             </p>
-                            <p className="text-xs text-neutral-400 font-mono mt-1">
+                            <p className="text-xs text-muted-foreground font-mono mt-1">
                               {t('admin.registeredInSystem')}
                             </p>
                           </div>
                         </CardContent>
                       </Card>
 
-                      <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-neutral-600/30 transition-colors">
+                      <Card className="bg-card border border-border rounded-xl hover:border-border transition-colors">
                         <CardContent className="p-6">
                           <div className="flex items-start justify-between mb-4">
                             <div className="p-3 bg-brand-cyan/10 rounded-md">
@@ -2093,17 +2097,17 @@ export const AdminPage: React.FC = () => {
                             <p className="text-3xl font-bold text-foreground mb-2 font-mono">
                               {data.activeSubscriptions}
                             </p>
-                            <p className="text-sm text-neutral-500 font-mono">
+                            <p className="text-sm text-muted-foreground font-mono">
                               {t('admin.activeSubscriptions')}
                             </p>
-                            <p className="text-xs text-neutral-400 font-mono mt-1">
+                            <p className="text-xs text-muted-foreground font-mono mt-1">
                               {t('admin.usersWithActivePlan')}
                             </p>
                           </div>
                         </CardContent>
                       </Card>
 
-                      <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-neutral-600/30 transition-colors">
+                      <Card className="bg-card border border-border rounded-xl hover:border-border transition-colors">
                         <CardContent className="p-6">
                           <div className="flex items-start justify-between mb-4">
                             <div className="p-3 bg-brand-cyan/10 rounded-md">
@@ -2114,17 +2118,17 @@ export const AdminPage: React.FC = () => {
                             <p className="text-3xl font-bold text-foreground mb-2 font-mono">
                               {data.totalMonthlyCredits + data.totalManualCredits}
                             </p>
-                            <p className="text-sm text-neutral-500 font-mono">
+                            <p className="text-sm text-muted-foreground font-mono">
                               {t('admin.creditsDistributed')}
                             </p>
-                            <p className="text-xs text-neutral-400 font-mono mt-1">
+                            <p className="text-xs text-muted-foreground font-mono mt-1">
                               {t('admin.totalCreditsAssigned')}
                             </p>
                           </div>
                         </CardContent>
                       </Card>
 
-                      <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-neutral-600/30 transition-colors">
+                      <Card className="bg-card border border-border rounded-xl hover:border-border transition-colors">
                         <CardContent className="p-6">
                           <div className="flex items-start justify-between mb-4">
                             <div className="p-3 bg-brand-cyan/10 rounded-md">
@@ -2135,10 +2139,10 @@ export const AdminPage: React.FC = () => {
                             <p className="text-3xl font-bold text-foreground mb-2 font-mono">
                               {data.totalMockupsSaved}
                             </p>
-                            <p className="text-sm text-neutral-500 font-mono">
+                            <p className="text-sm text-muted-foreground font-mono">
                               {t('admin.mockupsCreated')}
                             </p>
-                            <p className="text-xs text-neutral-400 font-mono mt-1">
+                            <p className="text-xs text-muted-foreground font-mono mt-1">
                               {t('admin.totalMockupsGenerated')}
                             </p>
                           </div>
@@ -2149,13 +2153,13 @@ export const AdminPage: React.FC = () => {
                     {/* Referral Stats */}
                     {data.referralStats && (
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
-                        <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-neutral-600/30 transition-colors">
+                        <Card className="bg-card border border-border rounded-xl hover:border-border transition-colors">
                           <CardContent className="p-6">
                             <div className="flex items-start justify-between mb-4">
                               <div className="p-3 bg-brand-cyan/10 rounded-md">
                                 <Link2 className="h-6 w-6 text-foreground" />
                               </div>
-                              <div className="flex items-center gap-1 text-xs text-neutral-500 font-mono">
+                              <div className="flex items-center gap-1 text-xs text-muted-foreground font-mono">
                                 <TrendingUp className="h-3 w-3 text-foreground" />
                                 <span>+10.2%</span>
                               </div>
@@ -2164,17 +2168,17 @@ export const AdminPage: React.FC = () => {
                               <p className="text-3xl font-bold text-foreground mb-2 font-mono">
                                 {data.referralStats.totalReferralCount}
                               </p>
-                              <p className="text-sm text-neutral-500 font-mono">
+                              <p className="text-sm text-muted-foreground font-mono">
                                 {t('admin.referrals')}
                               </p>
-                              <p className="text-xs text-neutral-400 font-mono mt-1">
+                              <p className="text-xs text-muted-foreground font-mono mt-1">
                                 {t('admin.totalInvitesSent')}
                               </p>
                             </div>
                           </CardContent>
                         </Card>
 
-                        <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-neutral-600/30 transition-colors">
+                        <Card className="bg-card border border-border rounded-xl hover:border-border transition-colors">
                           <CardContent className="p-6">
                             <div className="flex items-start justify-between mb-4">
                               <div className="p-3 bg-brand-cyan/10 rounded-md">
@@ -2182,20 +2186,20 @@ export const AdminPage: React.FC = () => {
                               </div>
                             </div>
                             <div>
-                              <p className="text-3xl font-bold text-neutral-300 mb-2 font-mono">
+                              <p className="text-3xl font-bold text-foreground/80 mb-2 font-mono">
                                 {data.referralStats.totalReferredUsers}
                               </p>
-                              <p className="text-sm text-neutral-500 font-mono">
+                              <p className="text-sm text-muted-foreground font-mono">
                                 {t('admin.referredUsers')}
                               </p>
-                              <p className="text-xs text-neutral-400 font-mono mt-1">
+                              <p className="text-xs text-muted-foreground font-mono mt-1">
                                 {t('admin.newAccountsViaInvite')}
                               </p>
                             </div>
                           </CardContent>
                         </Card>
 
-                        <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-neutral-600/30 transition-colors">
+                        <Card className="bg-card border border-border rounded-xl hover:border-border transition-colors">
                           <CardContent className="p-6">
                             <div className="flex items-start justify-between mb-4">
                               <div className="p-3 bg-brand-cyan/10 rounded-md">
@@ -2203,13 +2207,13 @@ export const AdminPage: React.FC = () => {
                               </div>
                             </div>
                             <div>
-                              <p className="text-3xl font-bold text-neutral-300 mb-2 font-mono">
+                              <p className="text-3xl font-bold text-foreground/80 mb-2 font-mono">
                                 {data.referralStats.usersWithReferralCode}
                               </p>
-                              <p className="text-sm text-neutral-500 font-mono">
+                              <p className="text-sm text-muted-foreground font-mono">
                                 {t('admin.activeLinks')}
                               </p>
-                              <p className="text-xs text-neutral-400 font-mono mt-1">
+                              <p className="text-xs text-muted-foreground font-mono mt-1">
                                 {t('admin.referralCodesInUse')}
                               </p>
                             </div>
@@ -2219,7 +2223,7 @@ export const AdminPage: React.FC = () => {
                     )}
 
                     {/* Table Card */}
-                    <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-neutral-600/30 transition-[color,background-color,border-color,box-shadow] duration-300 shadow-lg">
+                    <Card className="bg-card border border-border rounded-xl hover:border-border transition-[color,background-color,border-color,box-shadow] duration-300 shadow-lg">
                       <CardContent className="p-6">
                         {usersQuery.isError ? (
                           <SectionError onRetry={() => usersQuery.refetch()} />
@@ -2246,7 +2250,7 @@ export const AdminPage: React.FC = () => {
                     {/* Financial Overview - Revenue, Cost, Profit */}
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6">
                       {/* Revenue Total Card */}
-                      <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-success/30 transition-colors ring-1 ring-success/20">
+                      <Card className="bg-card border border-border rounded-xl hover:border-success/30 transition-colors ring-1 ring-success/20">
                         <CardContent className="p-6">
                           <div className="flex items-start justify-between mb-4">
                             <div className="p-3 bg-success/10 rounded-md">
@@ -2260,10 +2264,10 @@ export const AdminPage: React.FC = () => {
                             <p className="text-sm font-semibold text-success mb-2 font-mono">
                               {formatCurrency(data.totalRevenueUSD, 'USD')}
                             </p>
-                            <p className="text-sm text-neutral-500 font-mono">
+                            <p className="text-sm text-muted-foreground font-mono">
                               {t('admin.totalRevenue')}
                             </p>
-                            <p className="text-xs text-neutral-400 font-mono mt-1">
+                            <p className="text-xs text-muted-foreground font-mono mt-1">
                               {t('admin.completedTransactions')}
                             </p>
                           </div>
@@ -2271,7 +2275,7 @@ export const AdminPage: React.FC = () => {
                       </Card>
 
                       {/* Total Cost Card */}
-                      <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-orange-500/30 transition-colors">
+                      <Card className="bg-card border border-border rounded-xl hover:border-orange-500/30 transition-colors">
                         <CardContent className="p-6">
                           <div className="flex items-start justify-between mb-4">
                             <div className="p-3 bg-orange-500/10 rounded-md">
@@ -2279,7 +2283,7 @@ export const AdminPage: React.FC = () => {
                             </div>
                             <Badge
                               variant="outline"
-                              className="text-2xs bg-neutral-950/70 border-orange-500/30 text-orange-500"
+                              className="text-2xs bg-background/70 border-orange-500/30 text-orange-500"
                             >
                               {t('admin.estimated')}
                             </Badge>
@@ -2298,10 +2302,10 @@ export const AdminPage: React.FC = () => {
                                 maximumFractionDigits: 2,
                               })}
                             </p>
-                            <p className="text-sm text-neutral-500 font-mono">
+                            <p className="text-sm text-muted-foreground font-mono">
                               {t('admin.estimatedCost')}
                             </p>
-                            <p className="text-xs text-neutral-400 font-mono mt-1">
+                            <p className="text-xs text-muted-foreground font-mono mt-1">
                               {t('admin.basedOnUsage')}
                             </p>
                           </div>
@@ -2309,7 +2313,7 @@ export const AdminPage: React.FC = () => {
                       </Card>
 
                       {/* Profit Card */}
-                      <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-blue-500/30 transition-colors ring-1 ring-blue-500/20">
+                      <Card className="bg-card border border-border rounded-xl hover:border-blue-500/30 transition-colors ring-1 ring-blue-500/20">
                         <CardContent className="p-6">
                           <div className="flex items-start justify-between mb-4">
                             <div
@@ -2325,7 +2329,7 @@ export const AdminPage: React.FC = () => {
                             </div>
                             <Badge
                               variant="outline"
-                              className={`text-2xs bg-neutral-950/70 ${
+                              className={`text-2xs bg-background/70 ${
                                 profitStats.isPositive
                                   ? 'border-blue-500/30 text-blue-500'
                                   : 'border-destructive/30 text-destructive'
@@ -2359,10 +2363,10 @@ export const AdminPage: React.FC = () => {
                                 maximumFractionDigits: 2,
                               })}
                             </p>
-                            <p className="text-sm text-neutral-500 font-mono">
+                            <p className="text-sm text-muted-foreground font-mono">
                               {t('admin.totalProfit')}
                             </p>
-                            <p className="text-xs text-neutral-400 font-mono mt-1">
+                            <p className="text-xs text-muted-foreground font-mono mt-1">
                               {t('admin.revenueMinusCost')}
                             </p>
                           </div>
@@ -2381,13 +2385,13 @@ export const AdminPage: React.FC = () => {
                     <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 md:gap-6">
                       {/* Revenue Chart */}
                       {data.revenueTimeSeries && data.revenueTimeSeries.length > 0 && (
-                        <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-success/30 transition-colors duration-300">
+                        <Card className="bg-card border border-border rounded-xl hover:border-success/30 transition-colors duration-300">
                           <CardHeader>
-                            <CardTitle className="text-neutral-300 flex items-center gap-2">
+                            <CardTitle className="text-foreground/80 flex items-center gap-2">
                               <DollarSign className="h-5 w-5 text-success" />
                               {t('admin.revenueOverTime')}
                             </CardTitle>
-                            <CardDescription className="text-neutral-500">
+                            <CardDescription className="text-muted-foreground">
                               {t('admin.cumulativeRevenue')}
                             </CardDescription>
                           </CardHeader>
@@ -2455,13 +2459,13 @@ export const AdminPage: React.FC = () => {
 
                       {/* Cost Chart */}
                       {data.costTimeSeries && data.costTimeSeries.length > 0 && (
-                        <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-neutral-700/50 transition-colors duration-300">
+                        <Card className="bg-card border border-border rounded-xl hover:border-border transition-colors duration-300">
                           <CardHeader>
-                            <CardTitle className="text-neutral-300 flex items-center gap-2">
+                            <CardTitle className="text-foreground/80 flex items-center gap-2">
                               <Database className="h-5 w-5 text-orange-500" />
                               {t('admin.costOverTime')}
                             </CardTitle>
-                            <CardDescription className="text-neutral-500">
+                            <CardDescription className="text-muted-foreground">
                               {t('admin.cumulativeCost')}
                             </CardDescription>
                           </CardHeader>
@@ -2538,7 +2542,7 @@ export const AdminPage: React.FC = () => {
                       <>
                         {/* Daily Cost Stats Cards */}
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
-                          <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-orange-500/30 transition-colors">
+                          <Card className="bg-card border border-border rounded-xl hover:border-orange-500/30 transition-colors">
                             <CardContent className="p-6">
                               <div className="flex items-start justify-between mb-4">
                                 <div className="p-3 bg-orange-500/10 rounded-md">
@@ -2559,17 +2563,17 @@ export const AdminPage: React.FC = () => {
                                     maximumFractionDigits: 2,
                                   })}
                                 </p>
-                                <p className="text-sm text-neutral-500 font-mono">
+                                <p className="text-sm text-muted-foreground font-mono">
                                   {t('admin.averageDailyCost')}
                                 </p>
-                                <p className="text-xs text-neutral-400 font-mono mt-1">
+                                <p className="text-xs text-muted-foreground font-mono mt-1">
                                   {t('admin.dailyCost')}
                                 </p>
                               </div>
                             </CardContent>
                           </Card>
 
-                          <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-orange-500/30 transition-colors">
+                          <Card className="bg-card border border-border rounded-xl hover:border-orange-500/30 transition-colors">
                             <CardContent className="p-6">
                               <div className="flex items-start justify-between mb-4">
                                 <div className="p-3 bg-orange-500/10 rounded-md">
@@ -2590,17 +2594,17 @@ export const AdminPage: React.FC = () => {
                                     maximumFractionDigits: 2,
                                   })}
                                 </p>
-                                <p className="text-sm text-neutral-500 font-mono">
+                                <p className="text-sm text-muted-foreground font-mono">
                                   {t('admin.maxDailyCost')}
                                 </p>
-                                <p className="text-xs text-neutral-400 font-mono mt-1">
+                                <p className="text-xs text-muted-foreground font-mono mt-1">
                                   {t('admin.dailyCost')}
                                 </p>
                               </div>
                             </CardContent>
                           </Card>
 
-                          <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-orange-500/30 transition-colors">
+                          <Card className="bg-card border border-border rounded-xl hover:border-orange-500/30 transition-colors">
                             <CardContent className="p-6">
                               <div className="flex items-start justify-between mb-4">
                                 <div className="p-3 bg-orange-500/10 rounded-md">
@@ -2621,17 +2625,17 @@ export const AdminPage: React.FC = () => {
                                     maximumFractionDigits: 2,
                                   })}
                                 </p>
-                                <p className="text-sm text-neutral-500 font-mono">
+                                <p className="text-sm text-muted-foreground font-mono">
                                   {t('admin.last7DaysCost')}
                                 </p>
-                                <p className="text-xs text-neutral-400 font-mono mt-1">
+                                <p className="text-xs text-muted-foreground font-mono mt-1">
                                   {t('admin.dailyCost')}
                                 </p>
                               </div>
                             </CardContent>
                           </Card>
 
-                          <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-orange-500/30 transition-colors">
+                          <Card className="bg-card border border-border rounded-xl hover:border-orange-500/30 transition-colors">
                             <CardContent className="p-6">
                               <div className="flex items-start justify-between mb-4">
                                 <div className="p-3 bg-orange-500/10 rounded-md">
@@ -2652,10 +2656,10 @@ export const AdminPage: React.FC = () => {
                                     maximumFractionDigits: 2,
                                   })}
                                 </p>
-                                <p className="text-sm text-neutral-500 font-mono">
+                                <p className="text-sm text-muted-foreground font-mono">
                                   {t('admin.last30DaysCost')}
                                 </p>
-                                <p className="text-xs text-neutral-400 font-mono mt-1">
+                                <p className="text-xs text-muted-foreground font-mono mt-1">
                                   {t('admin.dailyCost')}
                                 </p>
                               </div>
@@ -2664,13 +2668,13 @@ export const AdminPage: React.FC = () => {
                         </div>
 
                         {/* Daily Cost Chart */}
-                        <Card className="bg-neutral-900 border border-white/10 rounded-xl hover:border-neutral-700/50 transition-colors duration-300">
+                        <Card className="bg-card border border-border rounded-xl hover:border-border transition-colors duration-300">
                           <CardHeader>
-                            <CardTitle className="text-neutral-300 flex items-center gap-2">
+                            <CardTitle className="text-foreground/80 flex items-center gap-2">
                               <Database className="h-5 w-5 text-orange-500" />
                               {t('admin.dailyCostChart')}
                             </CardTitle>
-                            <CardDescription className="text-neutral-500">
+                            <CardDescription className="text-muted-foreground">
                               {t('admin.dailyCost')}
                             </CardDescription>
                           </CardHeader>
@@ -2748,7 +2752,7 @@ export const AdminPage: React.FC = () => {
                           setFeedbackFeatureFilter(e.target.value);
                           fetchFeedbackStats(e.target.value);
                         }}
-                        className="bg-neutral-900 border border-neutral-800 text-neutral-200 text-xs font-mono rounded-md px-3 py-2 focus:outline-none focus:ring-1 focus:ring-brand-cyan"
+                        className="bg-card border border-border text-foreground text-xs font-mono rounded-md px-3 py-2 focus:outline-none focus:ring-1 focus:ring-brand-cyan"
                       >
                         {[
                           'all',
@@ -2771,7 +2775,7 @@ export const AdminPage: React.FC = () => {
                         variant="outline"
                         onClick={() => fetchFeedbackStats(feedbackFeatureFilter)}
                         disabled={feedbackLoading}
-                        className="border-white/10 hover:bg-neutral-800/50 h-9 w-9 p-0"
+                        className="border-border hover:bg-muted/50 h-9 w-9 p-0"
                       >
                         <RefreshCw className={`h-4 w-4 ${feedbackLoading ? 'animate-spin' : ''}`} />
                       </Button>
@@ -2785,54 +2789,54 @@ export const AdminPage: React.FC = () => {
                       <>
                         {/* KPI Cards */}
                         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-                          <Card className="bg-neutral-900 border border-white/10 rounded-xl">
+                          <Card className="bg-card border border-border rounded-xl">
                             <CardContent className="p-5">
-                              <p className="text-xs font-mono text-neutral-500 uppercase mb-1">
+                              <p className="text-xs font-mono text-muted-foreground uppercase mb-1">
                                 {t('admin.approval_rate')}
                               </p>
                               <p className="text-4xl font-bold text-foreground">
                                 {feedbackStats.overall.approvalRate.toFixed(1)}%
                               </p>
-                              <p className="text-xs text-neutral-500 mt-1">
+                              <p className="text-xs text-muted-foreground mt-1">
                                 {feedbackStats.overall.total} total ratings (30d)
                               </p>
                             </CardContent>
                           </Card>
-                          <Card className="bg-neutral-900 border border-white/10 rounded-xl">
+                          <Card className="bg-card border border-border rounded-xl">
                             <CardContent className="p-5">
-                              <p className="text-xs font-mono text-neutral-500 uppercase mb-1">
+                              <p className="text-xs font-mono text-muted-foreground uppercase mb-1">
                                 Thumbs Up
                               </p>
                               <p className="text-4xl font-bold text-success">
                                 {feedbackStats.overall.up}
                               </p>
-                              <p className="text-xs text-neutral-500 mt-1">
+                              <p className="text-xs text-muted-foreground mt-1">
                                 {t('admin.vectorizationeligible')}
                               </p>
                             </CardContent>
                           </Card>
-                          <Card className="bg-neutral-900 border border-white/10 rounded-xl">
+                          <Card className="bg-card border border-border rounded-xl">
                             <CardContent className="p-5">
-                              <p className="text-xs font-mono text-neutral-500 uppercase mb-1">
+                              <p className="text-xs font-mono text-muted-foreground uppercase mb-1">
                                 {t('admin.thumbs_down')}
                               </p>
                               <p className="text-4xl font-bold text-destructive">
                                 {feedbackStats.overall.down}
                               </p>
-                              <p className="text-xs text-neutral-500 mt-1">
+                              <p className="text-xs text-muted-foreground mt-1">
                                 {t('admin.mongoonly_review_below')}
                               </p>
                             </CardContent>
                           </Card>
-                          <Card className="bg-neutral-900 border border-white/10 rounded-xl">
+                          <Card className="bg-card border border-border rounded-xl">
                             <CardContent className="p-5">
-                              <p className="text-xs font-mono text-neutral-500 uppercase mb-1">
+                              <p className="text-xs font-mono text-muted-foreground uppercase mb-1">
                                 {t('admin.vectorized_proxy')}
                               </p>
                               <p className="text-4xl font-bold text-foreground">
                                 {feedbackStats.vectorizedCount}
                               </p>
-                              <p className="text-xs text-neutral-500 mt-1">
+                              <p className="text-xs text-muted-foreground mt-1">
                                 {t('admin.uprated_docs_in_window')}
                               </p>
                             </CardContent>
@@ -2841,9 +2845,9 @@ export const AdminPage: React.FC = () => {
 
                         {/* Daily time series */}
                         {feedbackStats.timeSeries.length > 0 && (
-                          <Card className="bg-neutral-900 border border-white/10 rounded-xl">
+                          <Card className="bg-card border border-border rounded-xl">
                             <CardHeader className="pb-2">
-                              <CardTitle className="text-sm font-mono text-neutral-300">
+                              <CardTitle className="text-sm font-mono text-foreground/80">
                                 {t('admin.daily_feedback_30d')}
                               </CardTitle>
                             </CardHeader>
@@ -2900,16 +2904,16 @@ export const AdminPage: React.FC = () => {
 
                         {/* Feature breakdown table */}
                         {feedbackStats.featureStats.length > 0 && (
-                          <Card className="bg-neutral-900 border border-white/10 rounded-xl">
+                          <Card className="bg-card border border-border rounded-xl">
                             <CardHeader className="pb-2">
-                              <CardTitle className="text-sm font-mono text-neutral-300">
+                              <CardTitle className="text-sm font-mono text-foreground/80">
                                 {t('admin.feature_breakdown')}
                               </CardTitle>
                             </CardHeader>
                             <CardContent className="p-0">
                               <Table>
                                 <TableHeader>
-                                  <TableRow className="border-neutral-800 hover:bg-transparent">
+                                  <TableRow className="border-border hover:bg-transparent">
                                     <TableHead>
                                       <MicroTitle as="span">Feature</MicroTitle>
                                     </TableHead>
@@ -2931,9 +2935,9 @@ export const AdminPage: React.FC = () => {
                                   {feedbackStats.featureStats.map((row: any) => (
                                     <TableRow
                                       key={row.feature}
-                                      className="border-white/10 hover:bg-white/5"
+                                      className="border-border hover:bg-muted/60"
                                     >
-                                      <TableCell className="font-mono text-xs text-neutral-200">
+                                      <TableCell className="font-mono text-xs text-foreground">
                                         {row.feature}
                                       </TableCell>
                                       <TableCell className="text-success text-xs font-mono">
@@ -2942,7 +2946,7 @@ export const AdminPage: React.FC = () => {
                                       <TableCell className="text-destructive text-xs font-mono">
                                         {row.down}
                                       </TableCell>
-                                      <TableCell className="text-xs font-mono text-neutral-400">
+                                      <TableCell className="text-xs font-mono text-muted-foreground">
                                         {row.total}
                                       </TableCell>
                                       <TableCell>
@@ -2969,21 +2973,21 @@ export const AdminPage: React.FC = () => {
                         {/* Models / Design Types / Vibes / Brand Guidelines — 4 compact tables */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           {/* Models */}
-                          <Card className="bg-neutral-900 border border-white/10 rounded-xl">
+                          <Card className="bg-card border border-border rounded-xl">
                             <CardHeader className="pb-2">
-                              <CardTitle className="text-sm font-mono text-neutral-300">
+                              <CardTitle className="text-sm font-mono text-foreground/80">
                                 {t('admin.top_models_by_approval')}
                               </CardTitle>
                             </CardHeader>
                             <CardContent className="p-0">
                               {feedbackStats.modelStats.length === 0 ? (
-                                <p className="text-xs text-neutral-500 font-mono p-4">
+                                <p className="text-xs text-muted-foreground font-mono p-4">
                                   {t('admin.no_data_yet_min_5_ratings_required')}
                                 </p>
                               ) : (
                                 <Table>
                                   <TableHeader>
-                                    <TableRow className="border-neutral-800 hover:bg-transparent">
+                                    <TableRow className="border-border hover:bg-transparent">
                                       <TableHead>
                                         <MicroTitle as="span">Model</MicroTitle>
                                       </TableHead>
@@ -3002,9 +3006,9 @@ export const AdminPage: React.FC = () => {
                                     {feedbackStats.modelStats.map((r: any) => (
                                       <TableRow
                                         key={r.model}
-                                        className="border-white/10 hover:bg-white/5"
+                                        className="border-border hover:bg-muted/60"
                                       >
-                                        <TableCell className="font-mono text-xs text-neutral-300 max-w-[120px] truncate">
+                                        <TableCell className="font-mono text-xs text-foreground/80 max-w-[120px] truncate">
                                           {r.model}
                                         </TableCell>
                                         <TableCell className="text-success text-xs font-mono">
@@ -3025,21 +3029,21 @@ export const AdminPage: React.FC = () => {
                           </Card>
 
                           {/* Design Types */}
-                          <Card className="bg-neutral-900 border border-white/10 rounded-xl">
+                          <Card className="bg-card border border-border rounded-xl">
                             <CardHeader className="pb-2">
-                              <CardTitle className="text-sm font-mono text-neutral-300">
+                              <CardTitle className="text-sm font-mono text-foreground/80">
                                 {t('admin.top_design_types')}
                               </CardTitle>
                             </CardHeader>
                             <CardContent className="p-0">
                               {feedbackStats.designTypeStats.length === 0 ? (
-                                <p className="text-xs text-neutral-500 font-mono p-4">
+                                <p className="text-xs text-muted-foreground font-mono p-4">
                                   {t('admin.no_data_yet_min_5_ratings_required_2')}
                                 </p>
                               ) : (
                                 <Table>
                                   <TableHeader>
-                                    <TableRow className="border-neutral-800 hover:bg-transparent">
+                                    <TableRow className="border-border hover:bg-transparent">
                                       <TableHead>
                                         <MicroTitle as="span">Type</MicroTitle>
                                       </TableHead>
@@ -3058,9 +3062,9 @@ export const AdminPage: React.FC = () => {
                                     {feedbackStats.designTypeStats.map((r: any) => (
                                       <TableRow
                                         key={r.designType}
-                                        className="border-white/10 hover:bg-white/5"
+                                        className="border-border hover:bg-muted/60"
                                       >
-                                        <TableCell className="font-mono text-xs text-neutral-300">
+                                        <TableCell className="font-mono text-xs text-foreground/80">
                                           {r.designType}
                                         </TableCell>
                                         <TableCell className="text-success text-xs font-mono">
@@ -3081,21 +3085,21 @@ export const AdminPage: React.FC = () => {
                           </Card>
 
                           {/* Vibes */}
-                          <Card className="bg-neutral-900 border border-white/10 rounded-xl">
+                          <Card className="bg-card border border-border rounded-xl">
                             <CardHeader className="pb-2">
-                              <CardTitle className="text-sm font-mono text-neutral-300">
+                              <CardTitle className="text-sm font-mono text-foreground/80">
                                 {t('admin.top_vibes')}
                               </CardTitle>
                             </CardHeader>
                             <CardContent className="p-0">
                               {feedbackStats.vibeStats.length === 0 ? (
-                                <p className="text-xs text-neutral-500 font-mono p-4">
+                                <p className="text-xs text-muted-foreground font-mono p-4">
                                   {t('admin.no_data_yet_min_5_ratings_required_3')}
                                 </p>
                               ) : (
                                 <Table>
                                   <TableHeader>
-                                    <TableRow className="border-neutral-800 hover:bg-transparent">
+                                    <TableRow className="border-border hover:bg-transparent">
                                       <TableHead>
                                         <MicroTitle as="span">{t('admin.vibe')}</MicroTitle>
                                       </TableHead>
@@ -3114,9 +3118,9 @@ export const AdminPage: React.FC = () => {
                                     {feedbackStats.vibeStats.map((r: any) => (
                                       <TableRow
                                         key={r.vibeId}
-                                        className="border-white/10 hover:bg-white/5"
+                                        className="border-border hover:bg-muted/60"
                                       >
-                                        <TableCell className="font-mono text-xs text-neutral-300 max-w-[120px] truncate">
+                                        <TableCell className="font-mono text-xs text-foreground/80 max-w-[120px] truncate">
                                           {r.vibeId}
                                         </TableCell>
                                         <TableCell className="text-success text-xs font-mono">
@@ -3137,21 +3141,21 @@ export const AdminPage: React.FC = () => {
                           </Card>
 
                           {/* Brand Guidelines */}
-                          <Card className="bg-neutral-900 border border-white/10 rounded-xl">
+                          <Card className="bg-card border border-border rounded-xl">
                             <CardHeader className="pb-2">
-                              <CardTitle className="text-sm font-mono text-neutral-300">
+                              <CardTitle className="text-sm font-mono text-foreground/80">
                                 {t('admin.top_brand_guidelines')}
                               </CardTitle>
                             </CardHeader>
                             <CardContent className="p-0">
                               {feedbackStats.brandGuidelineStats.length === 0 ? (
-                                <p className="text-xs text-neutral-500 font-mono p-4">
+                                <p className="text-xs text-muted-foreground font-mono p-4">
                                   {t('admin.no_data_yet')}
                                 </p>
                               ) : (
                                 <Table>
                                   <TableHeader>
-                                    <TableRow className="border-neutral-800 hover:bg-transparent">
+                                    <TableRow className="border-border hover:bg-transparent">
                                       <TableHead>
                                         <MicroTitle as="span">{t('admin.guideline_id')}</MicroTitle>
                                       </TableHead>
@@ -3170,9 +3174,9 @@ export const AdminPage: React.FC = () => {
                                     {feedbackStats.brandGuidelineStats.map((r: any) => (
                                       <TableRow
                                         key={r.brandGuidelineId}
-                                        className="border-white/10 hover:bg-white/5"
+                                        className="border-border hover:bg-muted/60"
                                       >
-                                        <TableCell className="font-mono text-xs text-neutral-300 max-w-[120px] truncate">
+                                        <TableCell className="font-mono text-xs text-foreground/80 max-w-[120px] truncate">
                                           {r.brandGuidelineId}
                                         </TableCell>
                                         <TableCell className="text-success text-xs font-mono">
@@ -3181,7 +3185,7 @@ export const AdminPage: React.FC = () => {
                                         <TableCell className="text-destructive text-xs font-mono">
                                           {r.down}
                                         </TableCell>
-                                        <TableCell className="text-xs font-mono text-neutral-400">
+                                        <TableCell className="text-xs font-mono text-muted-foreground">
                                           {r.total}
                                         </TableCell>
                                       </TableRow>
@@ -3196,19 +3200,19 @@ export const AdminPage: React.FC = () => {
                         {/* Tags sections */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           {/* Tags mais utilizadas */}
-                          <Card className="bg-neutral-900 border border-white/10 rounded-xl">
+                          <Card className="bg-card border border-border rounded-xl">
                             <CardHeader className="pb-3">
-                              <CardTitle className="text-sm font-mono text-neutral-300">
+                              <CardTitle className="text-sm font-mono text-foreground/80">
                                 {t('admin.tags_mais_utilizadas')}
                               </CardTitle>
-                              <CardDescription className="text-xs text-neutral-500">
+                              <CardDescription className="text-xs text-muted-foreground">
                                 {t('admin.top_20_by_usage_count')}
                               </CardDescription>
                             </CardHeader>
                             <CardContent>
                               <div className="flex flex-wrap gap-2">
                                 {feedbackStats.tagsMostUsed.length === 0 ? (
-                                  <p className="text-xs text-neutral-500 font-mono">
+                                  <p className="text-xs text-muted-foreground font-mono">
                                     {t('admin.no_tag_data_yet')}
                                   </p>
                                 ) : (
@@ -3234,19 +3238,19 @@ export const AdminPage: React.FC = () => {
                           </Card>
 
                           {/* Tags mais votadas */}
-                          <Card className="bg-neutral-900 border border-white/10 rounded-xl">
+                          <Card className="bg-card border border-border rounded-xl">
                             <CardHeader className="pb-3">
-                              <CardTitle className="text-sm font-mono text-neutral-300">
+                              <CardTitle className="text-sm font-mono text-foreground/80">
                                 {t('admin.tags_mais_votadas')}
                               </CardTitle>
-                              <CardDescription className="text-xs text-neutral-500">
+                              <CardDescription className="text-xs text-muted-foreground">
                                 {t('admin.top_20_by_approval_rate_min_3_ratings')}
                               </CardDescription>
                             </CardHeader>
                             <CardContent>
                               <div className="flex flex-wrap gap-2">
                                 {feedbackStats.tagsMostUpvoted.length === 0 ? (
-                                  <p className="text-xs text-neutral-500 font-mono">
+                                  <p className="text-xs text-muted-foreground font-mono">
                                     {t('admin.no_data_yet_min_3_ratings_required')}
                                   </p>
                                 ) : (
@@ -3279,18 +3283,18 @@ export const AdminPage: React.FC = () => {
                         </div>
 
                         {/* Recent downvotes */}
-                        <Card className="bg-neutral-900 border border-white/10 rounded-xl">
+                        <Card className="bg-card border border-border rounded-xl">
                           <CardHeader
                             className="pb-2 cursor-pointer"
                             onClick={() => setDownvotesExpanded((e) => !e)}
                           >
                             <div className="flex items-center justify-between">
-                              <CardTitle className="text-sm font-mono text-neutral-300 flex items-center gap-2">
+                              <CardTitle className="text-sm font-mono text-foreground/80 flex items-center gap-2">
                                 <ThumbsDown className="h-4 w-4 text-destructive" />
                                 Recent Thumbs Down (last 20), manual curation queue
                               </CardTitle>
                               <ChevronRight
-                                className={`h-4 w-4 text-neutral-500 transition-transform ${
+                                className={`h-4 w-4 text-muted-foreground transition-transform ${
                                   downvotesExpanded ? 'rotate-90' : ''
                                 }`}
                               />
@@ -3299,14 +3303,14 @@ export const AdminPage: React.FC = () => {
                           {downvotesExpanded && (
                             <CardContent className="p-0">
                               {feedbackStats.recentDownvotes.length === 0 ? (
-                                <p className="text-xs text-neutral-500 font-mono p-4">
+                                <p className="text-xs text-muted-foreground font-mono p-4">
                                   {t('admin.no_downvotes_in_this_window')}
                                 </p>
                               ) : (
                                 <div className="overflow-x-auto">
                                   <Table>
                                     <TableHeader>
-                                      <TableRow className="border-neutral-800 hover:bg-transparent">
+                                      <TableRow className="border-border hover:bg-transparent">
                                         <TableHead>
                                           <MicroTitle as="span">Prompt</MicroTitle>
                                         </TableHead>
@@ -3328,9 +3332,9 @@ export const AdminPage: React.FC = () => {
                                       {feedbackStats.recentDownvotes.map((r: any, i: number) => (
                                         <TableRow
                                           key={r.generationId || i}
-                                          className="border-white/10 hover:bg-white/5"
+                                          className="border-border hover:bg-muted/60"
                                         >
-                                          <TableCell className="font-mono text-xs text-neutral-400 max-w-[200px]">
+                                          <TableCell className="font-mono text-xs text-muted-foreground max-w-[200px]">
                                             <span title={r.prompt}>
                                               {r.prompt
                                                 ? r.prompt.slice(0, 80) +
@@ -3338,10 +3342,10 @@ export const AdminPage: React.FC = () => {
                                                 : '—'}
                                             </span>
                                           </TableCell>
-                                          <TableCell className="text-xs font-mono text-neutral-300">
+                                          <TableCell className="text-xs font-mono text-foreground/80">
                                             {r.feature}
                                           </TableCell>
-                                          <TableCell className="text-xs font-mono text-neutral-400 max-w-[100px] truncate">
+                                          <TableCell className="text-xs font-mono text-muted-foreground max-w-[100px] truncate">
                                             {r.model || '—'}
                                           </TableCell>
                                           <TableCell className="text-xs">
@@ -3352,14 +3356,14 @@ export const AdminPage: React.FC = () => {
                                                   .map((tag: string, j: number) => (
                                                     <Badge
                                                       key={j}
-                                                      className="mr-1 text-2xs bg-neutral-800 text-neutral-400 border-neutral-700"
+                                                      className="mr-1 text-2xs bg-muted text-muted-foreground border-border"
                                                     >
                                                       {tag}
                                                     </Badge>
                                                   ))
                                               : '—'}
                                           </TableCell>
-                                          <TableCell className="text-xs font-mono text-neutral-500">
+                                          <TableCell className="text-xs font-mono text-muted-foreground">
                                             {r.createdAt ? formatDate(r.createdAt) : '—'}
                                           </TableCell>
                                         </TableRow>
@@ -3373,7 +3377,7 @@ export const AdminPage: React.FC = () => {
                         </Card>
                       </>
                     ) : (
-                      <div className="flex flex-col items-center justify-center py-20 gap-3 text-neutral-500">
+                      <div className="flex flex-col items-center justify-center py-20 gap-3 text-muted-foreground">
                         <BarChart2 className="h-10 w-10" />
                         <p className="font-mono text-sm">
                           {t('admin.click_refresh_to_load_feedback_analytics')}
@@ -3397,7 +3401,7 @@ export const AdminPage: React.FC = () => {
                     {mcpStatsLoading && !mcpStats ? (
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                         {[...Array(4)].map((_, i) => (
-                          <Card key={i} className="bg-neutral-900 border border-white/10">
+                          <Card key={i} className="bg-card border border-border">
                             <CardContent className="p-6">
                               <SkeletonLoader width="80px" height="12px" className="rounded mb-3" />
                               <SkeletonLoader width="120px" height="32px" className="rounded" />
@@ -3414,7 +3418,7 @@ export const AdminPage: React.FC = () => {
                             size="sm"
                             onClick={() => fetchMcpStats()}
                             disabled={mcpStatsLoading}
-                            className="border-neutral-800 hover:bg-neutral-800/50 text-xs gap-1.5"
+                            className="border-border hover:bg-muted/50 text-xs gap-1.5"
                             aria-label="Refresh MCP stats"
                           >
                             <RefreshCw
@@ -3448,15 +3452,15 @@ export const AdminPage: React.FC = () => {
                               icon: ShieldCheck,
                             },
                           ].map((kpi) => (
-                            <Card key={kpi.label} className="bg-neutral-900 border border-white/10">
+                            <Card key={kpi.label} className="bg-card border border-border">
                               <CardContent className="p-5">
                                 <div className="flex items-center justify-between mb-2">
-                                  <span className="text-2xs font-mono uppercase tracking-wider text-neutral-500">
+                                  <span className="text-2xs font-mono uppercase tracking-wider text-muted-foreground">
                                     {kpi.label}
                                   </span>
-                                  <kpi.icon className="h-3.5 w-3.5 text-neutral-600" />
+                                  <kpi.icon className="h-3.5 w-3.5 text-muted-foreground/70" />
                                 </div>
-                                <span className="text-2xl font-semibold text-neutral-200">
+                                <span className="text-2xl font-semibold text-foreground">
                                   {kpi.value}
                                 </span>
                               </CardContent>
@@ -3468,20 +3472,20 @@ export const AdminPage: React.FC = () => {
                         {mcpStats.byScope?.length > 0 && (
                           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                             {mcpStats.byScope.map((s: any) => (
-                              <Card key={s.scope} className="bg-neutral-900 border border-white/10">
+                              <Card key={s.scope} className="bg-card border border-border">
                                 <CardContent className="p-5">
                                   <div className="flex items-center justify-between mb-1">
-                                    <span className="text-xs font-mono uppercase tracking-wider text-neutral-400">
+                                    <span className="text-xs font-mono uppercase tracking-wider text-muted-foreground">
                                       {s.scope}
                                     </span>
                                     <Badge
                                       variant="outline"
-                                      className="text-2xs border-neutral-700 text-neutral-500"
+                                      className="text-2xs border-border text-muted-foreground"
                                     >
                                       {s.avgDuration}ms avg
                                     </Badge>
                                   </div>
-                                  <span className="text-xl font-semibold text-neutral-200">
+                                  <span className="text-xl font-semibold text-foreground">
                                     {s.calls.toLocaleString()} calls
                                   </span>
                                 </CardContent>
@@ -3492,12 +3496,12 @@ export const AdminPage: React.FC = () => {
 
                         {/* Daily Calls Chart */}
                         {mcpStats.byDay?.length > 0 && (
-                          <Card className="bg-neutral-900 border border-white/10">
+                          <Card className="bg-card border border-border">
                             <CardHeader className="pb-2">
-                              <CardTitle className="text-sm font-medium text-neutral-300">
+                              <CardTitle className="text-sm font-medium text-foreground/80">
                                 Daily Tool Calls
                               </CardTitle>
-                              <CardDescription className="text-xs text-neutral-600 font-mono">
+                              <CardDescription className="text-xs text-muted-foreground/70 font-mono">
                                 Last {mcpStats.days} days
                               </CardDescription>
                             </CardHeader>
@@ -3540,46 +3544,46 @@ export const AdminPage: React.FC = () => {
                         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                           {/* Top Tools */}
                           {mcpStats.byTool?.length > 0 && (
-                            <Card className="bg-neutral-900 border border-white/10">
+                            <Card className="bg-card border border-border">
                               <CardHeader className="pb-2">
-                                <CardTitle className="text-sm font-medium text-neutral-300">
+                                <CardTitle className="text-sm font-medium text-foreground/80">
                                   Top Tools
                                 </CardTitle>
                               </CardHeader>
                               <CardContent className="p-0">
                                 <Table>
                                   <TableHeader>
-                                    <TableRow className="border-neutral-800 hover:bg-transparent">
-                                      <TableHead className="text-neutral-500 text-2xs font-mono">
+                                    <TableRow className="border-border hover:bg-transparent">
+                                      <TableHead className="text-muted-foreground text-2xs font-mono">
                                         Tool
                                       </TableHead>
-                                      <TableHead className="text-neutral-500 text-2xs font-mono text-right">
+                                      <TableHead className="text-muted-foreground text-2xs font-mono text-right">
                                         Calls
                                       </TableHead>
-                                      <TableHead className="text-neutral-500 text-2xs font-mono text-right">
+                                      <TableHead className="text-muted-foreground text-2xs font-mono text-right">
                                         Avg ms
                                       </TableHead>
-                                      <TableHead className="text-neutral-500 text-2xs font-mono text-right">
+                                      <TableHead className="text-muted-foreground text-2xs font-mono text-right">
                                         Scope
                                       </TableHead>
                                     </TableRow>
                                   </TableHeader>
                                   <TableBody>
                                     {mcpStats.byTool.map((tool: any) => (
-                                      <TableRow key={tool.toolName} className="border-neutral-800">
-                                        <TableCell className="text-xs text-neutral-300 font-mono">
+                                      <TableRow key={tool.toolName} className="border-border">
+                                        <TableCell className="text-xs text-foreground/80 font-mono">
                                           {tool.toolName}
                                         </TableCell>
-                                        <TableCell className="text-xs text-neutral-400 text-right">
+                                        <TableCell className="text-xs text-muted-foreground text-right">
                                           {tool.calls}
                                         </TableCell>
-                                        <TableCell className="text-xs text-neutral-500 text-right">
+                                        <TableCell className="text-xs text-muted-foreground text-right">
                                           {tool.avgDuration}
                                         </TableCell>
                                         <TableCell className="text-right">
                                           <Badge
                                             variant="outline"
-                                            className="text-2xs border-neutral-700 text-neutral-500"
+                                            className="text-2xs border-border text-muted-foreground"
                                           >
                                             {tool.scope}
                                           </Badge>
@@ -3594,37 +3598,37 @@ export const AdminPage: React.FC = () => {
 
                           {/* Top Users */}
                           {mcpStats.byUser?.length > 0 && (
-                            <Card className="bg-neutral-900 border border-white/10">
+                            <Card className="bg-card border border-border">
                               <CardHeader className="pb-2">
-                                <CardTitle className="text-sm font-medium text-neutral-300">
+                                <CardTitle className="text-sm font-medium text-foreground/80">
                                   Top Users
                                 </CardTitle>
                               </CardHeader>
                               <CardContent className="p-0">
                                 <Table>
                                   <TableHeader>
-                                    <TableRow className="border-neutral-800 hover:bg-transparent">
-                                      <TableHead className="text-neutral-500 text-2xs font-mono">
+                                    <TableRow className="border-border hover:bg-transparent">
+                                      <TableHead className="text-muted-foreground text-2xs font-mono">
                                         User
                                       </TableHead>
-                                      <TableHead className="text-neutral-500 text-2xs font-mono text-right">
+                                      <TableHead className="text-muted-foreground text-2xs font-mono text-right">
                                         Calls
                                       </TableHead>
-                                      <TableHead className="text-neutral-500 text-2xs font-mono text-right">
+                                      <TableHead className="text-muted-foreground text-2xs font-mono text-right">
                                         Last Active
                                       </TableHead>
                                     </TableRow>
                                   </TableHeader>
                                   <TableBody>
                                     {mcpStats.byUser.map((u: any) => (
-                                      <TableRow key={u.userId} className="border-neutral-800">
-                                        <TableCell className="text-xs text-neutral-300">
+                                      <TableRow key={u.userId} className="border-border">
+                                        <TableCell className="text-xs text-foreground/80">
                                           {u.email}
                                         </TableCell>
-                                        <TableCell className="text-xs text-neutral-400 text-right">
+                                        <TableCell className="text-xs text-muted-foreground text-right">
                                           {u.calls}
                                         </TableCell>
-                                        <TableCell className="text-xs text-neutral-500 text-right">
+                                        <TableCell className="text-xs text-muted-foreground text-right">
                                           {u.lastActive ? formatDate(new Date(u.lastActive)) : '—'}
                                         </TableCell>
                                       </TableRow>
@@ -3637,11 +3641,11 @@ export const AdminPage: React.FC = () => {
                         </div>
                       </>
                     ) : (
-                      <Card className="bg-neutral-900 border border-white/10">
+                      <Card className="bg-card border border-border">
                         <CardContent className="p-12 text-center">
-                          <Activity className="h-8 w-8 text-neutral-700 mx-auto mb-3" />
-                          <p className="text-sm text-neutral-500">No MCP usage data yet</p>
-                          <p className="text-xs text-neutral-600 mt-1">
+                          <Activity className="h-8 w-8 text-muted-foreground/70 mx-auto mb-3" />
+                          <p className="text-sm text-muted-foreground">No MCP usage data yet</p>
+                          <p className="text-xs text-muted-foreground/70 mt-1">
                             Tool calls will appear here once agents start using the MCP server
                           </p>
                           <Button
@@ -3649,7 +3653,7 @@ export const AdminPage: React.FC = () => {
                             size="sm"
                             onClick={() => fetchMcpStats()}
                             disabled={mcpStatsLoading}
-                            className="mt-4 border-neutral-800 hover:bg-neutral-800/50 text-xs gap-1.5"
+                            className="mt-4 border-border hover:bg-muted/50 text-xs gap-1.5"
                           >
                             <RefreshCw
                               className={cn('h-3 w-3', mcpStatsLoading && 'animate-spin')}
@@ -3675,16 +3679,16 @@ export const AdminPage: React.FC = () => {
 
       {/* Usage History Modal */}
       {isHistoryModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-950/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <Card className="w-full max-w-4xl bg-neutral-900 border-neutral-800 shadow-2xl max-h-[85vh] flex flex-col">
-            <CardHeader className="border-b border-neutral-800 pb-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/60 backdrop-blur-sm animate-in fade-in duration-200">
+          <Card className="w-full max-w-4xl bg-card border-border shadow-2xl max-h-[85vh] flex flex-col">
+            <CardHeader className="border-b border-border pb-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <CardTitle className="text-xl flex items-center gap-2 text-neutral-200">
+                  <CardTitle className="text-xl flex items-center gap-2 text-foreground">
                     <History className="h-5 w-5 text-foreground" />
                     Histórico de Uso
                   </CardTitle>
-                  <CardDescription className="text-neutral-500 font-mono text-xs">
+                  <CardDescription className="text-muted-foreground font-mono text-xs">
                     Logs de geração para {selectedUser?.name || selectedUser?.email}
                   </CardDescription>
                 </div>
@@ -3692,7 +3696,7 @@ export const AdminPage: React.FC = () => {
                   variant="ghost"
                   size="icon"
                   onClick={() => setIsHistoryModalOpen(false)}
-                  className="hover:bg-neutral-800 text-neutral-500"
+                  className="hover:bg-muted text-muted-foreground"
                 >
                   <X className="h-5 w-5" />
                 </Button>
@@ -3702,12 +3706,12 @@ export const AdminPage: React.FC = () => {
               {isHistoryLoading && historyRecords.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-20 gap-4">
                   <RotateCcw className="h-8 w-8 text-foreground animate-spin" />
-                  <p className="text-neutral-500 font-mono text-sm">
+                  <p className="text-muted-foreground font-mono text-sm">
                     {t('admin.carregando_registros')}
                   </p>
                 </div>
               ) : historyRecords.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-20 text-neutral-500">
+                <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
                   <p className="font-mono text-sm">
                     {t('admin.nenhum_registro_encontrado_para_este_usu')}
                   </p>
@@ -3716,7 +3720,7 @@ export const AdminPage: React.FC = () => {
                 <div className="p-4">
                   <Table>
                     <TableHeader>
-                      <TableRow className="border-neutral-800 hover:bg-transparent">
+                      <TableRow className="border-border hover:bg-transparent">
                         <TableHead>
                           <MicroTitle as="span">{t('admin.data')}</MicroTitle>
                         </TableHead>
@@ -3739,8 +3743,8 @@ export const AdminPage: React.FC = () => {
                     </TableHeader>
                     <TableBody>
                       {historyRecords.map((record) => (
-                        <TableRow key={record.id} className="border-white/10 hover:bg-white/5">
-                          <TableCell className="py-3 text-2xs font-mono text-neutral-400">
+                        <TableRow key={record.id} className="border-border hover:bg-muted/60">
+                          <TableCell className="py-3 text-2xs font-mono text-muted-foreground">
                             {new Date(record.timestamp).toLocaleString('pt-BR', {
                               day: '2-digit',
                               month: '2-digit',
@@ -3752,13 +3756,13 @@ export const AdminPage: React.FC = () => {
                           <TableCell className="py-3">
                             <Badge
                               variant="outline"
-                              className="text-2xs bg-neutral-800/50 border-neutral-700/50 text-neutral-400 capitalize"
+                              className="text-2xs bg-muted/50 border-border text-muted-foreground capitalize"
                             >
                               {record.feature}
                             </Badge>
                           </TableCell>
                           <TableCell className="py-3">
-                            <span className="text-2xs font-mono text-neutral-300">
+                            <span className="text-2xs font-mono text-foreground/80">
                               {record.model || '—'}
                             </span>
                           </TableCell>
@@ -3778,13 +3782,13 @@ export const AdminPage: React.FC = () => {
                           <TableCell className="py-3">
                             <div className="flex flex-col gap-0.5">
                               {record.imagesGenerated > 0 && (
-                                <span className="text-2xs font-mono text-neutral-300">
+                                <span className="text-2xs font-mono text-foreground/80">
                                   {record.imagesGenerated} img{' '}
                                   {record.resolution && `(${record.resolution})`}
                                 </span>
                               )}
                               {(record.inputTokens > 0 || record.outputTokens > 0) && (
-                                <span className="text-2xs font-mono text-neutral-500">
+                                <span className="text-2xs font-mono text-muted-foreground">
                                   {record.inputTokens + record.outputTokens} tokens
                                 </span>
                               )}
@@ -3794,7 +3798,9 @@ export const AdminPage: React.FC = () => {
                             <span
                               className={cn(
                                 'text-2xs font-mono font-bold',
-                                record.creditsDeducted > 0 ? 'text-brand-cyan' : 'text-neutral-600'
+                                record.creditsDeducted > 0
+                                  ? 'text-brand-cyan'
+                                  : 'text-muted-foreground/70'
                               )}
                             >
                               {record.creditsDeducted > 0 ? `-${record.creditsDeducted}` : '0'}
@@ -3817,7 +3823,7 @@ export const AdminPage: React.FC = () => {
                           )
                         }
                         disabled={isHistoryLoading}
-                        className="bg-neutral-800 border-neutral-700 text-neutral-300 hover:bg-neutral-700"
+                        className="bg-muted border-border text-foreground/80 hover:bg-muted"
                       >
                         {isHistoryLoading ? (
                           <RotateCcw className="h-3 w-3 mr-2 animate-spin" />
@@ -3829,7 +3835,7 @@ export const AdminPage: React.FC = () => {
                 </div>
               )}
             </CardContent>
-            <CardFooter className="border-t border-neutral-800 py-3 bg-neutral-950/20 flex justify-between text-2xs font-mono text-neutral-500">
+            <CardFooter className="border-t border-border py-3 bg-background/20 flex justify-between text-2xs font-mono text-muted-foreground">
               <span>Total de registros: {historyPagination.total}</span>
               <span>{t('admin.todos_os_tipos_de_gerao_includos')}</span>
             </CardFooter>
