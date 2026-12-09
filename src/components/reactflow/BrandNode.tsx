@@ -1,4 +1,5 @@
 import React, { useState, useRef, useCallback, memo, useEffect } from 'react';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
 import { Position, type NodeProps } from '@xyflow/react';
 import { LabeledHandle } from './shared/LabeledHandle';
 import { UploadCloud, FileText, Palette, Plus, Trash2, Edit2, Check, Copy } from '@/lib/ui/icons';
@@ -89,6 +90,7 @@ const ColorEditRow = ({
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const BrandNode = memo(({ data, selected, id, dragging, width }: NodeProps<any>) => {
+  const actions = useCanvasActions();
   const { t } = useTranslation();
   const nodeData = data as BrandNodeData;
   const { handleResize: handleResizeWithDebounce, fitToContent } = useNodeResize();
@@ -126,14 +128,14 @@ export const BrandNode = memo(({ data, selected, id, dragging, width }: NodeProp
   // observer overwriting what the user chose).
   const handleResize = useCallback(
     (nextWidth: number) => {
-      handleResizeWithDebounce(id, nextWidth, 'auto', nodeData.onResize);
+      handleResizeWithDebounce(id, nextWidth, 'auto');
     },
-    [id, nodeData.onResize, handleResizeWithDebounce]
+    [id, handleResizeWithDebounce]
   );
 
   const handleFitToContent = useCallback(() => {
-    fitToContent(id, 'auto', 'auto', nodeData.onResize);
-  }, [id, nodeData.onResize, fitToContent]);
+    fitToContent(id, 'auto', 'auto');
+  }, [id, fitToContent]);
 
   // Format logo URL - handle both base64 strings and data URLs
   const logoImageUrl = logoBase64
@@ -151,7 +153,7 @@ export const BrandNode = memo(({ data, selected, id, dragging, width }: NodeProp
       : undefined;
 
   const handleLogoFile = async (file: File | undefined) => {
-    if (!file || !nodeData.onUploadLogo) return;
+    if (!file || !actions.brand.uploadLogo) return;
 
     const error = validateFile(file, 'image');
     if (error) {
@@ -161,7 +163,7 @@ export const BrandNode = memo(({ data, selected, id, dragging, width }: NodeProp
 
     try {
       const imageData = await fileToBase64(file);
-      nodeData.onUploadLogo(id, imageData.base64);
+      actions.brand.uploadLogo(id, imageData.base64);
       toast.success(t('canvasNodes.brandNode.logoUploadedSuccessfully'), { duration: 2000 });
     } catch (err: any) {
       toast.error(err?.message || t('canvasNodes.logoNode.failedToProcessLogo'), {
@@ -171,7 +173,7 @@ export const BrandNode = memo(({ data, selected, id, dragging, width }: NodeProp
   };
 
   const handleIdentityFile = async (file: File | undefined) => {
-    if (!file || !nodeData.onUpdateData) return;
+    if (!file || !actions.brand.updateData) return;
 
     const error = validateFile(file, ['image', 'pdf']);
     if (error) {
@@ -199,15 +201,15 @@ export const BrandNode = memo(({ data, selected, id, dragging, width }: NodeProp
         fileType = 'png';
       }
       // Update node with the uploaded file
-      if (nodeData.onUpdateData) {
+      if (actions.brand.updateData) {
         if (fileType === 'pdf') {
-          nodeData.onUpdateData(id, {
+          actions.brand.updateData(id, {
             identityPdfBase64: base64,
             identityImageBase64: undefined,
             identityFileType: 'pdf',
           });
         } else {
-          nodeData.onUpdateData(id, {
+          actions.brand.updateData(id, {
             identityImageBase64: base64,
             identityPdfBase64: undefined,
             identityFileType: 'png',
@@ -223,9 +225,9 @@ export const BrandNode = memo(({ data, selected, id, dragging, width }: NodeProp
 
   const updateColors = useCallback(
     (newColors: BrandIdentity['colors']) => {
-      if (!nodeData.onUpdateData || !brandIdentity) return;
+      if (!actions.brand.updateData || !brandIdentity) return;
 
-      nodeData.onUpdateData(id, {
+      actions.brand.updateData(id, {
         brandIdentity: {
           ...brandIdentity,
           colors: newColors,
@@ -302,7 +304,7 @@ export const BrandNode = memo(({ data, selected, id, dragging, width }: NodeProp
   };
 
   const handleAnalyze = useCallback(async () => {
-    if (!nodeData.onAnalyze || !logoBase64 || !identityBase64 || !identityFileType) {
+    if (!actions.brand.analyze || !logoBase64 || !identityBase64 || !identityFileType) {
       if (!logoBase64) {
         toast.error(t('canvasNodes.brandNode.pleaseUploadLogoFirst'), { duration: 3000 });
       }
@@ -320,7 +322,7 @@ export const BrandNode = memo(({ data, selected, id, dragging, width }: NodeProp
         throw new Error(t('canvas.failedToProcessImage'));
       }
 
-      await nodeData.onAnalyze(id, normalizedLogo, normalizedIdentity, identityFileType);
+      await actions.brand.analyze(id, normalizedLogo, normalizedIdentity, identityFileType);
 
       // We don't automatically override colors here to avoid race conditions with standard analysis,
       // but we provide the "Extract from Logo" button for users to upgrade/fix the color palette manually.
@@ -331,14 +333,14 @@ export const BrandNode = memo(({ data, selected, id, dragging, width }: NodeProp
   }, [nodeData, id, logoBase64, identityBase64, identityFileType, t]);
 
   const handleRemoveLogo = () => {
-    if (nodeData.onUpdateData) {
-      nodeData.onUpdateData(id, { logoBase64: undefined, logoImage: undefined });
+    if (actions.brand.updateData) {
+      actions.brand.updateData(id, { logoBase64: undefined, logoImage: undefined });
     }
   };
 
   const handleRemoveIdentity = () => {
-    if (nodeData.onUpdateData) {
-      nodeData.onUpdateData(id, {
+    if (actions.brand.updateData) {
+      actions.brand.updateData(id, {
         identityPdfBase64: undefined,
         identityPdfUrl: undefined,
         identityImageBase64: undefined,
@@ -448,23 +450,23 @@ export const BrandNode = memo(({ data, selected, id, dragging, width }: NodeProp
         : undefined;
 
   const menu: NodeMenuItem[] = [
-    ...(nodeData.onDuplicate
+    ...(actions.node.duplicate
       ? [
           {
             label: t('canvasNodes.shared.duplicate'),
             icon: Copy,
-            onSelect: () => nodeData.onDuplicate?.(id),
+            onSelect: () => actions.node.duplicate?.(id),
           },
         ]
       : []),
-    ...(nodeData.onDelete
+    ...(actions.node.remove
       ? [
           {
             label: t('canvasNodes.shared.delete'),
             icon: Trash2,
             destructive: true,
             separated: true,
-            onSelect: () => nodeData.onDelete?.(id),
+            onSelect: () => actions.node.remove?.(id),
           },
         ]
       : []),

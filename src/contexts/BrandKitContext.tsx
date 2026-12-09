@@ -1,5 +1,9 @@
 import React, { createContext, useContext, useState, useCallback, useMemo } from 'react';
-import { useCanvasHeader, useLinkedGuidelineId } from '@/components/canvas/CanvasHeaderContext';
+import {
+  useCanvasHeaderSetters,
+  useCanvasProjectInfo,
+  useLinkedGuidelineId,
+} from '@/components/canvas/CanvasHeaderContext';
 import { useBrandGuidelines } from '@/hooks/queries/useBrandGuidelines';
 import type { BrandGuideline } from '@/lib/figma-types';
 
@@ -33,7 +37,8 @@ const BrandKitContext = createContext<BrandKitContextValue | null>(null);
 
 export const ActiveBrandKitProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const linkedGuidelineId = useLinkedGuidelineId();
-  const canvasHeader = useCanvasHeader();
+  const { activeSidePanel } = useCanvasProjectInfo();
+  const { setActiveSidePanel } = useCanvasHeaderSetters();
   const { data: allGuidelines = [] } = useBrandGuidelines();
 
   const [libraryCallbacks, setLibraryCallbacks] = useState<{
@@ -46,7 +51,7 @@ export const ActiveBrandKitProvider: React.FC<{ children: React.ReactNode }> = (
     return allGuidelines.find((g) => g.id === linkedGuidelineId) ?? null;
   }, [linkedGuidelineId, allGuidelines]);
 
-  const isLibraryOpen = canvasHeader.activeSidePanel === 'brand-media';
+  const isLibraryOpen = activeSidePanel === 'brand-media';
 
   const openLibrary = useCallback(
     (opts?: OpenLibraryOptions) => {
@@ -54,15 +59,15 @@ export const ActiveBrandKitProvider: React.FC<{ children: React.ReactNode }> = (
         onSelectAsset: opts?.onSelectAsset,
         onAddToBoard: opts?.onAddToBoard,
       });
-      canvasHeader.setActiveSidePanel('brand-media');
+      setActiveSidePanel('brand-media');
     },
-    [canvasHeader]
+    [setActiveSidePanel]
   );
 
   const closeLibrary = useCallback(() => {
-    canvasHeader.setActiveSidePanel(null);
+    setActiveSidePanel(null);
     setLibraryCallbacks({});
-  }, [canvasHeader]);
+  }, [setActiveSidePanel]);
 
   const value = useMemo<BrandKitContextValue>(
     () => ({

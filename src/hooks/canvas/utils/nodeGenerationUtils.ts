@@ -40,9 +40,6 @@ export const createOutputNodeWithSkeleton = (
       type: 'output',
       isLoading: true,
       sourceNodeId,
-      onView: (imageUrl: string) => {
-        window.open(imageUrl, '_blank');
-      },
     } as OutputNodeData,
   };
 

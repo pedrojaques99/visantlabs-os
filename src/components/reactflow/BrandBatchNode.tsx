@@ -1,8 +1,9 @@
 import React, { memo, useCallback, useState } from 'react';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
 import { Position, type NodeProps } from '@xyflow/react';
 import { Layers, Play, Square, RotateCcw, Plus, Flame, Copy, Trash2 } from '@/lib/ui/icons';
 import { useReferenceSearch } from '@/hooks/useReferenceSearch';
-import { useCanvasHeader } from '@/components/canvas/CanvasHeaderContext';
+import { useLinkedGuidelineId } from '@/components/canvas/CanvasHeaderContext';
 import type { ReferenceResult } from '@/services/referenceApi';
 import type { BrandBatchNodeData } from '@/types/reactFlow';
 import { NodeShell, type NodeMenuItem } from './shared/NodeShell';
@@ -21,15 +22,16 @@ import { Thumb } from '@/components/ui/Thumb';
 import { useTranslation } from '@/hooks/useTranslation';
 
 export const BrandBatchNode = memo(({ data, selected, id, dragging, width }: NodeProps<any>) => {
+  const actions = useCanvasActions();
   const { t } = useTranslation();
   const nodeData = data as BrandBatchNodeData;
   const { status = 'idle', items = [], connectedImages = [], prompt = '' } = nodeData;
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
 
-  const canvasHeader = useCanvasHeader();
+  const linkedGuidelineId = useLinkedGuidelineId();
   const refSearch = useReferenceSearch({
-    brandGuidelineId: canvasHeader.linkedGuidelineId || undefined,
+    brandGuidelineId: linkedGuidelineId || undefined,
     enabled: showSuggestions,
     limit: 6,
   });
@@ -37,7 +39,7 @@ export const BrandBatchNode = memo(({ data, selected, id, dragging, width }: Nod
 
   const handleAddRef = useCallback(
     (ref: ReferenceResult) => {
-      nodeData.onAddReferences?.(id, [ref]);
+      actions.brandBatch.addReferences?.(id, [ref]);
     },
     [id, nodeData]
   );
@@ -63,49 +65,49 @@ export const BrandBatchNode = memo(({ data, selected, id, dragging, width }: Nod
   const credits = imageCount > 0 ? imageCount * getCreditsRequired(model, resolution) : 0;
 
   const handleRun = useCallback(() => {
-    nodeData.onRun?.(id);
+    actions.brandBatch.run?.(id);
   }, [id, nodeData]);
 
   const handleCancel = useCallback(() => {
-    nodeData.onCancel?.(id);
+    actions.brandBatch.cancel?.(id);
   }, [id, nodeData]);
 
   const handleReset = useCallback(() => {
-    nodeData.onUpdateData?.(id, { status: 'idle', items: [] });
+    actions.brandBatch.updateData?.(id, { status: 'idle', items: [] });
   }, [id, nodeData]);
 
   const handlePromptChange = useCallback(
     (value: string) => {
-      nodeData.onUpdateData?.(id, { prompt: value });
+      actions.brandBatch.updateData?.(id, { prompt: value });
     },
     [id, nodeData]
   );
 
   const handleModelChange = useCallback(
     (m: GeminiModel | SeedreamModel) => {
-      nodeData.onUpdateData?.(id, { model: m });
+      actions.brandBatch.updateData?.(id, { model: m });
     },
     [id, nodeData]
   );
 
   const menu: NodeMenuItem[] = [
-    ...(nodeData.onDuplicate
+    ...(actions.node.duplicate
       ? [
           {
             label: t('canvasNodes.shared.duplicate'),
             icon: Copy,
-            onSelect: () => nodeData.onDuplicate?.(id),
+            onSelect: () => actions.node.duplicate?.(id),
           },
         ]
       : []),
-    ...(nodeData.onDelete
+    ...(actions.node.remove
       ? [
           {
             label: t('canvasNodes.shared.delete'),
             icon: Trash2,
             destructive: true,
             separated: true,
-            onSelect: () => nodeData.onDelete?.(id),
+            onSelect: () => actions.node.remove?.(id),
           },
         ]
       : []),

@@ -4,7 +4,7 @@ import type { FlowNodeData } from '@/types/reactFlow';
 import type { ReactFlowInstance } from '@/types/reactflow-instance';
 import type { UploadedImage } from '@/types/types';
 import { useCanvasCollaboration } from '@/hooks/canvas/useCanvasCollaboration';
-import { useCanvasHeader } from './CanvasHeaderContext';
+import { useCanvasSettings } from './CanvasHeaderContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { CanvasFlow } from './CanvasFlow';
 import { CollaborativeCursors } from './CollaborativeCursors';
@@ -162,7 +162,7 @@ export const CollaborativeCanvas: React.FC<CollaborativeCanvasProps> = ({
     experimentalMode,
     edgeStyle,
     edgeStrokeWidth,
-  } = useCanvasHeader();
+  } = useCanvasSettings();
 
   // Use collaboration hook with presence tracking
   const { others, createPresenceEnhancedHandlers } = useCanvasCollaboration({

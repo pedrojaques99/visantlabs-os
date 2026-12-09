@@ -2,8 +2,7 @@
  * Content signature of a canvas: what a save would change on the server.
  *
  * Autosave compares this against the signature of the last loaded/saved state
- * so selecting, hovering, measuring or re-injecting handlers into `node.data`
- * never sends a PUT. Functions vanish in JSON; UI-only keys are skipped; long
+ * so selecting, hovering or measuring never sends a PUT. UI-only keys are skipped; long
  * strings (base64, data URLs) are reduced to length + ends so a drag frame
  * stays cheap.
  */
@@ -18,8 +17,12 @@ const UI_ONLY_KEYS = new Set([
   'internals',
   'handleBounds',
   'focusable',
-  // The user's mockup library, re-injected into image/output data on every load.
+  // Older saves carried the user's mockup library inside node data.
   'userMockups',
+  // Natural size of a node's media, re-measured whenever the image loads: a
+  // cache, not an edit. It still rides along with the next real save.
+  'imageWidth',
+  'imageHeight',
 ]);
 
 const LONG_STRING = 256;

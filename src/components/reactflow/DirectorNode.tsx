@@ -1,4 +1,5 @@
 import React, { memo, useCallback } from 'react';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
 import { type NodeProps, Position } from '@xyflow/react';
 import {
   Compass,
@@ -26,6 +27,7 @@ import { Thumb } from '@/components/ui/Thumb';
 // colors, design type) and a hand-picked list kept showing stale state.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const DirectorNode = memo(({ data, selected, id, dragging, width }: NodeProps<any>) => {
+  const actions = useCanvasActions();
   const { t } = useTranslation();
   const nodeData = data as DirectorNodeData;
   const { handleResize: handleResizeWithDebounce, fitToContent } = useNodeResize();
@@ -55,26 +57,26 @@ export const DirectorNode = memo(({ data, selected, id, dragging, width }: NodeP
   const handleOpenSidePanel = useCallback(
     (e: React.MouseEvent) => {
       e.stopPropagation();
-      if (nodeData.onOpenSidePanel) {
-        nodeData.onOpenSidePanel(id);
+      if (actions.director.openSidePanel) {
+        actions.director.openSidePanel(id);
       }
     },
-    [nodeData.onOpenSidePanel, id]
+    [actions.director.openSidePanel, id]
   );
 
   const handleGeneratePrompt = useCallback(
     (e: React.MouseEvent) => {
       e.stopPropagation();
-      if (nodeData.onGeneratePrompt) {
-        nodeData.onGeneratePrompt(id);
+      if (actions.director.generatePrompt) {
+        actions.director.generatePrompt(id);
       }
     },
-    [nodeData.onGeneratePrompt, id]
+    [actions.director.generatePrompt, id]
   );
 
   const handleGenerateMockup = useCallback(() => {
-    nodeData.onGenerateMockup?.(id);
-  }, [nodeData.onGenerateMockup, id]);
+    actions.director.generateMockup?.(id);
+  }, [actions.director.generateMockup, id]);
 
   // Check if we have selections for generate button
   const hasSelections =
@@ -91,33 +93,33 @@ export const DirectorNode = memo(({ data, selected, id, dragging, width }: NodeP
 
   const handleResize = useCallback(
     (nextWidth: number) => {
-      handleResizeWithDebounce(id, nextWidth, 'auto', nodeData.onResize);
+      handleResizeWithDebounce(id, nextWidth, 'auto');
     },
-    [id, nodeData.onResize, handleResizeWithDebounce]
+    [id, handleResizeWithDebounce]
   );
 
   const handleFitToContent = useCallback(() => {
-    fitToContent(id, 'auto', 'auto', nodeData.onResize);
-  }, [id, nodeData.onResize, fitToContent]);
+    fitToContent(id, 'auto', 'auto');
+  }, [id, fitToContent]);
 
   const menu: NodeMenuItem[] = [
-    ...(nodeData.onDuplicate
+    ...(actions.node.duplicate
       ? [
           {
             label: t('canvasNodes.shared.duplicate'),
             icon: Copy,
-            onSelect: () => nodeData.onDuplicate?.(id),
+            onSelect: () => actions.node.duplicate?.(id),
           },
         ]
       : []),
-    ...(nodeData.onDelete
+    ...(actions.node.remove
       ? [
           {
             label: t('canvasNodes.shared.delete'),
             icon: Trash2,
             destructive: true,
             separated: true,
-            onSelect: () => nodeData.onDelete?.(id),
+            onSelect: () => actions.node.remove?.(id),
           },
         ]
       : []),

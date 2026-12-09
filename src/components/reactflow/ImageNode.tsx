@@ -1,4 +1,8 @@
 import React, { useRef, useState, useCallback, memo, useEffect } from 'react';
+import {
+  useCanvasActions,
+  useCanvasUserMockups,
+} from '@/components/canvas/CanvasActionsContext';
 import { type NodeProps, useReactFlow, useStore } from '@xyflow/react';
 import { Upload, Copy, X } from '@/lib/ui/icons';
 import type { ImageNodeData } from '@/types/reactFlow';
@@ -35,12 +39,15 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const ImageNode = memo(({ data, selected, id, dragging, width }: NodeProps<any>) => {
+  const actions = useCanvasActions();
+  const userMockups = useCanvasUserMockups();
   const { t } = useTranslation();
   const { setNodes, getNode, getZoom } = useReactFlow();
   const nodeData = data as ImageNodeData;
   const { handleResize: baseResize, handleFitToContent: baseFitToContent } = useBaseNode(
     id,
-    nodeData
+    nodeData,
+    actions.image.resize
   );
 
   const mockup = nodeData?.mockup ?? ({} as Mockup);
@@ -66,7 +73,7 @@ export const ImageNode = memo(({ data, selected, id, dragging, width }: NodeProp
     mockupId: mockup._id || undefined,
     isLiked,
     onLikeStateChange: (newIsLiked) => {
-      nodeData.onUpdateData?.(String(id), {
+      actions.image.updateData?.(String(id), {
         mockup: { ...mockup, isLiked: newIsLiked },
       } as any);
     },
@@ -123,7 +130,7 @@ export const ImageNode = memo(({ data, selected, id, dragging, width }: NodeProp
             : n
         )
       );
-      nodeData.onResize?.(id, currentWidth, newHeight);
+      actions.image.resize?.(id, currentWidth, newHeight);
     }
   }, [imageUrl, nodeData.imageWidth, nodeData.imageHeight, id, getNode, setNodes, nodeData]);
 
@@ -133,7 +140,7 @@ export const ImageNode = memo(({ data, selected, id, dragging, width }: NodeProp
 
     const { naturalWidth, naturalHeight } = img;
     if (naturalWidth > 0 && naturalHeight > 0) {
-      nodeData.onUpdateData?.(String(id), { imageWidth: naturalWidth, imageHeight: naturalHeight });
+      actions.image.updateData?.(String(id), { imageWidth: naturalWidth, imageHeight: naturalHeight });
     }
   }, [imageUrl, id, nodeData]);
 
@@ -167,7 +174,7 @@ export const ImageNode = memo(({ data, selected, id, dragging, width }: NodeProp
         isLiked,
       });
 
-      nodeData.onUpdateData?.(String(id), {
+      actions.image.updateData?.(String(id), {
         mockup: { ...mockup, _id: savedMockup._id, imageUrl, isLiked },
       } as any);
 
@@ -183,7 +190,7 @@ export const ImageNode = memo(({ data, selected, id, dragging, width }: NodeProp
   }, [imageUrl, isSaving, isSaved, isLiked, nodeData, id, mockup, t]);
 
   const handleDescribe = useCallback(async () => {
-    if (!imageUrl || isDescribing || !nodeData.addTextNode) return;
+    if (!imageUrl || isDescribing || !actions.node.addTextNode) return;
 
     let imageInput: string | { base64: string; mimeType: string };
 
@@ -226,7 +233,7 @@ export const ImageNode = memo(({ data, selected, id, dragging, width }: NodeProp
       }
     }
 
-    nodeData.onUpdateData?.(String(id), { isDescribing: true });
+    actions.image.updateData?.(String(id), { isDescribing: true });
 
     try {
       const generatedDescription = await aiApi.describeImage(imageInput);
@@ -234,7 +241,7 @@ export const ImageNode = memo(({ data, selected, id, dragging, width }: NodeProp
 
       if (!currentNode) {
         toast.error(t('canvasNodes.imageNode.failedToFindCurrentNode'), { duration: 3000 });
-        nodeData.onUpdateData?.(String(id), { isDescribing: false });
+        actions.image.updateData?.(String(id), { isDescribing: false });
         return;
       }
 
@@ -250,11 +257,11 @@ export const ImageNode = memo(({ data, selected, id, dragging, width }: NodeProp
 
       if (isNaN(newNodePosition.x) || isNaN(newNodePosition.y)) {
         toast.error(t('canvasNodes.imageNode.invalidNodePosition'), { duration: 3000 });
-        nodeData.onUpdateData?.(String(id), { isDescribing: false });
+        actions.image.updateData?.(String(id), { isDescribing: false });
         return;
       }
 
-      const newNodeId = nodeData.addTextNode(newNodePosition, generatedDescription, true);
+      const newNodeId = actions.node.addTextNode(newNodePosition, generatedDescription, true);
       if (newNodeId) {
         toast.success(t('canvas.imageDescriptionGenerated'), { duration: 2000 });
       } else {
@@ -264,14 +271,14 @@ export const ImageNode = memo(({ data, selected, id, dragging, width }: NodeProp
       console.error('Failed to describe image:', error);
       toast.error(error?.message || t('canvas.failedToGenerateDescription'), { duration: 3000 });
     } finally {
-      nodeData.onUpdateData?.(String(id), { isDescribing: false });
+      actions.image.updateData?.(String(id), { isDescribing: false });
     }
   }, [imageUrl, isDescribing, nodeData, id, getNode, mockup, t]);
 
   const handleDescriptionChange = useCallback(
     (value: string) => {
       setLocalDescription(value);
-      nodeData.onUpdateData?.(String(id), { description: value });
+      actions.image.updateData?.(String(id), { description: value });
     },
     [nodeData, id]
   );
@@ -284,14 +291,14 @@ export const ImageNode = memo(({ data, selected, id, dragging, width }: NodeProp
 
   const handleClearDescription = useCallback(() => {
     setLocalDescription('');
-    nodeData.onUpdateData?.(String(id), { description: undefined });
+    actions.image.updateData?.(String(id), { description: undefined });
     toast.success(t('canvasNodes.imageNode.descriptionCleared'), { duration: 2000 });
   }, [nodeData, id, t]);
 
   const handleImageEditorResult = useCallback(
     (result: ImageEditorResult) => {
       if (result.imageUrl) {
-        nodeData.onUpdateData?.(String(id), {
+        actions.image.updateData?.(String(id), {
           mockup: { ...mockup, imageUrl: result.imageUrl, imageBase64: result.base64 },
         } as any);
       }
@@ -303,7 +310,7 @@ export const ImageNode = memo(({ data, selected, id, dragging, width }: NodeProp
   const handleFiles = useCallback(
     async (files: File[]) => {
       const file = files[0];
-      if (!file || !nodeData.onUpload) return;
+      if (!file || !actions.image.upload) return;
 
       const error = validateFile(file, 'image');
       if (error) {
@@ -318,7 +325,7 @@ export const ImageNode = memo(({ data, selected, id, dragging, width }: NodeProp
           toast.error(t('upload.couldNotProcess'), { duration: 3000 });
           return;
         }
-        nodeData.onUpload(id, b64);
+        actions.image.upload(id, b64);
         toast.success(t('canvasNodes.imageNode.uploadImageTitle'), { duration: 2000 });
       } catch (error: any) {
         toast.error(error?.message || t('upload.couldNotProcess'), {
@@ -400,7 +407,7 @@ export const ImageNode = memo(({ data, selected, id, dragging, width }: NodeProp
             emptyMessage={t('canvasNodes.imageNode.noImage')}
             emptySubmessage={t('canvasNodes.imageNode.uploadImage')}
             uploadButton={
-              !isGenerating && nodeData.onUpload ? (
+              !isGenerating && actions.image.upload ? (
                 <MediaSlot
                   onFiles={handleFiles}
                   accept="image/*"
@@ -474,15 +481,15 @@ export const ImageNode = memo(({ data, selected, id, dragging, width }: NodeProp
       {!dragging && imageUrl && (
         <NodeActionBar selected={selected} getZoom={getZoom}>
           <ImageNodeActionButtons
-            onView={() => nodeData.onView?.(mockup)}
-            showView={!!nodeData.onView}
+            onView={() => actions.image.view?.(mockup)}
+            showView={!!actions.image.view}
             onDownload={handleDownload}
             isDownloading={isDownloading}
             showDownload={isGenerated}
             onDelete={() => setShowDeleteModal(true)}
-            showDelete={!!nodeData.onDelete}
+            showDelete={!!actions.node.remove}
             onBrandKit={() => setShowBrandKitModal(true)}
-            showBrandKit={!!nodeData.onBrandKit}
+            showBrandKit={!!actions.node.brandKit}
             brandKitDisabled={!imageUrl}
             onLike={handleToggleLike}
             isLiked={isLiked}
@@ -509,22 +516,22 @@ export const ImageNode = memo(({ data, selected, id, dragging, width }: NodeProp
             })}
             rating={nodeData.feedbackRating ?? null}
             onRatingChange={(rating) =>
-              nodeData.onUpdateData?.(String(id), { feedbackRating: rating })
+              actions.image.updateData?.(String(id), { feedbackRating: rating })
             }
           />
         </NodeActionBar>
       )}
 
-      {nodeData.onBrandKit && (
+      {actions.node.brandKit && (
         <MockupPresetModal
           isOpen={showBrandKitModal}
           selectedPresetId=""
           onClose={() => setShowBrandKitModal(false)}
           onSelectPresets={(presetIds) => {
-            nodeData.onBrandKit?.(String(id), presetIds);
+            actions.node.brandKit?.(String(id), presetIds);
             setShowBrandKitModal(false);
           }}
-          userMockups={nodeData.userMockups || []}
+          userMockups={userMockups}
           isLoading={false}
           multiSelect={true}
           maxSelections={5}
@@ -545,7 +552,7 @@ export const ImageNode = memo(({ data, selected, id, dragging, width }: NodeProp
         isOpen={showDeleteModal}
         onClose={() => setShowDeleteModal(false)}
         onConfirm={() => {
-          nodeData.onDelete?.(mockup._id || id);
+          actions.node.remove?.(mockup._id || id);
           setShowDeleteModal(false);
         }}
         title={t('canvasNodes.imageNode.deleteMockup')}

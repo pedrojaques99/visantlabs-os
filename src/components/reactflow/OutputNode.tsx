@@ -1,4 +1,8 @@
 import React, { useRef, useState, useCallback, memo, useEffect, useMemo } from 'react';
+import {
+  useCanvasActions,
+  useCanvasUserMockups,
+} from '@/components/canvas/CanvasActionsContext';
 import { type NodeProps, useReactFlow, useStore, useNodesData } from '@xyflow/react';
 import { Maximize2 } from '@/lib/ui/icons';
 import type { OutputNodeData, FlowNodeData } from '@/types/reactFlow';
@@ -32,6 +36,8 @@ import { Thumb } from '@/components/ui/Thumb';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const OutputNode = memo(
   ({ data, selected, id, dragging, width }: NodeProps<any>) => {
+    const actions = useCanvasActions();
+    const userMockups = useCanvasUserMockups();
     const { t } = useTranslation();
     const { getNode, getZoom } = useReactFlow();
     // Targeted reads: the incoming edge and the source node's data only. Dragging any node
@@ -124,7 +130,7 @@ export const OutputNode = memo(
       isLiked,
       onLikeStateChange: (newIsLiked) => {
         setIsLiked(newIsLiked);
-        nodeData.onUpdateData(String(id), {
+        actions.output.updateData(String(id), {
           isLiked: newIsLiked,
         });
       },
@@ -163,8 +169,8 @@ export const OutputNode = memo(
         setIsLiked(true);
 
         // Update node data with saved mockup info
-        if (nodeData.onUpdateData) {
-          nodeData.onUpdateData(String(id), {
+        if (actions.output.updateData) {
+          actions.output.updateData(String(id), {
             savedMockupId: mockupId,
             isLiked: true,
           });
@@ -180,8 +186,8 @@ export const OutputNode = memo(
     }, [mediaUrl, isSaving, savedMockupId, handleToggleLike]);
 
     const handleView = useCallback(() => {
-      if (mediaUrl && nodeData.onView) {
-        nodeData.onView(mediaUrl);
+      if (mediaUrl && actions.output.view) {
+        actions.output.view(mediaUrl);
       }
     }, [mediaUrl, nodeData]);
 
@@ -243,14 +249,14 @@ export const OutputNode = memo(
 
       // Set loading state
       setIsDescribing(true);
-      if (nodeData.onUpdateData) {
-        nodeData.onUpdateData(String(id), { isDescribing: true });
+      if (actions.output.updateData) {
+        actions.output.updateData(String(id), { isDescribing: true });
       }
 
       try {
         const generatedDescription = await aiApi.describeImage(imageInput);
 
-        if (nodeData.addTextNode) {
+        if (actions.node.addTextNode) {
           const currentNode = getNode(id);
           if (currentNode) {
             const currentHeight =
@@ -266,7 +272,7 @@ export const OutputNode = memo(
               y: currentNode.position.y + currentHeight + GAP,
             };
 
-            nodeData.addTextNode(newNodePosition, generatedDescription, true);
+            actions.node.addTextNode(newNodePosition, generatedDescription, true);
             toast.success(t('canvasNodes.outputNode.imageDescriptionGenerated'), {
               duration: 2000,
             });
@@ -276,8 +282,8 @@ export const OutputNode = memo(
           }
         } else {
           // Fallback to internal update if addTextNode not available
-          if (nodeData.onUpdateData) {
-            nodeData.onUpdateData(String(id), {
+          if (actions.output.updateData) {
+            actions.output.updateData(String(id), {
               description: generatedDescription,
             });
           }
@@ -285,8 +291,8 @@ export const OutputNode = memo(
         }
 
         setIsDescribing(false);
-        if (nodeData.onUpdateData) {
-          nodeData.onUpdateData(String(id), { isDescribing: false });
+        if (actions.output.updateData) {
+          actions.output.updateData(String(id), { isDescribing: false });
         }
       } catch (error: any) {
         console.error('Failed to describe image:', error);
@@ -294,8 +300,8 @@ export const OutputNode = memo(
 
         // Clear loading state on error
         setIsDescribing(false);
-        if (nodeData.onUpdateData) {
-          nodeData.onUpdateData(String(id), { isDescribing: false });
+        if (actions.output.updateData) {
+          actions.output.updateData(String(id), { isDescribing: false });
         }
       }
     }, [mediaUrl, isDescribing, nodeData, id]);
@@ -309,8 +315,8 @@ export const OutputNode = memo(
     );
 
     const handleDuplicate = () => {
-      if (nodeData.onDuplicate) {
-        nodeData.onDuplicate(id);
+      if (actions.node.duplicate) {
+        actions.node.duplicate(id);
       }
     };
 
@@ -360,8 +366,8 @@ export const OutputNode = memo(
                 onLoadedMetadata={(e) => {
                   const video = e.target as HTMLVideoElement;
                   if (video.videoWidth > 0 && video.videoHeight > 0) {
-                    if (nodeData.onUpdateData) {
-                      nodeData.onUpdateData(String(id), {
+                    if (actions.output.updateData) {
+                      actions.output.updateData(String(id), {
                         imageWidth: video.videoWidth,
                         imageHeight: video.videoHeight,
                       });
@@ -409,8 +415,8 @@ export const OutputNode = memo(
                 onLoad={(e) => {
                   const img = e.target as HTMLImageElement;
                   if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-                    if (nodeData.onUpdateData) {
-                      nodeData.onUpdateData(String(id), {
+                    if (actions.output.updateData) {
+                      actions.output.updateData(String(id), {
                         imageWidth: img.naturalWidth,
                         imageHeight: img.naturalHeight,
                       });
@@ -446,14 +452,14 @@ export const OutputNode = memo(
           <NodeActionBar selected={selected} getZoom={getZoom}>
             <ImageNodeActionButtons
               onView={handleView}
-              showView={!!nodeData.onView}
+              showView={!!actions.output.view}
               onDownload={handleDownload}
               isDownloading={isDownloading}
               showDownload={true}
               onDelete={() => setShowDeleteModal(true)}
-              showDelete={!!(nodeData.onDelete && savedMockupId)}
+              showDelete={!!(actions.node.remove && savedMockupId)}
               onBrandKit={() => setShowBrandKitModal(true)}
-              showBrandKit={!!(nodeData.onBrandKit && mediaUrl)}
+              showBrandKit={!!(actions.node.brandKit && mediaUrl)}
               onSave={() => handleSave()}
               isLiked={isLiked}
               isSaving={isSaving}
@@ -486,23 +492,23 @@ export const OutputNode = memo(
               context={() => ({ imageUrl: mediaUrl ?? undefined })}
               rating={nodeData.feedbackRating ?? null}
               onRatingChange={(rating) =>
-                nodeData.onUpdateData?.(String(id), { feedbackRating: rating })
+                actions.output.updateData?.(String(id), { feedbackRating: rating })
               }
             />
           </NodeActionBar>
         )}
 
         {/* Brand Kit Modal */}
-        {nodeData.onBrandKit && (
+        {actions.node.brandKit && (
           <MockupPresetModal
             isOpen={showBrandKitModal}
             selectedPresetId=""
             onClose={() => setShowBrandKitModal(false)}
             onSelectPresets={(presetIds) => {
-              nodeData.onBrandKit?.(String(id), presetIds);
+              actions.node.brandKit?.(String(id), presetIds);
               setShowBrandKitModal(false);
             }}
-            userMockups={nodeData.userMockups || []}
+            userMockups={userMockups}
             isLoading={false}
             multiSelect={true}
             maxSelections={5}
@@ -515,7 +521,7 @@ export const OutputNode = memo(
           onClose={() => setShowDeleteModal(false)}
           onConfirm={() => {
             if (savedMockupId) {
-              nodeData.onDelete?.(savedMockupId);
+              actions.node.remove?.(savedMockupId);
             }
             setShowDeleteModal(false);
           }}
@@ -540,7 +546,6 @@ export const OutputNode = memo(
       prevData.resultVideoUrl !== nextData.resultVideoUrl ||
       prevData.resultVideoBase64 !== nextData.resultVideoBase64 ||
       prevData.isLoading !== nextData.isLoading ||
-      prevData.onView !== nextData.onView ||
       prevProps.selected !== nextProps.selected ||
       prevProps.dragging !== nextProps.dragging ||
       prevProps.width !== nextProps.width ||

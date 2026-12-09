@@ -1,4 +1,5 @@
 import React, { useState, useEffect, memo, useCallback } from 'react';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { Video, Copy, Trash2 } from '@/lib/ui/icons';
 import type { VideoInputNodeData } from '@/types/reactFlow';
@@ -33,6 +34,7 @@ const readVideoSize = (file: File): Promise<{ width: number; height: number } | 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const VideoInputNode = memo(
   ({ data, selected, id, dragging, width }: NodeProps<any>) => {
+    const actions = useCanvasActions();
     const { t } = useTranslation();
     const { handleResize: handleResizeWithDebounce, fitToContent } = useNodeResize();
     const nodeData = data as VideoInputNodeData;
@@ -48,15 +50,15 @@ export const VideoInputNode = memo(
     }, [nodeData.uploadedVideo, nodeData.uploadedVideoUrl]);
 
     const handleVideoRemove = () => {
-      if (nodeData.onUpdateData) {
-        nodeData.onUpdateData(id, { uploadedVideo: undefined, uploadedVideoUrl: undefined });
+      if (actions.videoInput.updateData) {
+        actions.videoInput.updateData(id, { uploadedVideo: undefined, uploadedVideoUrl: undefined });
       }
       setUploadedVideo(undefined);
     };
 
     const handleFiles = async (files: File[]) => {
       const file = files[0];
-      if (!file || !nodeData.onUploadVideo) return;
+      if (!file || !actions.videoInput.uploadVideo) return;
 
       const error = validateFile(file, 'video', 50);
       if (error) {
@@ -67,9 +69,9 @@ export const VideoInputNode = memo(
       setIsUploading(true);
       try {
         const size = await readVideoSize(file);
-        await nodeData.onUploadVideo(id, file);
-        if (size && nodeData.onUpdateData) {
-          nodeData.onUpdateData(id, { imageWidth: size.width, imageHeight: size.height });
+        await actions.videoInput.uploadVideo(id, file);
+        if (size && actions.videoInput.updateData) {
+          actions.videoInput.updateData(id, { imageWidth: size.width, imageHeight: size.height });
         }
       } catch (error: any) {
         toast.error(error?.message || t('common.failedToProcessVideo'), { duration: 5000 });
@@ -94,35 +96,35 @@ export const VideoInputNode = memo(
           targetHeight = targetHeight * ratio;
         }
 
-        fitToContent(id, Math.round(targetWidth), Math.round(targetHeight), nodeData.onResize);
+        fitToContent(id, Math.round(targetWidth), Math.round(targetHeight));
       }
-    }, [id, nodeData.imageWidth, nodeData.imageHeight, nodeData.onResize, fitToContent]);
+    }, [id, nodeData.imageWidth, nodeData.imageHeight, fitToContent]);
 
     const handleResize = useCallback(
       (_: unknown, params: { width: number }) => {
-        handleResizeWithDebounce(id, params.width, 'auto', data.onResize);
+        handleResizeWithDebounce(id, params.width, 'auto');
       },
-      [id, data.onResize, handleResizeWithDebounce]
+      [id, handleResizeWithDebounce]
     );
 
     const menu: NodeMenuItem[] = [
-      ...((nodeData as any).onDuplicate
+      ...(actions.node.duplicate
         ? [
             {
               label: t('canvasNodes.shared.duplicate'),
               icon: Copy,
-              onSelect: () => (nodeData as any).onDuplicate(id),
+              onSelect: () => actions.node.duplicate(id),
             },
           ]
         : []),
-      ...((nodeData as any).onDelete
+      ...(actions.node.remove
         ? [
             {
               label: t('canvasNodes.shared.delete'),
               icon: Trash2,
               destructive: true,
               separated: true,
-              onSelect: () => (nodeData as any).onDelete(id),
+              onSelect: () => actions.node.remove(id),
             },
           ]
         : []),

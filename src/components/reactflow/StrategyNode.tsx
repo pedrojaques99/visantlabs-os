@@ -1,4 +1,5 @@
 import React, { useState, memo, useCallback, useRef, useEffect, useMemo } from 'react';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import {
   Target,
@@ -35,6 +36,7 @@ import { hoverReveal } from '@/lib/ui/hoverReveal';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const StrategyNode = memo(({ data, selected, id, dragging, width }: NodeProps<any>) => {
+  const actions = useCanvasActions();
   const { t } = useTranslation();
   const nodeData = data as StrategyNodeData;
   const { handleResize: baseResize, handleFitToContent: baseFitToContent } = useBaseNode(
@@ -401,10 +403,10 @@ export const StrategyNode = memo(({ data, selected, id, dragging, width }: NodeP
       return;
     }
 
-    if (!nodeData.onGenerate) return;
+    if (!actions.strategy.generate) return;
 
     try {
-      await nodeData.onGenerate(id, strategyType, prompt);
+      await actions.strategy.generate(id, strategyType, prompt);
     } catch (error: any) {
       toast.error(error?.message || t('canvasNodes.strategyNode.failedToGenerateStrategy'), {
         duration: 5000,
@@ -429,7 +431,7 @@ export const StrategyNode = memo(({ data, selected, id, dragging, width }: NodeP
         return;
       }
 
-      if (!nodeData.onGenerateSection) {
+      if (!actions.strategy.generateSection) {
         devLog('onGenerateSection callback not available');
         return;
       }
@@ -442,7 +444,7 @@ export const StrategyNode = memo(({ data, selected, id, dragging, width }: NodeP
       });
 
       try {
-        await nodeData.onGenerateSection(id, sectionType);
+        await actions.strategy.generateSection(id, sectionType);
         devLog('Section generation initiated', { sectionType, sectionLabel });
       } catch (error: any) {
         devLog('Section generation failed', {
@@ -466,7 +468,7 @@ export const StrategyNode = memo(({ data, selected, id, dragging, width }: NodeP
       return;
     }
 
-    if (!nodeData.onGenerateAll) {
+    if (!actions.strategy.generateAll) {
       devLog('onGenerateAll callback not available');
       return;
     }
@@ -480,7 +482,7 @@ export const StrategyNode = memo(({ data, selected, id, dragging, width }: NodeP
     });
 
     try {
-      await nodeData.onGenerateAll(id);
+      await actions.strategy.generateAll(id);
       devLog('All sections generation initiated', {
         sectionsCount: sectionsToGenerate.length,
       });
@@ -495,9 +497,9 @@ export const StrategyNode = memo(({ data, selected, id, dragging, width }: NodeP
   }, [id, prompt, nodeData, sections, hasSectionData, devLog, t]);
 
   const handleGeneratePDF = useCallback(() => {
-    if (!nodeData.onGeneratePDF) return;
+    if (!actions.strategy.generatePDF) return;
     try {
-      nodeData.onGeneratePDF(id);
+      actions.strategy.generatePDF(id);
     } catch (error: any) {
       toast.error(error?.message || t('canvasNodes.strategyNode.failedToGeneratePdf'), {
         duration: 5000,
@@ -506,9 +508,9 @@ export const StrategyNode = memo(({ data, selected, id, dragging, width }: NodeP
   }, [id, nodeData]);
 
   const handleSave = useCallback(async (): Promise<string | undefined> => {
-    if (!nodeData.onSave) return undefined;
+    if (!actions.strategy.save) return undefined;
     try {
-      const projectId = await nodeData.onSave(id);
+      const projectId = await actions.strategy.save(id);
       toast.success(t('canvasNodes.strategyNode.strategySavedSuccessfully'));
       return projectId;
     } catch (error: any) {
@@ -524,7 +526,7 @@ export const StrategyNode = memo(({ data, selected, id, dragging, width }: NodeP
       let projectId = nodeData.projectId;
 
       // If no projectId, save first to get one
-      if (!projectId && nodeData.onSave) {
+      if (!projectId && actions.strategy.save) {
         projectId = await handleSave();
       }
 
@@ -544,7 +546,7 @@ export const StrategyNode = memo(({ data, selected, id, dragging, width }: NodeP
   const handleDeleteSection = useCallback(
     (sectionType: string, e: React.MouseEvent | React.KeyboardEvent) => {
       e.stopPropagation();
-      if (!nodeData.onUpdateData || !strategyData) return;
+      if (!actions.strategy.updateData || !strategyData) return;
 
       const currentData = { ...strategyData };
       delete currentData[sectionType as keyof typeof currentData];
@@ -561,7 +563,7 @@ export const StrategyNode = memo(({ data, selected, id, dragging, width }: NodeP
         return next;
       });
 
-      nodeData.onUpdateData(id, { strategyData: currentData });
+      actions.strategy.updateData(id, { strategyData: currentData });
       toast.success(
         t('canvasNodes.strategyNode.sectionDeleted', {
           section:
@@ -601,8 +603,8 @@ export const StrategyNode = memo(({ data, selected, id, dragging, width }: NodeP
         nodeData: latestNodeData,
         id: latestId,
       } = latestRefs.current;
-      if (latestNodeData.onUpdateData && latestStrategyData) {
-        latestNodeData.onUpdateData(latestId, {
+      if (actions.strategy.updateData && latestStrategyData) {
+        actions.strategy.updateData(latestId, {
           strategyData: {
             ...latestStrategyData,
             [`${sectionType}Edited`]: contentToSave,
@@ -820,9 +822,9 @@ export const StrategyNode = memo(({ data, selected, id, dragging, width }: NodeP
       }
 
       promptUpdateTimeoutRef.current = setTimeout(() => {
-        if (nodeData.onUpdateData && newPrompt !== promptRef.current) {
+        if (actions.strategy.updateData && newPrompt !== promptRef.current) {
           promptRef.current = newPrompt;
-          nodeData.onUpdateData(id, { prompt: newPrompt });
+          actions.strategy.updateData(id, { prompt: newPrompt });
         }
       }, 500);
     },
@@ -842,9 +844,9 @@ export const StrategyNode = memo(({ data, selected, id, dragging, width }: NodeP
 
       nameUpdateTimeoutRef.current = setTimeout(() => {
         nameUpdateTimeoutRef.current = undefined;
-        if (nodeData.onUpdateData) {
+        if (actions.strategy.updateData) {
           nameRef.current = newName;
-          nodeData.onUpdateData(id, { name: newName });
+          actions.strategy.updateData(id, { name: newName });
         }
       }, 500);
     },
@@ -856,9 +858,9 @@ export const StrategyNode = memo(({ data, selected, id, dragging, width }: NodeP
     if (!nameUpdateTimeoutRef.current) return;
     clearTimeout(nameUpdateTimeoutRef.current);
     nameUpdateTimeoutRef.current = undefined;
-    if (nodeData.onUpdateData && projectName !== nameRef.current) {
+    if (actions.strategy.updateData && projectName !== nameRef.current) {
       nameRef.current = projectName;
-      nodeData.onUpdateData(id, { name: projectName });
+      actions.strategy.updateData(id, { name: projectName });
     }
   }, [id, nodeData, projectName]);
 
@@ -977,8 +979,8 @@ export const StrategyNode = memo(({ data, selected, id, dragging, width }: NodeP
           convertedData: convertedStrategyData,
         });
 
-        if (nodeData.onUpdateData) {
-          nodeData.onUpdateData(id, {
+        if (actions.strategy.updateData) {
+          actions.strategy.updateData(id, {
             prompt: project.prompt || '',
             name: project.name || '',
             strategyData: convertedStrategyData,
@@ -1128,8 +1130,8 @@ export const StrategyNode = memo(({ data, selected, id, dragging, width }: NodeP
             hasChanges = true;
           }
         });
-        if (hasChanges && nodeData.onUpdateData) {
-          nodeData.onUpdateData(id, { expandedSections: newExpanded });
+        if (hasChanges && actions.strategy.updateData) {
+          actions.strategy.updateData(id, { expandedSections: newExpanded });
         }
         return hasChanges ? newExpanded : prev;
       });
@@ -1146,8 +1148,8 @@ export const StrategyNode = memo(({ data, selected, id, dragging, width }: NodeP
           [sectionType]: !prev[sectionType],
         };
         // Persist immediately
-        if (nodeData.onUpdateData) {
-          nodeData.onUpdateData(id, { expandedSections: newState });
+        if (actions.strategy.updateData) {
+          actions.strategy.updateData(id, { expandedSections: newState });
         }
         return newState;
       });
@@ -1172,8 +1174,8 @@ export const StrategyNode = memo(({ data, selected, id, dragging, width }: NodeP
     const finalState = { ...expandedSections, ...newState };
     setExpandedSections(finalState);
     // Persist immediately
-    if (nodeData.onUpdateData) {
-      nodeData.onUpdateData(id, { expandedSections: finalState });
+    if (actions.strategy.updateData) {
+      actions.strategy.updateData(id, { expandedSections: finalState });
     }
   }, [sections, expandedSections, hasSectionData, id, nodeData]);
 
@@ -1189,23 +1191,23 @@ export const StrategyNode = memo(({ data, selected, id, dragging, width }: NodeP
   }, [baseFitToContent]);
 
   const menu: NodeMenuItem[] = [
-    ...(nodeData.onDuplicate
+    ...(actions.node.duplicate
       ? [
           {
             label: t('canvasNodes.shared.duplicate'),
             icon: Copy,
-            onSelect: () => nodeData.onDuplicate?.(id),
+            onSelect: () => actions.node.duplicate?.(id),
           },
         ]
       : []),
-    ...(nodeData.onDelete
+    ...(actions.node.remove
       ? [
           {
             label: t('canvasNodes.shared.delete'),
             icon: Trash2,
             destructive: true,
             separated: true,
-            onSelect: () => nodeData.onDelete?.(id),
+            onSelect: () => actions.node.remove?.(id),
           },
         ]
       : []),
@@ -1238,7 +1240,7 @@ export const StrategyNode = memo(({ data, selected, id, dragging, width }: NodeP
               <ExternalLink size={14} />
             </NodeHeaderIconButton>
           )}
-          {nodeData.onGeneratePDF && (
+          {actions.strategy.generatePDF && (
             <NodeHeaderIconButton
               onClick={(e) => {
                 e.stopPropagation();
@@ -1251,7 +1253,7 @@ export const StrategyNode = memo(({ data, selected, id, dragging, width }: NodeP
               <Download size={14} />
             </NodeHeaderIconButton>
           )}
-          {nodeData.onSave && (
+          {actions.strategy.save && (
             <NodeHeaderIconButton
               onClick={(e) => {
                 e.stopPropagation();
@@ -1300,8 +1302,8 @@ export const StrategyNode = memo(({ data, selected, id, dragging, width }: NodeP
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
-                  if (nodeData.onOpenProjectModal) {
-                    nodeData.onOpenProjectModal(id);
+                  if (actions.strategy.openProjectModal) {
+                    actions.strategy.openProjectModal(id);
                   }
                 }}
                 variant="default"
@@ -1371,14 +1373,14 @@ export const StrategyNode = memo(({ data, selected, id, dragging, width }: NodeP
         )}
 
         {/* Analyze Button - Before Generate Sections */}
-        {nodeData.onInitialAnalysis && (isCreatingNew || !hasData || promptHasChanged) && (
+        {actions.strategy.initialAnalysis && (isCreatingNew || !hasData || promptHasChanged) && (
           <div className="mb-5">
             {isGenerating && generatingStep === 'marketResearch' ? (
               <div className="flex gap-3">
                 <NodeButton
                   onClick={(e) => {
                     e.stopPropagation();
-                    nodeData.onCancelGeneration?.(id);
+                    actions.strategy.cancelGeneration?.(id);
                   }}
                   variant="default"
                   className="flex-1 px-3 py-2.5 gap-3 border-destructive/50 text-destructive hover:bg-destructive/20 nodrag nopan"
@@ -1408,7 +1410,7 @@ export const StrategyNode = memo(({ data, selected, id, dragging, width }: NodeP
                     : undefined
                 }
                 onClick={async () => {
-                  if (!nodeData.onInitialAnalysis) {
+                  if (!actions.strategy.initialAnalysis) {
                     return;
                   }
 
@@ -1424,8 +1426,8 @@ export const StrategyNode = memo(({ data, selected, id, dragging, width }: NodeP
                   if (nameUpdateTimeoutRef.current) {
                     clearTimeout(nameUpdateTimeoutRef.current);
                     nameUpdateTimeoutRef.current = undefined;
-                    if (nodeData.onUpdateData) {
-                      nodeData.onUpdateData(id, { name: projectName });
+                    if (actions.strategy.updateData) {
+                      actions.strategy.updateData(id, { name: projectName });
                     }
                   }
 
@@ -1435,9 +1437,9 @@ export const StrategyNode = memo(({ data, selected, id, dragging, width }: NodeP
                   }
 
                   // Force update prompt immediately (don't wait for debounce)
-                  if (nodeData.onUpdateData) {
+                  if (actions.strategy.updateData) {
                     promptRef.current = prompt;
-                    nodeData.onUpdateData(id, { prompt });
+                    actions.strategy.updateData(id, { prompt });
                   }
 
                   devLog('Starting initial analysis', {
@@ -1449,7 +1451,7 @@ export const StrategyNode = memo(({ data, selected, id, dragging, width }: NodeP
                   });
                   try {
                     // Pass prompt directly to avoid race condition with nodesRef update
-                    await nodeData.onInitialAnalysis(id, prompt);
+                    await actions.strategy.initialAnalysis(id, prompt);
                     devLog('Initial analysis initiated');
                   } catch (error: any) {
                     devLog('Initial analysis failed', {
@@ -1472,7 +1474,7 @@ export const StrategyNode = memo(({ data, selected, id, dragging, width }: NodeP
               <NodeLabel className="mb-0 text-neutral-300 font-medium">
                 {t('canvasNodes.strategyNode.generateSections')}
               </NodeLabel>
-              {nodeData.onGenerateAll && (
+              {actions.strategy.generateAll && (
                 <NodeButton
                   variant="ghost"
                   size="xs"
@@ -1581,18 +1583,18 @@ export const StrategyNode = memo(({ data, selected, id, dragging, width }: NodeP
                         : t('canvasNodes.strategyNode.generating')}
               </span>
             </div>
-            {nodeData.onCancelGeneration && (
+            {actions.strategy.cancelGeneration && (
               <NodeButton
                 variant="ghost"
                 size="xs"
                 onClick={(e) => {
                   e.stopPropagation();
                   if (generatingStep === 'all') {
-                    nodeData.onCancelGeneration?.(id);
+                    actions.strategy.cancelGeneration?.(id);
                   } else if (generatingSteps.length > 0) {
-                    nodeData.onCancelGeneration?.(id, generatingSteps[0]);
+                    actions.strategy.cancelGeneration?.(id, generatingSteps[0]);
                   } else if (generatingStep) {
-                    nodeData.onCancelGeneration?.(id, generatingStep);
+                    actions.strategy.cancelGeneration?.(id, generatingStep);
                   }
                 }}
                 className="p-1 hover:bg-neutral-800 rounded"

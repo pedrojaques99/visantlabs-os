@@ -11,9 +11,14 @@ import { getNodeSize } from '@/components/canvas/nodeRegistry';
  * and dimension management based on the global NODE_LAYOUT source of truth.
  *
  * @param id - The node ID
- * @param data - The node data object (must contain onResize and optionally imageWidth/imageHeight)
+ * @param data - The node data (optionally imageWidth/imageHeight)
+ * @param onResize - Persists the new size (only the image node has one)
  */
-export function useBaseNode(id: string, data: any) {
+export function useBaseNode(
+  id: string,
+  data: any,
+  onResize?: (nodeId: string, width: number, height: number) => void
+) {
   const { handleResize: resize, fitToContent: fit } = useNodeResize();
   const { getNode } = useReactFlow();
 
@@ -22,9 +27,9 @@ export function useBaseNode(id: string, data: any) {
    */
   const handleResize = useCallback(
     (width: number, height: number | 'auto' = 'auto') => {
-      resize(id, width, height, data.onResize);
+      resize(id, width, height, onResize);
     },
-    [id, data.onResize, resize]
+    [id, onResize, resize]
   );
 
   /**
@@ -46,19 +51,19 @@ export function useBaseNode(id: string, data: any) {
           targetHeight *= ratio;
         }
 
-        fit(id, Math.round(targetWidth), Math.round(targetHeight), data.onResize);
+        fit(id, Math.round(targetWidth), Math.round(targetHeight), onResize);
       }
       // 2. If we have measured dimensions (from a ResizeObserver or DOM ref), use them
       else if (measuredWidth && measuredHeight) {
-        fit(id, measuredWidth, measuredHeight, data.onResize);
+        fit(id, measuredWidth, measuredHeight, onResize);
       }
       // 3. Fallback: reset to auto height, maintaining default width
       else {
         // The registry width of this node type (same number the node opened at).
-        fit(id, getNodeSize(getNode(id)?.type).defaultWidth, 'auto', data.onResize);
+        fit(id, getNodeSize(getNode(id)?.type).defaultWidth, 'auto', onResize);
       }
     },
-    [id, data.imageWidth, data.imageHeight, data.onResize, fit, getNode]
+    [id, data.imageWidth, data.imageHeight, onResize, fit, getNode]
   );
 
   return {

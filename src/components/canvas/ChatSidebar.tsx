@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
 import {
   MessageSquare,
   FileText,
@@ -45,6 +46,7 @@ export const ChatSidebar = ({
   onUpdateData,
   variant,
 }: ChatSidebarProps) => {
+  const actions = useCanvasActions();
   const { t } = useTranslation();
   useRegisterChatPanel(nodeId);
   const [inputMessage, setInputMessage] = useState('');
@@ -140,7 +142,7 @@ export const ChatSidebar = ({
   }, [nodeId, onUpdateData, t]);
 
   const handleSuggestMockups = useCallback(() => {
-    if (isLoading || !nodeData.onSendMessage) return;
+    if (isLoading || !actions.chat.sendMessage) return;
 
     const message =
       'Suggest 5 creative and specific mockups for this brand based on the context. For each mockup, create a detailed prompt following this structure: camera positioning, main object, screen content (if applicable), textures and materials, color palette and aesthetics, lighting and environment, and photographic style. Use the format **[ACTION:prompt]** with detailed descriptions in a single continuous paragraph.';
@@ -152,7 +154,7 @@ export const ChatSidebar = ({
       strategyData: connectedStrategyData,
     };
 
-    nodeData.onSendMessage(nodeId, message, context);
+    actions.chat.sendMessage(nodeId, message, context);
     setInputMessage('');
   }, [isLoading, nodeData, nodeId, connectedImages, connectedText, connectedStrategyData]);
 
@@ -164,7 +166,7 @@ export const ChatSidebar = ({
   }, [messages, isLoading]);
 
   const handleSend = async () => {
-    if (!inputMessage.trim() || isLoading || !nodeData.onSendMessage) return;
+    if (!inputMessage.trim() || isLoading || !actions.chat.sendMessage) return;
 
     const messageToSend = inputMessage.trim();
     setInputMessage('');
@@ -175,7 +177,7 @@ export const ChatSidebar = ({
       strategyData: connectedStrategyData,
     };
 
-    await nodeData.onSendMessage(nodeId, messageToSend, context);
+    await actions.chat.sendMessage(nodeId, messageToSend, context);
   };
 
   const handleImageRemove = useCallback(
@@ -188,9 +190,9 @@ export const ChatSidebar = ({
       };
 
       const targetHandle = handleMap[index];
-      if (!targetHandle || !nodeData.onRemoveEdge) return;
+      if (!targetHandle || !actions.chat.removeEdge) return;
 
-      nodeData.onRemoveEdge(nodeId, targetHandle);
+      actions.chat.removeEdge(nodeId, targetHandle);
     },
     [nodeId, nodeData]
   );
@@ -226,15 +228,15 @@ export const ChatSidebar = ({
       try {
         const imageData = await fileToBase64(file);
 
-        if (nodeData.onAttachMedia) {
-          const newNodeId = nodeData.onAttachMedia(nodeId, imageData.base64, imageData.mimeType);
+        if (actions.chat.attachMedia) {
+          const newNodeId = actions.chat.attachMedia(nodeId, imageData.base64, imageData.mimeType);
           if (newNodeId) {
             toast.success(t('canvasNodes.chatNode.mediaAttached'), {
               duration: 2000,
             });
           }
-        } else if (nodeData.onCreateNode) {
-          const newNodeId = nodeData.onCreateNode(
+        } else if (actions.chat.createNode) {
+          const newNodeId = actions.chat.createNode(
             nodeId,
             'image',
             {
@@ -406,8 +408,8 @@ export const ChatSidebar = ({
                 role={msg.role}
                 content={msg.content}
                 nodeId={nodeId}
-                onAddPrompt={nodeData.onAddPromptNode}
-                onCreateNode={nodeData.onCreateNode}
+                onAddPrompt={actions.chat.addPromptNode}
+                onCreateNode={actions.chat.createNode}
                 t={t}
               />
             ))
@@ -547,7 +549,7 @@ export const ChatSidebar = ({
                 ? t('canvasNodes.chatNode.askAboutContext')
                 : t('canvasNodes.chatNode.typeYourMessage')
             }
-            showAttach={(nodeData.onAttachMedia || nodeData.onCreateNode) !== undefined}
+            showAttach={(actions.chat.attachMedia || actions.chat.createNode) !== undefined}
             onAttachClick={handleAttachMediaClick}
           />
         </div>

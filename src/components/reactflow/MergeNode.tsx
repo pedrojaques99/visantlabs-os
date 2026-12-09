@@ -1,4 +1,5 @@
 import React, { useState, memo, useEffect, useRef, useCallback } from 'react';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
 import { Position, type NodeProps, type Node } from '@xyflow/react';
 import { Layers, Diamond, Copy, Trash2 } from '@/lib/ui/icons';
 import { GeneratingImageCard } from '@/components/ui/GeneratingImageCard';
@@ -26,6 +27,7 @@ import { Thumb } from '@/components/ui/Thumb';
 
 export const MergeNode: React.FC<NodeProps<Node<MergeNodeData>>> = memo(
   ({ data, selected, id, dragging, width }) => {
+    const actions = useCanvasActions();
     const { t } = useTranslation();
     const { handleResize: handleResizeWithDebounce, fitToContent } = useNodeResize();
     const [prompt, setPrompt] = useState(data.prompt || '');
@@ -51,41 +53,41 @@ export const MergeNode: React.FC<NodeProps<Node<MergeNodeData>>> = memo(
     }, [data.prompt, data.model]);
 
     const handleGeneratePrompt = async () => {
-      if (!data.onGeneratePrompt || !hasEnoughImages) {
+      if (!actions.merge.generatePrompt || !hasEnoughImages) {
         return;
       }
 
-      await data.onGeneratePrompt(id, connectedImages);
+      await actions.merge.generatePrompt(id, connectedImages);
     };
 
     const handleGenerateImage = async () => {
-      if (!data.onGenerate || !prompt.trim()) {
+      if (!actions.merge.generate || !prompt.trim()) {
         return;
       }
 
       // Update model in node data
-      if (data.onUpdateData && model !== data.model) {
-        data.onUpdateData(id, { model });
+      if (actions.merge.updateData && model !== data.model) {
+        actions.merge.updateData(id, { model });
       }
 
       // Read connected images directly from nodeData to ensure we have the latest values
       // This prevents synchronization issues between local state and nodeData
       const connectedImagesFromData = data.connectedImages || [];
 
-      await data.onGenerate(id, connectedImagesFromData, prompt, model);
+      await actions.merge.generate(id, connectedImagesFromData, prompt, model);
     };
 
     const { debouncedUpdate: debouncedUpdateData } = useNodeDataUpdater<MergeNodeData>(
-      data.onUpdateData,
+      actions.merge.updateData,
       id
     );
 
     // Handle resize from NodeResizer (com debounce - aplica apenas quando soltar o mouse)
     const handleResize = useCallback(
       (width: number, height: number) => {
-        handleResizeWithDebounce(id, width, 'auto', data.onResize);
+        handleResizeWithDebounce(id, width, 'auto');
       },
-      [id, data.onResize, handleResizeWithDebounce]
+      [id, handleResizeWithDebounce]
     );
 
     const handleFitToContent = useCallback(() => {
@@ -104,39 +106,37 @@ export const MergeNode: React.FC<NodeProps<Node<MergeNodeData>>> = memo(
           targetHeight = targetHeight * ratio;
         }
 
-        fitToContent(id, Math.round(targetWidth), Math.round(targetHeight), data.onResize);
+        fitToContent(id, Math.round(targetWidth), Math.round(targetHeight));
       } else {
         // For nodes without result image yet, reset to a clean state
-        fitToContent(id, 280, 'auto', data.onResize);
+        fitToContent(id, 280, 'auto');
       }
-    }, [id, data.imageWidth, data.imageHeight, data.onResize, fitToContent]);
+    }, [id, data.imageWidth, data.imageHeight, fitToContent]);
 
     const menu: NodeMenuItem[] = [
-      ...((data as any).onDuplicate
+      ...(actions.node.duplicate
         ? [
             {
               label: t('canvasNodes.shared.duplicate'),
               icon: Copy,
-              onSelect: () => (data as any).onDuplicate(id),
+              onSelect: () => actions.node.duplicate(id),
             },
           ]
         : []),
-      ...((data as any).onDelete
+      ...(actions.node.remove
         ? [
             {
               label: t('canvasNodes.shared.delete'),
               icon: Trash2,
               destructive: true,
               separated: true,
-              onSelect: () => (data as any).onDelete(id),
+              onSelect: () => actions.node.remove(id),
             },
           ]
         : []),
     ];
 
-    const imageDisabledReason = !prompt.trim()
-      ? t('canvasNodes.mergeNode.needsPrompt')
-      : undefined;
+    const imageDisabledReason = !prompt.trim() ? t('canvasNodes.mergeNode.needsPrompt') : undefined;
 
     return (
       <NodeShell
@@ -174,7 +174,9 @@ export const MergeNode: React.FC<NodeProps<Node<MergeNodeData>>> = memo(
             id={`input-${n}`}
             label={`${t('canvasNodes.mergeNode.imageInput')} ${n}`}
             handleType="image"
-            style={{ top: `${NODE_LAYOUT.HANDLE_START_TOP + NODE_LAYOUT.HANDLE_SPACING * (n - 1)}px` }}
+            style={{
+              top: `${NODE_LAYOUT.HANDLE_START_TOP + NODE_LAYOUT.HANDLE_SPACING * (n - 1)}px`,
+            }}
           />
         ))}
 
@@ -222,10 +224,12 @@ export const MergeNode: React.FC<NodeProps<Node<MergeNodeData>>> = memo(
             type="image"
             variant="node"
             selectedModel={model}
-            onModelChange={(newModel, provider) => {
+            onModelChange={(newModel, provider, meta) => {
               setModel(newModel as GeminiModel | SeedreamModel);
-              if (data.onUpdateData) {
-                data.onUpdateData(id, {
+              // Auto-swap of an unavailable model: shown, saved only on generate.
+              if (meta?.auto) return;
+              if (actions.merge.updateData) {
+                actions.merge.updateData(id, {
                   model: newModel as GeminiModel | SeedreamModel,
                   provider,
                 });
@@ -252,8 +256,8 @@ export const MergeNode: React.FC<NodeProps<Node<MergeNodeData>>> = memo(
                 onLoad={(e) => {
                   const img = e.target as HTMLImageElement;
                   if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-                    if (data.onUpdateData) {
-                      data.onUpdateData(id, {
+                    if (actions.merge.updateData) {
+                      actions.merge.updateData(id, {
                         imageWidth: img.naturalWidth,
                         imageHeight: img.naturalHeight,
                       });

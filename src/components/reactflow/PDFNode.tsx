@@ -1,4 +1,5 @@
 import React, { memo, useState, useEffect, useCallback } from 'react';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
 import { Handle, Position, NodeResizer, type NodeProps } from '@xyflow/react';
 import { FileText, UploadCloud } from '@/lib/ui/icons';
 import type { PDFNodeData } from '@/types/reactFlow';
@@ -13,6 +14,7 @@ import { validateFile } from '@/utils/fileUtils';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const PDFNode = memo(({ data, selected, id, dragging }: NodeProps<any>) => {
+  const actions = useCanvasActions();
   const { t } = useTranslation();
   const { handleResize: handleResizeWithDebounce, fitToContent } = useNodeResize();
   const nodeData = data as PDFNodeData;
@@ -39,7 +41,7 @@ export const PDFNode = memo(({ data, selected, id, dragging }: NodeProps<any>) =
   }, []);
 
   const handlePdfFile = async (file: File | undefined) => {
-    if (!file || !nodeData.onUploadPdf) return;
+    if (!file || !actions.pdf.uploadPdf) return;
 
     const error = validateFile(file, 'pdf');
     if (error) {
@@ -49,11 +51,11 @@ export const PDFNode = memo(({ data, selected, id, dragging }: NodeProps<any>) =
 
     try {
       const base64 = await pdfToBase64(file);
-      nodeData.onUploadPdf(id, base64);
+      actions.pdf.uploadPdf(id, base64);
 
       // Update node with file name
-      if (nodeData.onUpdateData) {
-        nodeData.onUpdateData(id, { fileName: file.name });
+      if (actions.pdf.updateData) {
+        actions.pdf.updateData(id, { fileName: file.name });
       }
 
       toast.success(t('canvasNodes.pdfNode.pdfUploadedSuccessfully'), { duration: 2000 });
@@ -64,21 +66,21 @@ export const PDFNode = memo(({ data, selected, id, dragging }: NodeProps<any>) =
   };
 
   const handleRemovePdf = () => {
-    if (nodeData.onUpdateData) {
-      nodeData.onUpdateData(id, { pdfBase64: undefined, pdfUrl: undefined, fileName: undefined });
+    if (actions.pdf.updateData) {
+      actions.pdf.updateData(id, { pdfBase64: undefined, pdfUrl: undefined, fileName: undefined });
     }
   };
 
   const handleResize = useCallback(
     (_: any, params: { width: number }) => {
-      handleResizeWithDebounce(id, params.width, 'auto', nodeData.onResize);
+      handleResizeWithDebounce(id, params.width, 'auto');
     },
-    [id, nodeData.onResize, handleResizeWithDebounce]
+    [id, handleResizeWithDebounce]
   );
 
   const handleFitToContent = useCallback(() => {
-    fitToContent(id, 'auto', 'auto', nodeData.onResize);
-  }, [id, nodeData.onResize, fitToContent]);
+    fitToContent(id, 'auto', 'auto');
+  }, [id, fitToContent]);
 
   return (
     <NodeContainer

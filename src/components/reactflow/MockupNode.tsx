@@ -1,4 +1,5 @@
 import React, { useState, useEffect, memo, useRef, useCallback } from 'react';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
 import { type NodeProps, type Node, useReactFlow, Position } from '@xyflow/react';
 import {
   Image as ImageIcon,
@@ -25,11 +26,7 @@ import type { MockupPresetType, MockupPreset } from '@/types/mockupPresets';
 import type { Mockup } from '@/services/mockupApi';
 import type { GeminiModel, SeedreamModel, AspectRatio, Resolution } from '@/types/types';
 import { cn } from '@/lib/utils';
-import {
-  getAllPresets,
-  getPreset,
-  getAllPresetsAsync,
-} from '@/services/mockupPresetsService';
+import { getAllPresets, getPreset, getAllPresetsAsync } from '@/services/mockupPresetsService';
 import { MockupPresetModal } from '../MockupPresetModal';
 import { getImageUrl, isSafeUrl } from '@/utils/imageUtils';
 import { ConnectedImagesDisplay } from './ConnectedImagesDisplay';
@@ -63,6 +60,7 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
   dragging,
   width,
 }) => {
+  const actions = useCanvasActions();
   const { t, tOr } = useTranslation();
 
   const { setNodes, getNode } = useReactFlow();
@@ -219,15 +217,15 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
       allNodes as any,
       { id: presetId as string },
       (nodeId, updates) => {
-        if (data.onUpdateData) {
-          data.onUpdateData(nodeId, updates);
+        if (actions.mockup.updateData) {
+          actions.mockup.updateData(nodeId, updates);
         }
       },
       id
     );
 
-    if (!updated && data.onUpdateData) {
-      data.onUpdateData(id, {
+    if (!updated && actions.mockup.updateData) {
+      actions.mockup.updateData(id, {
         selectedPreset: presetId as any,
         customPrompt: '',
       });
@@ -248,8 +246,8 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
     setColorInput(value);
     const valid = /^#([0-9A-F]{3}){1,2}$/i.test(value);
     setIsValidColor(valid);
-    if (data.onUpdateData) {
-      data.onUpdateData(id, { colorInput: value, isValidColor: valid });
+    if (actions.mockup.updateData) {
+      actions.mockup.updateData(id, { colorInput: value, isValidColor: valid });
     }
   };
 
@@ -260,8 +258,12 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
       setSelectedColors(newColors);
       setColorInput('');
       setIsValidColor(false);
-      if (data.onUpdateData) {
-        data.onUpdateData(id, { selectedColors: newColors, colorInput: '', isValidColor: false });
+      if (actions.mockup.updateData) {
+        actions.mockup.updateData(id, {
+          selectedColors: newColors,
+          colorInput: '',
+          isValidColor: false,
+        });
       }
     }
   };
@@ -269,22 +271,22 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
   const handleRemoveColor = (colorToRemove: string) => {
     const newColors = selectedColors.filter((color) => color !== colorToRemove);
     setSelectedColors(newColors);
-    if (data.onUpdateData) {
-      data.onUpdateData(id, { selectedColors: newColors });
+    if (actions.mockup.updateData) {
+      actions.mockup.updateData(id, { selectedColors: newColors });
     }
   };
 
   const handleWithHumanChange = (value: boolean) => {
     setWithHuman(value);
-    if (data.onUpdateData) {
-      data.onUpdateData(id, { withHuman: value });
+    if (actions.mockup.updateData) {
+      actions.mockup.updateData(id, { withHuman: value });
     }
   };
 
   const handlePromptChange = (value: string) => {
     setCustomPrompt(value);
-    if (data.onUpdateData) {
-      data.onUpdateData(id, { customPrompt: value });
+    if (actions.mockup.updateData) {
+      actions.mockup.updateData(id, { customPrompt: value });
     }
   };
 
@@ -313,26 +315,23 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
             type === 'logo'
               ? t('canvasNodes.shared.brandLogoLabel')
               : t('canvasNodes.shared.brandAssetLabel'),
-          onUpdateData: data.onUpdateData,
-          onDelete: data.onDelete,
-          onResize: data.onResize,
         } as any,
       })
     );
   };
 
   const handleSelectAsset = (url: string, type: 'image' | 'logo') => {
-    if (data.onUpdateData) {
+    if (actions.mockup.updateData) {
       if (type === 'logo') {
-        data.onUpdateData(id, { connectedLogo: url });
+        actions.mockup.updateData(id, { connectedLogo: url });
       } else {
-        data.onUpdateData(id, { connectedImage: url });
+        actions.mockup.updateData(id, { connectedImage: url });
       }
     }
   };
 
   const handleGenerate = async () => {
-    if (!data.onGenerate) {
+    if (!actions.mockup.generate) {
       return;
     }
 
@@ -358,7 +357,7 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
     const finalResolution = hasConfig ? resolution : undefined;
     const finalAspectRatio = hasConfig ? aspectRatio : undefined;
 
-    await data.onGenerate(
+    await actions.mockup.generate(
       id,
       imageToUse,
       selectedPresetId,
@@ -374,44 +373,44 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
   // Handle resize from NodeResizer (com debounce - aplica apenas quando soltar o mouse)
   const handleResize = useCallback(
     (width: number, height: number) => {
-      handleResizeWithDebounce(id, width, 'auto', data.onResize);
+      handleResizeWithDebounce(id, width, 'auto');
     },
-    [id, data.onResize, handleResizeWithDebounce]
+    [id, handleResizeWithDebounce]
   );
 
   const handleFitToContent = useCallback(() => {
     // For mockup nodes, we set height to auto
-    fitToContent(id, 'auto', 'auto', data.onResize);
-  }, [id, data.onResize, fitToContent]);
+    fitToContent(id, 'auto', 'auto');
+  }, [id, fitToContent]);
 
   const creditsRequired = getCreditsRequired(model, resolution);
   const menu: NodeMenuItem[] = [
-    ...(data.onAddMockupNode
+    ...(actions.mockup.addMockupNode
       ? [
           {
             label: t('canvasNodes.mockupNode.addAnotherMockupNode'),
             icon: Plus,
-            onSelect: () => data.onAddMockupNode?.(),
+            onSelect: () => actions.mockup.addMockupNode?.(id),
           },
         ]
       : []),
-    ...((data as any).onDuplicate
+    ...(actions.node.duplicate
       ? [
           {
             label: t('canvasNodes.shared.duplicate'),
             icon: Copy,
-            onSelect: () => (data as any).onDuplicate(id),
+            onSelect: () => actions.node.duplicate(id),
           },
         ]
       : []),
-    ...(data.onDelete
+    ...(actions.node.remove
       ? [
           {
             label: t('canvasNodes.shared.delete'),
             icon: Trash2,
             destructive: true,
             separated: true,
-            onSelect: () => data.onDelete?.(id),
+            onSelect: () => actions.node.remove?.(id),
           },
         ]
       : []),
@@ -432,7 +431,7 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
       isBrandActive={isBrandActive}
       onToggleBrand={(active) => {
         setIsBrandActive(active);
-        if (data.onUpdateData) data.onUpdateData(id, { isBrandActive: active });
+        if (actions.mockup.updateData) actions.mockup.updateData(id, { isBrandActive: active });
       }}
       onOpenMediaLibrary={() =>
         openLibrary({ onSelectAsset: handleSelectAsset, onAddToBoard: handleAddToBoard })
@@ -448,7 +447,7 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
           disabledReason={t('canvasNodes.mockupNode.logoRequired')}
           credits={creditsRequired}
           hint={`${t('canvasNodes.promptNode.creditsRequired')} ${creditsRequired} ${t('canvasNodes.promptNode.credits')}`}
-        onClick={handleGenerate}
+          onClick={handleGenerate}
         />
       }
     >
@@ -546,8 +545,8 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
             label={t('canvasNodes.mockupNode.logoFromBrandCore')}
             showLabel={true}
             onImageRemove={() => {
-              if (data.onUpdateData) {
-                data.onUpdateData(id, { connectedLogo: undefined });
+              if (actions.mockup.updateData) {
+                actions.mockup.updateData(id, { connectedLogo: undefined });
               }
             }}
           />
@@ -564,8 +563,8 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
             }`}
             showLabel={true}
             onImageRemove={() => {
-              if (data.onUpdateData) {
-                data.onUpdateData(id, { connectedIdentity: undefined });
+              if (actions.mockup.updateData) {
+                actions.mockup.updateData(id, { connectedIdentity: undefined });
               }
             }}
           />
@@ -586,8 +585,8 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
           label={t('canvasNodes.mockupNode.inputImage')}
           showLabel={true}
           onImageRemove={() => {
-            if (data.onUpdateData) {
-              data.onUpdateData(id, { connectedImage: undefined });
+            if (actions.mockup.updateData) {
+              actions.mockup.updateData(id, { connectedImage: undefined });
             }
           }}
         />
@@ -606,8 +605,8 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
               const initialPrompt = connectedTextDirection || basePrompt;
               if (initialPrompt) {
                 setCustomPrompt(initialPrompt);
-                if (data.onUpdateData) {
-                  data.onUpdateData(id, { customPrompt: initialPrompt });
+                if (actions.mockup.updateData) {
+                  actions.mockup.updateData(id, { customPrompt: initialPrompt });
                 }
               }
             }
@@ -632,7 +631,10 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
           </div>
           <ChevronRight
             size={12}
-            className={cn('transition-transform duration-[var(--dur-fast)] ease-[var(--ease-out)]', isPromptOpen && 'rotate-90')}
+            className={cn(
+              'transition-transform duration-[var(--dur-fast)] ease-[var(--ease-out)]',
+              isPromptOpen && 'rotate-90'
+            )}
           />
         </NodeButton>
       </div>
@@ -691,7 +693,10 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
           </div>
           <ChevronRight
             size={12}
-            className={cn('transition-transform duration-[var(--dur-fast)] ease-[var(--ease-out)]', isColorSectionOpen && 'rotate-90')}
+            className={cn(
+              'transition-transform duration-[var(--dur-fast)] ease-[var(--ease-out)]',
+              isColorSectionOpen && 'rotate-90'
+            )}
           />
         </NodeButton>
 
@@ -701,11 +706,13 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
               type="image"
               variant="node"
               selectedModel={model}
-              onModelChange={(newModel, provider) => {
+              onModelChange={(newModel, provider, meta) => {
                 setModel(newModel as GeminiModel | SeedreamModel);
+                // Auto-swap of an unavailable model: shown, saved only on generate.
+                if (meta?.auto) return;
                 persistDefaults({ model: newModel });
-                if (data.onUpdateData) {
-                  data.onUpdateData(id, {
+                if (actions.mockup.updateData) {
+                  actions.mockup.updateData(id, {
                     model: newModel as GeminiModel | SeedreamModel,
                     provider,
                   });
@@ -716,11 +723,11 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
               onSyncResolution={(res) => {
                 setResolution(res);
                 persistDefaults({ resolution: res });
-                if (data.onUpdateData) data.onUpdateData(id, { resolution: res });
+                if (actions.mockup.updateData) actions.mockup.updateData(id, { resolution: res });
               }}
               onClearAdvancedConfig={() => {
-                if (data.onUpdateData) {
-                  data.onUpdateData(id, {
+                if (actions.mockup.updateData) {
+                  actions.mockup.updateData(id, {
                     resolution: undefined,
                     aspectRatio: undefined,
                   });
@@ -736,17 +743,18 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
                 onAspectRatioChange={(ratio) => {
                   setAspectRatio(ratio);
                   persistDefaults({ aspectRatio: ratio });
-                  if (data.onUpdateData) data.onUpdateData(id, { aspectRatio: ratio });
+                  if (actions.mockup.updateData)
+                    actions.mockup.updateData(id, { aspectRatio: ratio });
                 }}
                 onResolutionChange={(res) => {
                   setResolution(res);
                   persistDefaults({ resolution: res });
-                  if (data.onUpdateData) data.onUpdateData(id, { resolution: res });
+                  if (actions.mockup.updateData) actions.mockup.updateData(id, { resolution: res });
                 }}
                 onModelChange={(newModel) => {
                   setModel(newModel);
                   persistDefaults({ model: newModel });
-                  if (data.onUpdateData) data.onUpdateData(id, { model: newModel });
+                  if (actions.mockup.updateData) actions.mockup.updateData(id, { model: newModel });
                 }}
                 isLoading={isLoading}
               />

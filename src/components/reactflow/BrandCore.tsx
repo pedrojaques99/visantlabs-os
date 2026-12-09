@@ -1,4 +1,5 @@
 import React, { useState, useCallback, memo, useEffect, useRef, useMemo } from 'react';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
 import { Position, type NodeProps } from '@xyflow/react';
 import { LabeledHandle } from './shared/LabeledHandle';
 import { Palette, Copy, Check, FileText, X, Trash2, UploadCloud } from '@/lib/ui/icons';
@@ -22,6 +23,7 @@ import { copyToClipboard } from '@/utils/clipboard';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const BrandCore = memo(({ data, selected, id, dragging, width }: NodeProps<any>) => {
+  const actions = useCanvasActions();
   const { t } = useTranslation();
   const nodeData = data as BrandCoreData;
   const { handleResize: resizeNode } = useNodeResize();
@@ -92,10 +94,10 @@ export const BrandCore = memo(({ data, selected, id, dragging, width }: NodeProp
       autoVisualKeyRef.current !== brandIdentityKey &&
       !visualPrompts &&
       !isGeneratingPrompts &&
-      nodeData.onGenerateVisualPrompts
+      actions.brandCore.generateVisualPrompts
     ) {
       autoVisualKeyRef.current = brandIdentityKey;
-      nodeData.onGenerateVisualPrompts(id);
+      actions.brandCore.generateVisualPrompts(id);
     }
   }, [brandIdentityKey, visualPrompts, isGeneratingPrompts, id, nodeData]);
 
@@ -105,10 +107,10 @@ export const BrandCore = memo(({ data, selected, id, dragging, width }: NodeProp
       strategiesKey &&
       autoStrategicKeyRef.current !== strategiesKey &&
       !strategicPrompts?.consolidated &&
-      nodeData.onGenerateStrategicPrompts
+      actions.brandCore.generateStrategicPrompts
     ) {
       autoStrategicKeyRef.current = strategiesKey;
-      nodeData.onGenerateStrategicPrompts(id);
+      actions.brandCore.generateStrategicPrompts(id);
     }
   }, [strategiesKey, strategicPrompts, id, nodeData]);
 
@@ -123,7 +125,7 @@ export const BrandCore = memo(({ data, selected, id, dragging, width }: NodeProp
   );
 
   const handleLogoFile = async (file: File | undefined) => {
-    if (!file || !nodeData.onUpdateData) return;
+    if (!file || !actions.brandCore.updateData) return;
 
     const error = validateFile(file, 'image');
     if (error) {
@@ -133,7 +135,7 @@ export const BrandCore = memo(({ data, selected, id, dragging, width }: NodeProp
 
     try {
       const imageData = await fileToBase64(file);
-      nodeData.onUpdateData(id, { uploadedLogo: imageData.base64 });
+      actions.brandCore.updateData(id, { uploadedLogo: imageData.base64 });
       toast.success(t('canvasNodes.brandCore.logoUploadedSuccessfully'), { duration: 2000 });
     } catch (err: any) {
       toast.error(err?.message || t('canvasNodes.logoNode.failedToProcessLogo'), {
@@ -143,7 +145,7 @@ export const BrandCore = memo(({ data, selected, id, dragging, width }: NodeProp
   };
 
   const handleIdentityFile = async (file: File | undefined) => {
-    if (!file || !nodeData.onUpdateData) return;
+    if (!file || !actions.brandCore.updateData) return;
 
     const validationError = validateFile(file, ['image', 'pdf']);
     if (validationError) {
@@ -184,12 +186,12 @@ export const BrandCore = memo(({ data, selected, id, dragging, width }: NodeProp
         fileName: file.name,
         fileType,
         fileSize: file.size,
-        hasOnUploadPdfToR2: !!nodeData.onUploadPdfToR2,
-        hasOnUpdateData: !!nodeData.onUpdateData,
+        hasOnUploadPdfToR2: !!actions.brandCore.uploadPdfToR2,
+        hasOnUpdateData: !!actions.brandCore.updateData,
       });
 
       // Para PDF: fazer upload direto para R2 (não armazenar base64)
-      if (fileType === 'pdf' && nodeData.onUploadPdfToR2) {
+      if (fileType === 'pdf' && actions.brandCore.uploadPdfToR2) {
         // Validate base64 size before upload to prevent 413 errors
         const sizeValidation = validatePdfBase64Size(base64);
         if (!sizeValidation.isValid) {
@@ -200,7 +202,7 @@ export const BrandCore = memo(({ data, selected, id, dragging, width }: NodeProp
         }
 
         toast.loading(t('canvasNodes.shared.uploadingPdf'), { id: 'pdf-upload' });
-        const pdfUrl = await nodeData.onUploadPdfToR2(id, base64);
+        const pdfUrl = await actions.brandCore.uploadPdfToR2(id, base64);
         console.log('[BrandCore] PDF uploaded successfully to R2', { nodeId: id, pdfUrl });
         toast.success(t('canvasNodes.brandCore.pdfUploadedSuccessfully'), {
           id: 'pdf-upload',
@@ -208,13 +210,13 @@ export const BrandCore = memo(({ data, selected, id, dragging, width }: NodeProp
         });
       } else {
         // Para imagens PNG: armazenar base64 (menor que PDF)
-        if (fileType === 'pdf' && !nodeData.onUploadPdfToR2) {
+        if (fileType === 'pdf' && !actions.brandCore.uploadPdfToR2) {
           console.warn(
             '[BrandCore] PDF upload requested but onUploadPdfToR2 handler not available, falling back to base64',
             { nodeId: id }
           );
         }
-        nodeData.onUpdateData(id, {
+        actions.brandCore.updateData(id, {
           uploadedIdentity: base64,
           uploadedIdentityType: fileType,
         });
@@ -233,14 +235,14 @@ export const BrandCore = memo(({ data, selected, id, dragging, width }: NodeProp
   };
 
   const handleRemoveLogo = () => {
-    if (nodeData.onUpdateData) {
-      nodeData.onUpdateData(id, { uploadedLogo: undefined });
+    if (actions.brandCore.updateData) {
+      actions.brandCore.updateData(id, { uploadedLogo: undefined });
     }
   };
 
   const handleRemoveIdentity = () => {
-    if (nodeData.onUpdateData) {
-      nodeData.onUpdateData(id, {
+    if (actions.brandCore.updateData) {
+      actions.brandCore.updateData(id, {
         uploadedIdentity: undefined,
         uploadedIdentityUrl: undefined,
         uploadedIdentityType: undefined,
@@ -249,7 +251,7 @@ export const BrandCore = memo(({ data, selected, id, dragging, width }: NodeProp
   };
 
   const handleAnalyze = useCallback(async () => {
-    if (!nodeData.onAnalyze || !logoBase64 || !identityBase64 || !identityType) {
+    if (!actions.brandCore.analyze || !logoBase64 || !identityBase64 || !identityType) {
       if (!logoBase64) {
         toast.error(t('canvasNodes.brandCore.pleaseUploadLogoFirst'), { duration: 3000 });
       }
@@ -280,7 +282,7 @@ export const BrandCore = memo(({ data, selected, id, dragging, width }: NodeProp
         throw new Error(t('canvasNodes.shared.failedToPrepareImages'));
       }
 
-      await nodeData.onAnalyze(id, normalizedLogo, finalIdentity, identityType);
+      await actions.brandCore.analyze(id, normalizedLogo, finalIdentity, identityType);
     } catch (error) {
       console.error('Analysis failed:', error);
       toast.error(t('canvasNodes.shared.failedToPrepareImages'), { duration: 3000 });
@@ -316,23 +318,23 @@ export const BrandCore = memo(({ data, selected, id, dragging, width }: NodeProp
     !!(uploadedIdentity || uploadedIdentityUrl) && !connectedPdf && !connectedImage;
 
   const menu: NodeMenuItem[] = [
-    ...(nodeData.onDuplicate
+    ...(actions.node.duplicate
       ? [
           {
             label: t('canvasNodes.shared.duplicate'),
             icon: Copy,
-            onSelect: () => nodeData.onDuplicate?.(id),
+            onSelect: () => actions.node.duplicate?.(id),
           },
         ]
       : []),
-    ...(nodeData.onDelete
+    ...(actions.node.remove
       ? [
           {
             label: t('canvasNodes.shared.delete'),
             icon: Trash2,
             destructive: true,
             separated: true,
-            onSelect: () => nodeData.onDelete?.(id),
+            onSelect: () => actions.node.remove?.(id),
           },
         ]
       : []),
@@ -377,7 +379,7 @@ export const BrandCore = memo(({ data, selected, id, dragging, width }: NodeProp
       icon={Palette}
       title={t('canvasNodes.brandCore.title')}
       menu={menu}
-      onResize={(w) => resizeNode(id, w, 'auto', nodeData.onResize)}
+      onResize={(w) => resizeNode(id, w, 'auto')}
       footer={
         !brandIdentity && !isAnalyzing ? (
           <RunButton
@@ -535,11 +537,11 @@ export const BrandCore = memo(({ data, selected, id, dragging, width }: NodeProp
                 {t('canvasNodes.brandCore.analyzing')}
               </span>
             </div>
-            {nodeData.onCancelAnalyze && (
+            {actions.brandCore.cancelAnalyze && (
               <NodeHeaderIconButton
                 onClick={(e) => {
                   e.stopPropagation();
-                  nodeData.onCancelAnalyze?.(id);
+                  actions.brandCore.cancelAnalyze?.(id);
                 }}
                 aria-label={t('canvasNodes.brandCore.cancelAnalysis')}
                 title={t('canvasNodes.brandCore.cancelAnalysis')}

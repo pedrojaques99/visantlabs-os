@@ -2,34 +2,17 @@ import { describe, it, expect } from 'vitest';
 import {
   historyReducer,
   deepClone,
-  removeFunctions,
   historySignature,
   type HistoryState,
   type HistoryEntry,
 } from '@/hooks/canvas/useCanvasHistory';
 
 describe('Canvas History Intelligence (useCanvasHistory logic)', () => {
-  describe('deepClone & removeFunctions', () => {
-    it('removes functions from objects', () => {
-      const input = {
-        id: '1',
-        fn: () => console.log('hello'),
-        nested: {
-          active: true,
-          clear: () => {},
-        },
-      };
-      const cleaned = removeFunctions(input);
-      expect(cleaned.id).toBe('1');
-      expect(cleaned.fn).toBeUndefined();
-      expect(cleaned.nested.active).toBe(true);
-      expect(cleaned.nested.clear).toBeUndefined();
-    });
-
-    it('clones objects deeply without functions', () => {
-      const input = { a: 1, b: { c: 2 }, d: () => {} };
+  describe('deepClone', () => {
+    it('clones plain node data deeply', () => {
+      const input = { a: 1, b: { c: 2 }, list: ['x'] };
       const clone = deepClone(input);
-      expect(clone).toEqual({ a: 1, b: { c: 2 } });
+      expect(clone).toEqual(input);
       expect(clone).not.toBe(input);
       expect(clone.b).not.toBe(input.b);
     });
@@ -127,7 +110,12 @@ describe('Canvas History Intelligence (useCanvasHistory logic)', () => {
 
     it('signature ignores selection, functions and measured size', () => {
       const base = { id: '1', type: 'text', position: { x: 0, y: 0 }, data: { t: 'a' } };
-      const live = { ...base, selected: true, measured: { width: 9 }, data: { t: 'a', fn: () => 1 } };
+      const live = {
+        ...base,
+        selected: true,
+        measured: { width: 9 },
+        data: { t: 'a', fn: () => 1 },
+      };
       expect(historySignature([live as any], [])).toBe(historySignature([base as any], []));
     });
 

@@ -1,4 +1,5 @@
 import React, { useCallback, memo } from 'react';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { UploadCloud, Palette, RefreshCw, Copy, Trash2 } from '@/lib/ui/icons';
 import type { ColorExtractorNodeData } from '@/types/reactFlow';
@@ -19,6 +20,7 @@ import { copyToClipboard } from '@/utils/clipboard';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const ColorExtractorNode = memo(
   ({ data, selected, id, dragging, width }: NodeProps<any>) => {
+    const actions = useCanvasActions();
     const { t } = useTranslation();
     const { handleResize: handleResizeWithDebounce, fitToContent } = useNodeResize();
     const nodeData = data as ColorExtractorNodeData;
@@ -35,7 +37,7 @@ export const ColorExtractorNode = memo(
       : undefined;
 
     const handleFile = async (file: File | undefined) => {
-      if (!file || !nodeData.onUpload) return;
+      if (!file || !actions.colorExtractor.upload) return;
 
       if (!file.type.startsWith('image/')) {
         toast.error(t('canvasNodes.imageNode.pleaseSelectImageFile'), { duration: 3000 });
@@ -50,7 +52,7 @@ export const ColorExtractorNode = memo(
 
       try {
         const imageData = await fileToBase64(file);
-        nodeData.onUpload(id, imageData.base64);
+        actions.colorExtractor.upload(id, imageData.base64);
         toast.success(t('canvasNodes.imageNode.imageSavedSuccessfully'), { duration: 2000 });
       } catch (error: any) {
         toast.error(error?.message || t('canvas.failedToProcessImage'), { duration: 5000 });
@@ -60,7 +62,7 @@ export const ColorExtractorNode = memo(
 
     const handleExtract = useCallback(
       async (isRegeneration = false) => {
-        if (!nodeData.onExtract || !imageBase64) {
+        if (!actions.colorExtractor.extract || !imageBase64) {
           toast.error(t('canvasNodes.directorNode.connectImageFirst'), { duration: 3000 });
           return;
         }
@@ -76,14 +78,14 @@ export const ColorExtractorNode = memo(
           }
         }
 
-        await nodeData.onExtract(id, imageForExtraction, isRegeneration);
+        await actions.colorExtractor.extract(id, imageForExtraction, isRegeneration);
       },
       [nodeData, id, imageBase64, t]
     );
 
     const handleRemoveImage = () => {
-      if (nodeData.onUpdateData) {
-        nodeData.onUpdateData(id, { imageBase64: undefined });
+      if (actions.colorExtractor.updateData) {
+        actions.colorExtractor.updateData(id, { imageBase64: undefined });
       }
     };
 
@@ -101,11 +103,11 @@ export const ColorExtractorNode = memo(
 
     const handleColorChange = useCallback(
       (index: number, newColor: string) => {
-        if (!nodeData.onUpdateData || !extractedColors) return;
+        if (!actions.colorExtractor.updateData || !extractedColors) return;
 
         const updatedColors = [...extractedColors];
         updatedColors[index] = newColor.toUpperCase();
-        nodeData.onUpdateData(id, { extractedColors: updatedColors });
+        actions.colorExtractor.updateData(id, { extractedColors: updatedColors });
       },
       [nodeData, id, extractedColors]
     );
@@ -114,9 +116,9 @@ export const ColorExtractorNode = memo(
 
     const handleRegenerateOne = useCallback(
       async (index: number) => {
-        if (!nodeData.onRegenerateOne || !imageBase64) return;
+        if (!actions.colorExtractor.regenerateOne || !imageBase64) return;
         try {
-          await nodeData.onRegenerateOne(id, imageBase64, index);
+          await actions.colorExtractor.regenerateOne(id, imageBase64, index);
         } catch (error) {
           console.error('Failed to regenerate color:', error);
         }
@@ -125,35 +127,35 @@ export const ColorExtractorNode = memo(
     );
 
     const handleFitToContent = useCallback(() => {
-      fitToContent(id, 'auto', 'auto', nodeData.onResize);
-    }, [id, nodeData.onResize, fitToContent]);
+      fitToContent(id, 'auto', 'auto');
+    }, [id, fitToContent]);
 
     // Width from the user, height from the content.
     const handleResize = useCallback(
       (nextWidth: number) => {
-        handleResizeWithDebounce(id, nextWidth, 'auto', nodeData.onResize);
+        handleResizeWithDebounce(id, nextWidth, 'auto');
       },
-      [id, nodeData.onResize, handleResizeWithDebounce]
+      [id, handleResizeWithDebounce]
     );
 
     const menu: NodeMenuItem[] = [
-      ...(nodeData.onDuplicate
+      ...(actions.node.duplicate
         ? [
             {
               label: t('canvasNodes.shared.duplicate'),
               icon: Copy,
-              onSelect: () => nodeData.onDuplicate?.(id),
+              onSelect: () => actions.node.duplicate?.(id),
             },
           ]
         : []),
-      ...(nodeData.onDelete
+      ...(actions.node.remove
         ? [
             {
               label: t('canvasNodes.shared.delete'),
               icon: Trash2,
               destructive: true,
               separated: true,
-              onSelect: () => nodeData.onDelete?.(id),
+              onSelect: () => actions.node.remove?.(id),
             },
           ]
         : []),
@@ -298,8 +300,6 @@ export const ColorExtractorNode = memo(
       prevProps.selected === nextProps.selected &&
       prevProps.dragging === nextProps.dragging &&
       prevProps.width === nextProps.width &&
-      prevProps.data.onDelete === nextProps.data.onDelete &&
-      prevProps.data.onExtract === nextProps.data.onExtract &&
       prevProps.data.isExtracting === nextProps.data.isExtracting &&
       prevProps.data.imageBase64 === nextProps.data.imageBase64 &&
       prevProps.data.connectedImage === nextProps.data.connectedImage &&

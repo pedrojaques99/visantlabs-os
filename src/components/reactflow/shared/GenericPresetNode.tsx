@@ -13,6 +13,11 @@ import { useBaseNode } from '@/hooks/canvas/useBaseNode';
 import { getCreditsRequired } from '@/utils/creditCalculator';
 import { GeneratingImageCard } from '@/components/ui/GeneratingImageCard';
 import { Thumb } from '@/components/ui/Thumb';
+import {
+  useCanvasActions,
+  type CanvasActions,
+  type PresetGenerateActions,
+} from '@/components/canvas/CanvasActionsContext';
 
 interface PresetItem {
   id: string;
@@ -42,12 +47,8 @@ interface GenericPresetNodeConfig<TPresetType extends string, TNodeData> {
   getResultImageUrl: (data: TNodeData) => string | undefined;
   getResultImageBase64: (data: TNodeData) => string | undefined;
   getIsLoading: (data: TNodeData) => boolean | undefined;
-  getOnGenerate: (
-    data: TNodeData
-  ) => ((nodeId: string, imageBase64: string, presetId: string) => Promise<void>) | undefined;
-  getOnUpdateData: (
-    data: TNodeData
-  ) => ((nodeId: string, newData: Partial<TNodeData>) => void) | undefined;
+  /** This node type's actions (generate, updateData) from the canvas actions. */
+  getActions: (actions: CanvasActions) => Partial<PresetGenerateActions<TNodeData>>;
 
   // Translation keys
   translationKeys: {
@@ -76,6 +77,7 @@ export function createGenericPresetNode<
     width,
   }) => {
     const { t } = useTranslation();
+    const nodeActions = config.getActions(useCanvasActions());
     const { handleResize: baseResize, handleFitToContent: baseFitToContent } = useBaseNode(
       id,
       data
@@ -108,14 +110,14 @@ export function createGenericPresetNode<
 
     const handlePresetChange = (presetId: string | TPresetType) => {
       setSelectedPresetId(presetId);
-      const onUpdateData = config.getOnUpdateData(data);
+      const onUpdateData = nodeActions.updateData;
       if (onUpdateData) {
         onUpdateData(id, { selectedPreset: presetId } as unknown as Partial<TNodeData>);
       }
     };
 
     const handleGenerate = async () => {
-      const onGenerate = config.getOnGenerate(data);
+      const onGenerate = nodeActions.generate;
       if (!onGenerate || !connectedImage) {
         return;
       }
@@ -124,7 +126,7 @@ export function createGenericPresetNode<
     };
 
     const handleSelectAsset = (url: string, type: 'image' | 'logo') => {
-      const onUpdateData = config.getOnUpdateData(data);
+      const onUpdateData = nodeActions.updateData;
       if (onUpdateData) {
         onUpdateData(id, { connectedImage: url } as any);
       }
@@ -183,7 +185,7 @@ export function createGenericPresetNode<
         resizer={{ keepAspectRatio: hasResult, onResize: handleResize }}
         isBrandActive={data.isBrandActive}
         onToggleBrand={(active) => {
-          const onUpdateData = config.getOnUpdateData(data);
+          const onUpdateData = nodeActions.updateData;
           if (onUpdateData) {
             onUpdateData(id, { isBrandActive: active } as any);
           }
@@ -277,7 +279,7 @@ export function createGenericPresetNode<
               onLoad={(e) => {
                 const img = e.target as HTMLImageElement;
                 if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-                  const onUpdateData = config.getOnUpdateData(data);
+                  const onUpdateData = nodeActions.updateData;
                   if (onUpdateData) {
                     onUpdateData(id, {
                       imageWidth: img.naturalWidth,

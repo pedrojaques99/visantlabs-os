@@ -1,4 +1,5 @@
 import React, { memo, useState, useCallback } from 'react';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
 import { type NodeProps, type Node } from '@xyflow/react';
 import { Maximize2, Copy, Trash2 } from '@/lib/ui/icons';
 import { GeneratingImageCard } from '@/components/ui/GeneratingImageCard';
@@ -20,6 +21,7 @@ import { NodeMediaDisplay } from './shared/NodeMediaDisplay';
 
 export const UpscaleNode: React.FC<NodeProps<Node<UpscaleNodeData>>> = memo(
   ({ data, selected, id, dragging, width }) => {
+    const actions = useCanvasActions();
     const { t } = useTranslation();
     const { handleResize: handleResizeWithDebounce, fitToContent } = useNodeResize();
     const isLoading = data.isLoading || false;
@@ -34,7 +36,7 @@ export const UpscaleNode: React.FC<NodeProps<Node<UpscaleNodeData>>> = memo(
     const creditsRequired = getCreditsRequired(upscaleModel, targetResolution);
 
     const handleUpscale = async () => {
-      if (!data.onUpscale) {
+      if (!actions.upscale.upscale) {
         console.warn('Upscale handler not available');
         return;
       }
@@ -43,7 +45,7 @@ export const UpscaleNode: React.FC<NodeProps<Node<UpscaleNodeData>>> = memo(
       const connectedImageFromData = (data as any).connectedImage as string | undefined;
 
       try {
-        await data.onUpscale(id, connectedImageFromData || '', targetResolution);
+        await actions.upscale.upscale(id, connectedImageFromData || '', targetResolution);
       } catch (error) {
         console.error('Error in handleUpscale:', error);
       }
@@ -81,27 +83,27 @@ export const UpscaleNode: React.FC<NodeProps<Node<UpscaleNodeData>>> = memo(
 
     const handleResize = useCallback(
       (_: any, params: { width: number }) => {
-        handleResizeWithDebounce(id, params.width, 'auto', data.onResize);
+        handleResizeWithDebounce(id, params.width, 'auto');
       },
-      [id, data.onResize, handleResizeWithDebounce]
+      [id, handleResizeWithDebounce]
     );
 
     const handleFitToContent = useCallback(() => {
-      fitToContent(id, 'auto', 'auto', data.onResize);
-    }, [id, data.onResize, fitToContent]);
+      fitToContent(id, 'auto', 'auto');
+    }, [id, fitToContent]);
 
     const menu: NodeMenuItem[] = [
-      ...(data.onDuplicate
-        ? [{ label: t('canvasNodes.shared.duplicate'), icon: Copy, onSelect: () => data.onDuplicate?.(id) }]
+      ...(actions.node.duplicate
+        ? [{ label: t('canvasNodes.shared.duplicate'), icon: Copy, onSelect: () => actions.node.duplicate?.(id) }]
         : []),
-      ...(data.onDelete
+      ...(actions.node.remove
         ? [
             {
               label: t('canvasNodes.shared.delete'),
               icon: Trash2,
               destructive: true,
               separated: true,
-              onSelect: () => data.onDelete?.(id),
+              onSelect: () => actions.node.remove?.(id),
             },
           ]
         : []),
@@ -135,7 +137,7 @@ export const UpscaleNode: React.FC<NodeProps<Node<UpscaleNodeData>>> = memo(
             isLoading={isLoading}
             credits={creditsRequired}
             hint={`${t('canvasNodes.promptNode.creditsRequired')} ${creditsRequired} ${t('canvasNodes.promptNode.credits')}`}
-            disabled={!data.onUpscale || !hasConnectedImage}
+            disabled={!actions.upscale.upscale || !hasConnectedImage}
             disabledReason={t('canvasNodes.upscaleNode.connectImageNode')}
             onClick={handleUpscale}
           />
@@ -163,12 +165,12 @@ export const UpscaleNode: React.FC<NodeProps<Node<UpscaleNodeData>>> = memo(
           <NodeLabel>{t('canvasNodes.upscaleNode.targetResolution')}</NodeLabel>
           <Select
             value={targetResolution}
-            onChange={(value) => data.onUpdateData?.(id, { targetResolution: value as Resolution })}
+            onChange={(value) => actions.upscale.updateData?.(id, { targetResolution: value as Resolution })}
             options={[
               { value: '2K', label: '2K' },
               { value: '4K', label: '4K' },
             ]}
-            disabled={isLoading || !data.onUpdateData}
+            disabled={isLoading || !actions.upscale.updateData}
             className="text-xs"
             onMouseDown={(e) => e.stopPropagation()}
           />

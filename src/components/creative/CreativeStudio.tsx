@@ -11,7 +11,7 @@ import {
   ensurePersistedBackground,
 } from './lib/persistCreative';
 import { useBrandKit } from '@/contexts/BrandKitContext';
-import { useCanvasHeader } from '@/components/canvas/CanvasHeaderContext';
+import { useCanvasHeaderSetters } from '@/components/canvas/CanvasHeaderContext';
 import { CreativeSetupSidebar } from './CreativeSetupSidebar';
 import { CreativeEditorSidebar } from './CreativeEditorSidebar';
 import { CreativeActivationCanvas } from './CreativeActivationCanvas';
@@ -73,7 +73,7 @@ export const CreativeStudio: React.FC = () => {
   // Espelha a marca do studio no BrandKit (toolbar swatches/fonts). Inclui o
   // caso null: sem isso, abrir um projeto sem marca — ou trocar de marca —
   // deixava os tokens da marca anterior ativos (fonte fantasma / dessync).
-  const { setLinkedGuidelineId } = useCanvasHeader();
+  const { setLinkedGuidelineId } = useCanvasHeaderSetters();
   useEffect(() => {
     setLinkedGuidelineId(brandId ?? null);
   }, [brandId, setLinkedGuidelineId]);

@@ -1,4 +1,5 @@
 import React, { useEffect, memo, useRef, useCallback, useState } from 'react';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
 import { type NodeProps, type Node } from '@xyflow/react';
 import { useParams } from 'react-router-dom';
 import {
@@ -38,6 +39,7 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
   dragging,
   width,
 }) => {
+  const actions = useCanvasActions();
   const { t } = useTranslation();
   const { handleResize: handleResizeWithDebounce, fitToContent } = useNodeResize();
   const { id: canvasId } = useParams<{ id: string }>();
@@ -221,8 +223,8 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
           const videoUrl = await canvasApi.uploadVideoToR2Direct(file, canvasId, id);
 
           // Update node with R2 URL only (no base64)
-          if (data.onUpdateData) {
-            data.onUpdateData(id, { connectedImage: videoUrl });
+          if (actions.shader.updateData) {
+            actions.shader.updateData(id, { connectedImage: videoUrl });
           }
 
           toast.success(t('common.videoUploadedSuccess'), { duration: 2000 });
@@ -240,8 +242,8 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
           }
 
           // Update node with uploaded file
-          if (data.onUpdateData) {
-            data.onUpdateData(id, { connectedImage: dataUrl });
+          if (actions.shader.updateData) {
+            actions.shader.updateData(id, { connectedImage: dataUrl });
           }
 
           toast.success(
@@ -352,7 +354,7 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
     const shouldApply =
       currentConnectedImage &&
       !isLoading &&
-      data.onApply &&
+      actions.shader.apply &&
       ((isInitialMount && !hasResult) || // Initial mount: only if no result exists
         imageChanged || // Always reapply when image changes
         (settingsChanged && !isVideoInput)); // For images: reapply when settings change (videos use real-time rendering)
@@ -363,7 +365,7 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
       previousSettingsRef.current = currentSettings;
 
       // Apply shader immediately for both image and settings changes
-      data.onApply(id, currentConnectedImage).catch((error) => {
+      actions.shader.apply(id, currentConnectedImage).catch((error) => {
         console.error('[ShaderNode] Error auto-applying shader:', error);
       });
     } else if (!currentConnectedImage) {
@@ -376,7 +378,7 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
     }
   }, [
     data.connectedImage,
-    data.onApply,
+    actions.shader.apply,
     id,
     isLoading,
     hasResult,
@@ -413,7 +415,7 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
   ]);
 
   const handleApply = async () => {
-    if (!data.onApply) {
+    if (!actions.shader.apply) {
       return;
     }
 
@@ -423,7 +425,7 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
       return;
     }
 
-    await data.onApply(id, connectedImageFromData);
+    await actions.shader.apply(id, connectedImageFromData);
   };
 
   const handleFitToContent = useCallback(() => {
@@ -441,9 +443,9 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
         targetHeight = targetHeight * ratio;
       }
 
-      fitToContent(id, Math.round(targetWidth), Math.round(targetHeight), data.onResize);
+      fitToContent(id, Math.round(targetWidth), Math.round(targetHeight));
     }
-  }, [id, data.imageWidth, data.imageHeight, data.onResize, fitToContent]);
+  }, [id, data.imageWidth, data.imageHeight, fitToContent]);
 
   // Handle resize from NodeResizer (com debounce - aplica apenas quando soltar o mouse)
   const handleResize = useCallback(
@@ -480,17 +482,17 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
   }, [isHovered, hasConnectedImage, isVideoInput, hasResult, hasVideoResult]);
 
   const menu: NodeMenuItem[] = [
-    ...(data.onDuplicate
-      ? [{ label: t('canvasNodes.shared.duplicate'), icon: Copy, onSelect: () => data.onDuplicate?.(id) }]
+    ...(actions.node.duplicate
+      ? [{ label: t('canvasNodes.shared.duplicate'), icon: Copy, onSelect: () => actions.node.duplicate?.(id) }]
       : []),
-    ...(data.onDelete
+    ...(actions.node.remove
       ? [
           {
             label: t('canvasNodes.shared.delete'),
             icon: Trash2,
             destructive: true,
             separated: true,
-            onSelect: () => data.onDelete?.(id),
+            onSelect: () => actions.node.remove?.(id),
           },
         ]
       : []),
@@ -509,7 +511,7 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
       resizer={{ keepAspectRatio: true, onResize: handleResize }}
       menu={menu}
       isBrandActive={data.isBrandActive}
-      onToggleBrand={(active) => data.onUpdateData?.(id, { isBrandActive: active })}
+      onToggleBrand={(active) => actions.shader.updateData?.(id, { isBrandActive: active })}
       headerActions={
         <Tooltip content={t('canvasNodes.shaderNode.openControls')} position="top">
           <NodeHeaderIconButton
@@ -600,8 +602,8 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                 onLoadedMetadata={(e) => {
                   const video = e.target as HTMLVideoElement;
                   if (video.videoWidth > 0 && video.videoHeight > 0) {
-                    if (data.onUpdateData) {
-                      data.onUpdateData(String(id), {
+                    if (actions.shader.updateData) {
+                      actions.shader.updateData(String(id), {
                         imageWidth: video.videoWidth,
                         imageHeight: video.videoHeight,
                       });
@@ -623,8 +625,8 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                 onLoad={(e) => {
                   const img = e.target as HTMLImageElement;
                   if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-                    if (data.onUpdateData) {
-                      data.onUpdateData(String(id), {
+                    if (actions.shader.updateData) {
+                      actions.shader.updateData(String(id), {
                         imageWidth: img.naturalWidth,
                         imageHeight: img.naturalHeight,
                       });
@@ -654,7 +656,7 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
             <NodeHeaderIconButton
               onClick={(e) => {
                 e.stopPropagation();
-                if (data.onViewFullscreen) {
+                if (actions.node.viewFullscreen) {
                   const paletteNames = [
                     t('canvasNodes.shaderNode.palettes.monochrome'),
                     t('canvasNodes.shaderNode.palettes.gameboy'),
@@ -672,8 +674,8 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                             max: 20,
                             step: 0.1,
                             onChange: (value: number) => {
-                              if (data.onUpdateData) {
-                                data.onUpdateData(id, { dotSize: value });
+                              if (actions.shader.updateData) {
+                                actions.shader.updateData(id, { dotSize: value });
                               }
                             },
                             formatValue: (value: number) => value.toFixed(1),
@@ -685,8 +687,8 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                             max: 360,
                             step: 1,
                             onChange: (value: number) => {
-                              if (data.onUpdateData) {
-                                data.onUpdateData(id, { angle: value });
+                              if (actions.shader.updateData) {
+                                actions.shader.updateData(id, { angle: value });
                               }
                             },
                             formatValue: (value: number) => `${Math.round(value)}°`,
@@ -698,8 +700,8 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                             max: 2,
                             step: 0.01,
                             onChange: (value: number) => {
-                              if (data.onUpdateData) {
-                                data.onUpdateData(id, { contrast: value });
+                              if (actions.shader.updateData) {
+                                actions.shader.updateData(id, { contrast: value });
                               }
                             },
                             formatValue: (value: number) => value.toFixed(2),
@@ -711,8 +713,8 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                             max: 5,
                             step: 0.1,
                             onChange: (value: number) => {
-                              if (data.onUpdateData) {
-                                data.onUpdateData(id, { spacing: value });
+                              if (actions.shader.updateData) {
+                                actions.shader.updateData(id, { spacing: value });
                               }
                             },
                             formatValue: (value: number) => value.toFixed(1),
@@ -727,8 +729,8 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                               max: 16,
                               step: 1,
                               onChange: (value: number) => {
-                                if (data.onUpdateData) {
-                                  data.onUpdateData(id, { ditherSize: value });
+                                if (actions.shader.updateData) {
+                                  actions.shader.updateData(id, { ditherSize: value });
                                 }
                               },
                               formatValue: (value: number) => value.toFixed(0),
@@ -740,8 +742,8 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                               max: 3,
                               step: 0.1,
                               onChange: (value: number) => {
-                                if (data.onUpdateData) {
-                                  data.onUpdateData(id, { ditherContrast: value });
+                                if (actions.shader.updateData) {
+                                  actions.shader.updateData(id, { ditherContrast: value });
                                 }
                               },
                               formatValue: (value: number) => value.toFixed(1),
@@ -753,8 +755,8 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                               max: 0.5,
                               step: 0.01,
                               onChange: (value: number) => {
-                                if (data.onUpdateData) {
-                                  data.onUpdateData(id, { offset: value });
+                                if (actions.shader.updateData) {
+                                  actions.shader.updateData(id, { offset: value });
                                 }
                               },
                               formatValue: (value: number) => value.toFixed(2),
@@ -766,8 +768,8 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                               max: 8,
                               step: 1,
                               onChange: (value: number) => {
-                                if (data.onUpdateData) {
-                                  data.onUpdateData(id, { bitDepth: value });
+                                if (actions.shader.updateData) {
+                                  actions.shader.updateData(id, { bitDepth: value });
                                 }
                               },
                               formatValue: (value: number) => value.toFixed(0),
@@ -779,8 +781,8 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                               max: 4,
                               step: 1,
                               onChange: (value: number) => {
-                                if (data.onUpdateData) {
-                                  data.onUpdateData(id, { palette: value });
+                                if (actions.shader.updateData) {
+                                  actions.shader.updateData(id, { palette: value });
                                 }
                               },
                               formatValue: (value: number) =>
@@ -796,8 +798,8 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                                 max: 8,
                                 step: 1,
                                 onChange: (value: number) => {
-                                  if (data.onUpdateData) {
-                                    data.onUpdateData(id, { matrixSize: value });
+                                  if (actions.shader.updateData) {
+                                    actions.shader.updateData(id, { matrixSize: value });
                                   }
                                 },
                                 formatValue: (value: number) =>
@@ -810,8 +812,8 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                                 max: 1,
                                 step: 0.01,
                                 onChange: (value: number) => {
-                                  if (data.onUpdateData) {
-                                    data.onUpdateData(id, { bias: value });
+                                  if (actions.shader.updateData) {
+                                    actions.shader.updateData(id, { bias: value });
                                   }
                                 },
                                 formatValue: (value: number) => value.toFixed(2),
@@ -826,8 +828,8 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                                   max: 32,
                                   step: 1,
                                   onChange: (value: number) => {
-                                    if (data.onUpdateData) {
-                                      data.onUpdateData(id, { asciiCharSize: value });
+                                    if (actions.shader.updateData) {
+                                      actions.shader.updateData(id, { asciiCharSize: value });
                                     }
                                   },
                                   formatValue: (value: number) => `${value.toFixed(0)}px`,
@@ -839,8 +841,8 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                                   max: 3,
                                   step: 0.1,
                                   onChange: (value: number) => {
-                                    if (data.onUpdateData) {
-                                      data.onUpdateData(id, { asciiContrast: value });
+                                    if (actions.shader.updateData) {
+                                      actions.shader.updateData(id, { asciiContrast: value });
                                     }
                                   },
                                   formatValue: (value: number) => value.toFixed(1),
@@ -852,8 +854,8 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                                   max: 0.5,
                                   step: 0.01,
                                   onChange: (value: number) => {
-                                    if (data.onUpdateData) {
-                                      data.onUpdateData(id, { asciiBrightness: value });
+                                    if (actions.shader.updateData) {
+                                      actions.shader.updateData(id, { asciiBrightness: value });
                                     }
                                   },
                                   formatValue: (value: number) => value.toFixed(2),
@@ -868,8 +870,8 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                                     max: 1,
                                     step: 0.01,
                                     onChange: (value: number) => {
-                                      if (data.onUpdateData) {
-                                        data.onUpdateData(id, { duotoneIntensity: value });
+                                      if (actions.shader.updateData) {
+                                        actions.shader.updateData(id, { duotoneIntensity: value });
                                       }
                                     },
                                     formatValue: (value: number) => `${Math.round(value * 100)}%`,
@@ -881,8 +883,8 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                                     max: 2,
                                     step: 0.01,
                                     onChange: (value: number) => {
-                                      if (data.onUpdateData) {
-                                        data.onUpdateData(id, { duotoneContrast: value });
+                                      if (actions.shader.updateData) {
+                                        actions.shader.updateData(id, { duotoneContrast: value });
                                       }
                                     },
                                     formatValue: (value: number) => value.toFixed(2),
@@ -894,8 +896,8 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                                     max: 0.5,
                                     step: 0.01,
                                     onChange: (value: number) => {
-                                      if (data.onUpdateData) {
-                                        data.onUpdateData(id, { duotoneBrightness: value });
+                                      if (actions.shader.updateData) {
+                                        actions.shader.updateData(id, { duotoneBrightness: value });
                                       }
                                     },
                                     formatValue: (value: number) => value.toFixed(2),
@@ -909,8 +911,8 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                                     max: 2,
                                     step: 0.01,
                                     onChange: (value: number) => {
-                                      if (data.onUpdateData) {
-                                        data.onUpdateData(id, { tapeWaveIntensity: value });
+                                      if (actions.shader.updateData) {
+                                        actions.shader.updateData(id, { tapeWaveIntensity: value });
                                       }
                                     },
                                     formatValue: (value: number) => value.toFixed(2),
@@ -922,8 +924,8 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                                     max: 2,
                                     step: 0.01,
                                     onChange: (value: number) => {
-                                      if (data.onUpdateData) {
-                                        data.onUpdateData(id, { tapeCreaseIntensity: value });
+                                      if (actions.shader.updateData) {
+                                        actions.shader.updateData(id, { tapeCreaseIntensity: value });
                                       }
                                     },
                                     formatValue: (value: number) => value.toFixed(2),
@@ -935,8 +937,8 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                                     max: 2,
                                     step: 0.01,
                                     onChange: (value: number) => {
-                                      if (data.onUpdateData) {
-                                        data.onUpdateData(id, { switchingNoiseIntensity: value });
+                                      if (actions.shader.updateData) {
+                                        actions.shader.updateData(id, { switchingNoiseIntensity: value });
                                       }
                                     },
                                     formatValue: (value: number) => value.toFixed(2),
@@ -948,8 +950,8 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                                     max: 2,
                                     step: 0.01,
                                     onChange: (value: number) => {
-                                      if (data.onUpdateData) {
-                                        data.onUpdateData(id, { bloomIntensity: value });
+                                      if (actions.shader.updateData) {
+                                        actions.shader.updateData(id, { bloomIntensity: value });
                                       }
                                     },
                                     formatValue: (value: number) => value.toFixed(2),
@@ -961,15 +963,15 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                                     max: 2,
                                     step: 0.01,
                                     onChange: (value: number) => {
-                                      if (data.onUpdateData) {
-                                        data.onUpdateData(id, { acBeatIntensity: value });
+                                      if (actions.shader.updateData) {
+                                        actions.shader.updateData(id, { acBeatIntensity: value });
                                       }
                                     },
                                     formatValue: (value: number) => value.toFixed(2),
                                   },
                                 ];
 
-                  data.onViewFullscreen(resultImageUrl, data.resultImageBase64, sliders);
+                  actions.node.viewFullscreen(resultImageUrl, data.resultImageBase64, sliders);
                 }
               }}
               className="bg-background/80"

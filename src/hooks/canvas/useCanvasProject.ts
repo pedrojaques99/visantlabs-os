@@ -10,13 +10,30 @@ import { processNodesForR2Upload } from '@/utils/canvas/processNodesForR2';
 import { collectR2UrlsForDeletion } from './utils/r2UploadHelpers';
 import { toast } from 'sonner';
 import { useCanvasEditingState } from './useCanvasEditingState';
-import { useCanvasHeader } from '@/components/canvas/CanvasHeaderContext';
-import { saveCanvasToLocalStorage } from '@/utils/canvas/canvasLocalStorage';
+import { useCanvasHeaderSetters } from '@/components/canvas/CanvasHeaderContext';
 import { flushAllPendingUploads } from './utils/r2UploadUtils';
 import { isLocalDevelopment } from '@/utils/env';
 import { translate } from '@/utils/localeUtils';
 
 const STORAGE_KEY = 'canvas-flow-state';
+
+/**
+ * Per-project copies (`canvas-flow-state-<id>`) used to be written every 500ms
+ * and never read back. Drop the leftovers once per session.
+ */
+let staleMirrorsCleared = false;
+const clearStaleCanvasMirrors = () => {
+  if (staleMirrorsCleared || typeof window === 'undefined') return;
+  staleMirrorsCleared = true;
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i--) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(`${STORAGE_KEY}-`)) localStorage.removeItem(key);
+    }
+  } catch {
+    // Storage unavailable (private mode): nothing to clean.
+  }
+};
 
 /**
  * Handle ids that were renamed in node components. Edges saved with the old id
@@ -62,7 +79,9 @@ const hasValidFixedTargetHandle = (
 const remapRenamedHandles = (edge: Edge, nodeTypeById: Map<string, string | undefined>): Edge => {
   const targetType = nodeTypeById.get(edge.target);
   const renamed =
-    targetType && edge.targetHandle ? RENAMED_TARGET_HANDLES[targetType]?.[edge.targetHandle] : null;
+    targetType && edge.targetHandle
+      ? RENAMED_TARGET_HANDLES[targetType]?.[edge.targetHandle]
+      : null;
   if (!renamed) return edge;
   if (!hasLoggedHandleRemap) {
     hasLoggedHandleRemap = true;
@@ -206,14 +225,13 @@ export const useCanvasProject = (
   };
   // Tracks all R2 URLs present at last save/load — used to detect orphaned files
   const savedR2UrlsRef = useRef<Set<string>>(new Set());
-  const localStorageSaveTimeoutRef = useRef<number | null>(null);
   // Track if we've shown the oversized warning toast this session
   const hasShownOversizedWarningRef = useRef(false);
 
   // Detect editing state to optimize save behavior
   const { isEditing } = useCanvasEditingState({ nodes, edges });
 
-  const { setLinkedGuideline } = useCanvasHeader();
+  const { setLinkedGuideline } = useCanvasHeaderSetters();
 
   // Check for migration from localStorage if no ID
   useEffect(() => {
@@ -416,7 +434,6 @@ export const useCanvasProject = (
               });
             setEdges(validatedEdges);
             loadedEdgesForSignature = validatedEdges;
-
           }
 
           // Upload base64 images to R2 in background after project loads
@@ -533,27 +550,7 @@ export const useCanvasProject = (
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, isAuthenticated, setNodes, setEdges, navigate]);
 
-  // Save to localStorage during active editing (fast, non-blocking)
-  useEffect(() => {
-    if (!id || !isAuthenticated || loadedProjectIdRef.current !== id) return;
-    if (nodes.length === 0 && edges.length === 0) return;
-
-    // Clear previous timeout
-    if (localStorageSaveTimeoutRef.current) {
-      clearTimeout(localStorageSaveTimeoutRef.current);
-    }
-
-    // Save to localStorage with short debounce during editing
-    localStorageSaveTimeoutRef.current = window.setTimeout(() => {
-      saveCanvasToLocalStorage(id, nodes, edges, projectName, drawings);
-    }, 500); // 500ms debounce for localStorage (very fast)
-
-    return () => {
-      if (localStorageSaveTimeoutRef.current) {
-        clearTimeout(localStorageSaveTimeoutRef.current);
-      }
-    };
-  }, [id, isAuthenticated, nodes, edges, projectName, drawings, isEditing]);
+  useEffect(clearStaleCanvasMirrors, []);
 
   // Load brand guideline when linkedGuidelineId changes
   useEffect(() => {
@@ -622,7 +619,6 @@ export const useCanvasProject = (
         }
       }
       try {
-
         // Clean edges before saving: remove null or "null" string from sourceHandle/targetHandle
         const cleanedEdges = edges.map((edge) => cleanEdgeHandles(edge));
 
@@ -643,8 +639,6 @@ export const useCanvasProject = (
             lastSavedSignatureRef.current = signature;
             markSaved();
           }
-          // Also update localStorage
-          saveCanvasToLocalStorage(id, nodes, edges, projectName, drawings);
           return;
         }
 
@@ -965,9 +959,6 @@ export const useCanvasProject = (
                 });
           markSaved();
         }
-
-        // Also save to localStorage (will clean base64 automatically)
-        saveCanvasToLocalStorage(id, nodesToSave, cleanedEdges, projectName, drawings);
       } catch (error: any) {
         console.error('Failed to save project:', error);
 

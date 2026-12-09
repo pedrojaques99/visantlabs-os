@@ -1,4 +1,5 @@
 import React, { memo, useState, useCallback } from 'react';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
 import { Position, type NodeProps } from '@xyflow/react';
 import { Play, Zap, BookmarkPlus, type LucideIcon } from '@/lib/ui/icons';
 import * as Icons from '@/lib/ui/icons';
@@ -31,6 +32,7 @@ const HANDLE_TOPS: Record<number, number[]> = {
 };
 
 export const CustomNode = memo(({ data, selected, id, dragging }: NodeProps<any>) => {
+  const actions = useCanvasActions();
   const { t } = useTranslation();
   const nodeData = data as CustomNodeData;
   const { definition } = nodeData;
@@ -60,7 +62,7 @@ export const CustomNode = memo(({ data, selected, id, dragging }: NodeProps<any>
       setLocalPrompts((prev) => {
         const next = [...prev];
         next[index] = value;
-        nodeData.onUpdateData?.(id, { prompts: next });
+        actions.custom.updateData?.(id, { prompts: next });
         return next;
       });
     },
@@ -70,19 +72,19 @@ export const CustomNode = memo(({ data, selected, id, dragging }: NodeProps<any>
   const handleDescriptionChange = useCallback(
     (value: string) => {
       setLocalDescription(value);
-      nodeData.onUpdateData?.(id, { shaderDescription: value });
+      actions.custom.updateData?.(id, { shaderDescription: value });
     },
     [id, nodeData]
   );
 
   const handleExecute = useCallback(() => {
-    nodeData.onExecute?.(id);
+    actions.custom.execute?.(id);
   }, [id, nodeData]);
 
   const handleSave = useCallback(async () => {
     try {
       await nodeBuilderApi.save(definition);
-      nodeData.onUpdateData?.(id, { definition: { ...definition, savedToDb: true } });
+      actions.custom.updateData?.(id, { definition: { ...definition, savedToDb: true } });
       toast.success(t('canvasNodes.customNode.savedToLibrary', { name: definition.name }));
     } catch {
       toast.error(t('canvasNodes.customNode.saveFailed'));

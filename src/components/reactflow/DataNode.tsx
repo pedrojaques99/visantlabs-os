@@ -1,4 +1,5 @@
 import React, { memo, useCallback } from 'react';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { ChevronLeft, ChevronRight, Table2, AlertCircle } from '@/lib/ui/icons';
 import type { DataNodeData } from '@/types/reactFlow';
@@ -11,6 +12,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 const MAX_PREVIEW_COLS = 4;
 
 export const DataNode = memo(({ data, selected, id, dragging }: NodeProps<any>) => {
+  const actions = useCanvasActions();
   const { t } = useTranslation();
   const nodeData = data as DataNodeData;
 
@@ -21,7 +23,7 @@ export const DataNode = memo(({ data, selected, id, dragging }: NodeProps<any>) 
   const hiddenCols = columns.length - MAX_PREVIEW_COLS;
 
   const update = useCallback(
-    (patch: Partial<DataNodeData>) => nodeData.onUpdateData?.(id, patch),
+    (patch: Partial<DataNodeData>) => actions.data.updateData?.(id, patch),
     [id, nodeData]
   );
 

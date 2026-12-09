@@ -118,56 +118,10 @@ export const useCanvasStrategyHandler = ({
   );
 
   const handleStrategyNodeDataUpdate = useCallback(
-    (nodeId: string, newData: any) => {
-      // Preserve all handlers when updating data
-      const node = nodesRef.current.find((n) => n.id === nodeId);
-      if (node && node.type === 'strategy') {
-        const strategyData = node.data as StrategyNodeData;
-
-        // Preserve all handlers that might not be in newData
-        const preservedHandlers: Partial<StrategyNodeData> = {};
-        if (strategyData.onOpenProjectModal && !newData.onOpenProjectModal) {
-          preservedHandlers.onOpenProjectModal = strategyData.onOpenProjectModal;
-        }
-        if (strategyData.onGenerate && !newData.onGenerate) {
-          preservedHandlers.onGenerate = strategyData.onGenerate;
-        }
-        if (strategyData.onGenerateSection && !newData.onGenerateSection) {
-          preservedHandlers.onGenerateSection = strategyData.onGenerateSection;
-        }
-        if (strategyData.onGenerateAll && !newData.onGenerateAll) {
-          preservedHandlers.onGenerateAll = strategyData.onGenerateAll;
-        }
-        if (strategyData.onInitialAnalysis && !newData.onInitialAnalysis) {
-          preservedHandlers.onInitialAnalysis = strategyData.onInitialAnalysis;
-        }
-        if (strategyData.onCancelGeneration && !newData.onCancelGeneration) {
-          preservedHandlers.onCancelGeneration = strategyData.onCancelGeneration;
-        }
-        if (strategyData.onGeneratePDF && !newData.onGeneratePDF) {
-          preservedHandlers.onGeneratePDF = strategyData.onGeneratePDF;
-        }
-        if (strategyData.onSave && !newData.onSave) {
-          preservedHandlers.onSave = strategyData.onSave;
-        }
-        if (strategyData.onUpdateData && !newData.onUpdateData) {
-          preservedHandlers.onUpdateData = strategyData.onUpdateData;
-        }
-
-        // Merge newData with preserved handlers
-        updateNodeData<StrategyNodeData>(
-          nodeId,
-          {
-            ...newData,
-            ...preservedHandlers,
-          },
-          'strategy'
-        );
-      } else {
-        updateNodeData<StrategyNodeData>(nodeId, newData, 'strategy');
-      }
+    (nodeId: string, newData: Partial<StrategyNodeData>) => {
+      updateNodeData<StrategyNodeData>(nodeId, newData, 'strategy');
     },
-    [updateNodeData, nodesRef]
+    [updateNodeData]
   );
 
   const handleStrategyNodeInitialAnalysis = useCallback(

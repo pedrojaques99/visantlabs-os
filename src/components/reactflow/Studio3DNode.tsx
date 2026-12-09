@@ -1,4 +1,5 @@
 import React, { useEffect, memo, useRef, useCallback, useState, Suspense } from 'react';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
 import { type NodeProps, type Node, NodeResizer } from '@xyflow/react';
 import { Download, Maximize2, Box, Pencil, Image as ImageIcon } from '@/lib/ui/icons';
 import { NodeHeader } from './shared/node-header';
@@ -40,6 +41,7 @@ const Studio3DNodeComponent: React.FC<NodeProps<Node<Studio3DNodeData>>> = ({
   id,
   dragging,
 }) => {
+  const actions = useCanvasActions();
   const { t } = useTranslation();
   const { handleResize: handleResizeWithDebounce, fitToContent } = useNodeResize();
   const isLoading = data.isLoading || false;
@@ -59,10 +61,10 @@ const Studio3DNodeComponent: React.FC<NodeProps<Node<Studio3DNodeData>>> = ({
     const imageChanged = data.connectedImage !== previousConnectedImageRef.current;
     previousConnectedImageRef.current = data.connectedImage;
 
-    if (imageChanged && data.onApply) {
+    if (imageChanged && actions.studio3d.apply) {
       // Store the SVG in node data, then trigger render
-      if (data.onUpdateData) {
-        data.onUpdateData(id, { svgData: data.connectedImage });
+      if (actions.studio3d.updateData) {
+        actions.studio3d.updateData(id, { svgData: data.connectedImage });
       }
     }
   }, [data.connectedImage]);
@@ -80,9 +82,9 @@ const Studio3DNodeComponent: React.FC<NodeProps<Node<Studio3DNodeData>>> = ({
         tw = 1200;
         th = th * r;
       }
-      fitToContent(id, Math.round(tw), Math.round(th), data.onResize);
+      fitToContent(id, Math.round(tw), Math.round(th));
     }
-  }, [id, data.imageWidth, data.imageHeight, data.onResize, fitToContent]);
+  }, [id, data.imageWidth, data.imageHeight, fitToContent]);
 
   const handleResize = useCallback(
     (_: any, params: { width: number; height: number }) => {
@@ -93,9 +95,9 @@ const Studio3DNodeComponent: React.FC<NodeProps<Node<Studio3DNodeData>>> = ({
 
   const updateSetting = useCallback(
     (key: string, value: any) => {
-      if (data.onUpdateData) data.onUpdateData(id, { [key]: value });
+      if (actions.studio3d.updateData) actions.studio3d.updateData(id, { [key]: value });
     },
-    [data.onUpdateData, id]
+    [actions.studio3d.updateData, id]
   );
 
   // Open the fullscreen 3D editor modal
@@ -120,8 +122,8 @@ const Studio3DNodeComponent: React.FC<NodeProps<Node<Studio3DNodeData>>> = ({
         const store = useStudio3DStore.getState();
 
         // Save the full config back to node
-        if (data.onUpdateData) {
-          data.onUpdateData(id, {
+        if (actions.studio3d.updateData) {
+          actions.studio3d.updateData(id, {
             resultImageBase64: snapshot,
             imageWidth: canvas.width,
             imageHeight: canvas.height,
@@ -165,7 +167,7 @@ const Studio3DNodeComponent: React.FC<NodeProps<Node<Studio3DNodeData>>> = ({
       }
     }
     setIsEditorOpen(false);
-  }, [data.onUpdateData, id, t]);
+  }, [actions.studio3d.updateData, id, t]);
 
   const handleCanvasReady = useCallback((canvas: HTMLCanvasElement) => {
     canvasRef.current = canvas;
@@ -204,7 +206,7 @@ const Studio3DNodeComponent: React.FC<NodeProps<Node<Studio3DNodeData>>> = ({
           title="3D Studio"
           selected={selected}
           isBrandActive={data.isBrandActive}
-          onToggleBrand={(active) => data.onUpdateData?.(id, { isBrandActive: active })}
+          onToggleBrand={(active) => actions.studio3d.updateData?.(id, { isBrandActive: active })}
         />
 
         {/* Empty state */}
@@ -243,7 +245,7 @@ const Studio3DNodeComponent: React.FC<NodeProps<Node<Studio3DNodeData>>> = ({
             isLoading={isLoading}
             selected={selected}
             onMediaLoad={(width, height) =>
-              data.onUpdateData?.(id, { imageWidth: width, imageHeight: height })
+              actions.studio3d.updateData?.(id, { imageWidth: width, imageHeight: height })
             }
             actions={
               <>
@@ -258,13 +260,13 @@ const Studio3DNodeComponent: React.FC<NodeProps<Node<Studio3DNodeData>>> = ({
                 >
                   <Pencil size={14} />
                 </NodeButton>
-                {data.onViewFullscreen && (
+                {actions.node.viewFullscreen && (
                   <NodeButton
                     variant="ghost"
                     size="xs"
                     onClick={(e) => {
                       e.stopPropagation();
-                      data.onViewFullscreen!(resultImageUrl, data.resultImageBase64);
+                      actions.node.viewFullscreen!(resultImageUrl, data.resultImageBase64);
                     }}
                     aria-label={t('common.viewFullscreen')}
                   >

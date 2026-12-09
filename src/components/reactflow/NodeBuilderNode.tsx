@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, memo, useCallback } from 'react';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
 import { useAutoScrollToBottom } from '@/hooks/chat/useAutoScrollToBottom';
 import { type NodeProps } from '@xyflow/react';
 import {
@@ -43,6 +44,7 @@ const CATEGORIES = [
 const HINT_INDEXES = [0, 1, 2];
 
 export const NodeBuilderNode = memo(({ data, selected, id, dragging }: NodeProps<any>) => {
+  const actions = useCanvasActions();
   const nodeData = data as NodeBuilderData;
   const { t } = useTranslation();
   const [input, setInput] = useState('');
@@ -67,13 +69,13 @@ export const NodeBuilderNode = memo(({ data, selected, id, dragging }: NodeProps
 
   const handleSend = useCallback(async () => {
     const trimmedInput = input.trim();
-    if (!trimmedInput || isLoading || !!pendingDefinition || !nodeData.onSendMessage) return;
+    if (!trimmedInput || isLoading || !!pendingDefinition || !actions.nodeBuilder.sendMessage) return;
 
     setInput('');
     // Auto-reset height
     if (textareaRef.current) textareaRef.current.style.height = 'auto';
 
-    await nodeData.onSendMessage(id, trimmedInput);
+    await actions.nodeBuilder.sendMessage(id, trimmedInput);
   }, [input, isLoading, pendingDefinition, id, nodeData]);
 
   const stepLabel = (i: number) =>
@@ -90,13 +92,13 @@ export const NodeBuilderNode = memo(({ data, selected, id, dragging }: NodeProps
   };
 
   const handleSpawn = useCallback(() => {
-    if (pendingDefinition && nodeData.onSpawnCustomNode) {
-      nodeData.onSpawnCustomNode(id, pendingDefinition);
+    if (pendingDefinition && actions.nodeBuilder.spawnCustomNode) {
+      actions.nodeBuilder.spawnCustomNode(id, pendingDefinition);
     }
   }, [id, pendingDefinition, nodeData]);
 
   const handleReset = useCallback(() => {
-    nodeData.onUpdateData?.(id, { messages: [], pendingDefinition: undefined });
+    actions.nodeBuilder.updateData?.(id, { messages: [], pendingDefinition: undefined });
     setActiveCategory(null);
   }, [id, nodeData]);
 

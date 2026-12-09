@@ -1,4 +1,5 @@
 import React, { useState, useEffect, memo, useRef, useCallback, useMemo } from 'react';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
 import { Position, type NodeProps, useReactFlow } from '@xyflow/react';
 import {
   Clapperboard,
@@ -82,6 +83,7 @@ const ALL_MODE_OPTIONS = [
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const VideoNode = memo(
   ({ data, selected, id, dragging, width }: NodeProps<any>) => {
+    const actions = useCanvasActions();
     const { t, tOr } = useTranslation();
     const { setNodes, getNode } = useReactFlow();
     const nodeData = data as VideoNodeData;
@@ -234,11 +236,11 @@ export const VideoNode = memo(
     ]);
 
     const { debouncedUpdate: debouncedUpdateData, immediateUpdate: updateData } =
-      useNodeDataUpdater<VideoNodeData>(nodeData.onUpdateData, id);
+      useNodeDataUpdater<VideoNodeData>(actions.video.updateData, id);
 
     // Handle generation
     const handleGenerate = useCallback(async () => {
-      if (!nodeData.onGenerate) return;
+      if (!actions.video.generate) return;
 
       // Validate required inputs based on mode
       if (mode === GenerationMode.FRAMES_TO_VIDEO && !nodeData.connectedImage1) {
@@ -291,7 +293,7 @@ export const VideoNode = memo(
             : undefined,
       };
 
-      await nodeData.onGenerate(params);
+      await actions.video.generate(params);
     }, [
       nodeData,
       id,
@@ -323,9 +325,9 @@ export const VideoNode = memo(
     // Resize handlers
     const handleResize = useCallback(
       (_: any, params: { width: number }) => {
-        handleResizeWithDebounce(id, params.width, 'auto', nodeData.onResize);
+        handleResizeWithDebounce(id, params.width, 'auto');
       },
-      [id, nodeData.onResize, handleResizeWithDebounce]
+      [id, handleResizeWithDebounce]
     );
 
     const handleFitToContent = useCallback(() => {
@@ -343,9 +345,9 @@ export const VideoNode = memo(
           targetHeight = targetHeight * ratio;
         }
 
-        fitToContent(id, Math.round(targetWidth), Math.round(targetHeight), nodeData.onResize);
+        fitToContent(id, Math.round(targetWidth), Math.round(targetHeight));
       }
-    }, [id, nodeData.imageWidth, nodeData.imageHeight, nodeData.onResize, fitToContent]);
+    }, [id, nodeData.imageWidth, nodeData.imageHeight, fitToContent]);
 
     // Brand Media Library handlers
     const handleAddToBoard = useCallback(
@@ -374,9 +376,6 @@ export const VideoNode = memo(
                 type === 'logo'
                   ? t('canvasNodes.shared.brandLogoLabel')
                   : t('canvasNodes.shared.brandAssetLabel'),
-              onUpdateData: nodeData.onUpdateData,
-              onDelete: nodeData.onDelete,
-              onResize: nodeData.onResize,
             } as any,
           })
         );
@@ -440,23 +439,23 @@ export const VideoNode = memo(
       : undefined;
 
     const menu: NodeMenuItem[] = [
-      ...((nodeData as any).onDuplicate
+      ...(actions.node.duplicate
         ? [
             {
               label: t('canvasNodes.shared.duplicate'),
               icon: Copy,
-              onSelect: () => (nodeData as any).onDuplicate(id),
+              onSelect: () => actions.node.duplicate(id),
             },
           ]
         : []),
-      ...((nodeData as any).onDelete
+      ...(actions.node.remove
         ? [
             {
               label: t('canvasNodes.shared.delete'),
               icon: Trash2,
               destructive: true,
               separated: true,
-              onSelect: () => (nodeData as any).onDelete(id),
+              onSelect: () => actions.node.remove(id),
             },
           ]
         : []),
@@ -852,7 +851,7 @@ export const VideoNode = memo(
               isLoading={isLoading}
               dragging={dragging}
               onMediaLoad={(width, height) => {
-                nodeData.onUpdateData?.(String(id), {
+                actions.video.updateData?.(String(id), {
                   imageWidth: width,
                   imageHeight: height,
                 });

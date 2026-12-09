@@ -1,4 +1,5 @@
 import React, { useState, useEffect, memo, useRef, useCallback } from 'react';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
 import { Position, type NodeProps, useReactFlow } from '@xyflow/react';
 import { Diamond, Copy, Check, Trash2 } from '@/lib/ui/icons';
 import { GlitchLoader } from '@/components/ui/GlitchLoader';
@@ -19,6 +20,7 @@ import { copyToClipboard } from '@/utils/clipboard';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const TextNode = memo(
   ({ data, selected, id, dragging, width }: NodeProps<any>) => {
+    const actions = useCanvasActions();
     const { t } = useTranslation();
     const { setNodes } = useReactFlow();
     const nodeData = data as TextNodeData;
@@ -39,7 +41,7 @@ export const TextNode = memo(
     }, [nodeData.text]);
 
     const { debouncedUpdate: debouncedUpdateData } = useNodeDataUpdater<TextNodeData>(
-      nodeData.onUpdateData,
+      actions.text.updateData,
       id
     );
 
@@ -55,8 +57,8 @@ export const TextNode = memo(
       try {
         const improvedText = await aiApi.improvePrompt(text);
         setText(improvedText);
-        if (nodeData.onUpdateData) {
-          nodeData.onUpdateData(id, { text: improvedText });
+        if (actions.text.updateData) {
+          actions.text.updateData(id, { text: improvedText });
         }
         toast.success(t('canvasNodes.textNode.promptImproved'));
       } catch (error: any) {
@@ -89,7 +91,7 @@ export const TextNode = memo(
     );
 
     const handleDelete = () => {
-      if (nodeData.onDelete) nodeData.onDelete(id);
+      if (actions.node.remove) actions.node.remove(id);
       else setNodes((nds) => nds.filter((n) => n.id !== id));
     };
 
@@ -126,12 +128,12 @@ export const TextNode = memo(
           ) : undefined
         }
         menu={[
-          ...(nodeData.onDuplicate
+          ...(actions.node.duplicate
             ? [
                 {
                   label: t('canvasNodes.shared.duplicate'),
                   icon: Copy,
-                  onSelect: () => nodeData.onDuplicate?.(id),
+                  onSelect: () => actions.node.duplicate?.(id),
                 },
               ]
             : []),

@@ -8,49 +8,21 @@ import { collectR2UrlsForDeletion } from './utils/r2UploadHelpers';
 
 const maxHistorySize = 50;
 
-// Helper function to remove functions from an object recursively
-export const removeFunctions = (obj: any): any => {
-  if (obj === null || obj === undefined) {
-    return obj;
-  }
-
-  if (typeof obj === 'function') {
-    return undefined; // Remove functions
-  }
-
-  if (Array.isArray(obj)) {
-    return obj.map(removeFunctions).filter((item) => item !== undefined);
-  }
-
-  if (typeof obj === 'object') {
-    const cleaned: any = {};
-    for (const key in obj) {
-      if (Object.prototype.hasOwnProperty.call(obj, key)) {
-        const value = removeFunctions(obj[key]);
-        if (value !== undefined) {
-          cleaned[key] = value;
-        }
-      }
-    }
-    return cleaned;
-  }
-
-  return obj;
-};
-
-// Efficient deep clone - uses structuredClone if available, otherwise falls back to JSON
-// Strips functions before cloning since structuredClone can't clone them
+/**
+ * Deep copy of a canvas snapshot. Node data is plain JSON (handlers come from
+ * CanvasActionsContext), so structuredClone always works; a failure means a
+ * function or DOM object leaked into node data — a bug, reported in dev. The
+ * JSON fallback only keeps undo usable for the user in that case.
+ */
 export const deepClone = <T>(obj: T): T => {
-  const cleaned = removeFunctions(obj);
-
-  if (typeof structuredClone !== 'undefined') {
-    try {
-      return structuredClone(cleaned) as T;
-    } catch (error) {
-      return JSON.parse(JSON.stringify(cleaned)) as T;
+  try {
+    return structuredClone(obj);
+  } catch (error) {
+    if (import.meta.env?.DEV) {
+      console.error('[canvas history] snapshot is not plain data', error);
     }
+    return JSON.parse(JSON.stringify(obj)) as T;
   }
-  return JSON.parse(JSON.stringify(cleaned)) as T;
 };
 
 type HistoryEntry = {
@@ -65,7 +37,7 @@ type HistoryEntry = {
 
 /**
  * Content signature of a canvas state, ignoring volatile UI fields
- * (selected, dragging, measured) and functions. Two states with the same
+ * (selected, dragging, measured). Two states with the same
  * signature look identical on screen, so recording both is a no-op undo step.
  */
 export const historySignature = (

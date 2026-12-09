@@ -1,4 +1,5 @@
 import React, { useEffect, memo, useRef, useCallback, useState } from 'react';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
 import { type NodeProps, type Node, NodeResizer } from '@xyflow/react';
 import { Download, Maximize2, Layers, Image as ImageIcon } from '@/lib/ui/icons';
 import { NodeHeader } from './shared/node-header';
@@ -33,6 +34,7 @@ const TextureFilterNodeComponent: React.FC<NodeProps<Node<TextureFilterNodeData>
   id,
   dragging,
 }) => {
+  const actions = useCanvasActions();
   const { t } = useTranslation();
   const { handleResize: handleResizeWithDebounce, fitToContent } = useNodeResize();
   const isLoading = data.isLoading || false;
@@ -50,7 +52,7 @@ const TextureFilterNodeComponent: React.FC<NodeProps<Node<TextureFilterNodeData>
 
   // Auto-apply when connected image arrives or settings change
   useEffect(() => {
-    if (!data.onApply || !hasConnectedImage) return;
+    if (!actions.textureFilter.apply || !hasConnectedImage) return;
 
     const imageChanged = data.connectedImage !== previousConnectedImageRef.current;
     const isInitialMount = previousConnectedImageRef.current === undefined;
@@ -59,7 +61,7 @@ const TextureFilterNodeComponent: React.FC<NodeProps<Node<TextureFilterNodeData>
     if (isInitialMount && hasResult && !imageChanged) return;
 
     if (imageChanged || !hasResult) {
-      data.onApply(id, data.connectedImage!).catch(console.error);
+      actions.textureFilter.apply(id, data.connectedImage!).catch(console.error);
     }
   }, [data.connectedImage]);
 
@@ -83,10 +85,10 @@ const TextureFilterNodeComponent: React.FC<NodeProps<Node<TextureFilterNodeData>
   ]);
   const appliedSettingsKeyRef = useRef(settingsKey);
   useEffect(() => {
-    if (!data.onApply || !hasConnectedImage || !hasResult || isLoading) return;
+    if (!actions.textureFilter.apply || !hasConnectedImage || !hasResult || isLoading) return;
     if (appliedSettingsKeyRef.current === settingsKey) return;
     appliedSettingsKeyRef.current = settingsKey;
-    data.onApply(id, data.connectedImage!).catch(console.error);
+    actions.textureFilter.apply(id, data.connectedImage!).catch(console.error);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settingsKey, isLoading, hasResult, hasConnectedImage]);
 
@@ -103,9 +105,9 @@ const TextureFilterNodeComponent: React.FC<NodeProps<Node<TextureFilterNodeData>
         tw = 1200;
         th = th * r;
       }
-      fitToContent(id, Math.round(tw), Math.round(th), data.onResize);
+      fitToContent(id, Math.round(tw), Math.round(th));
     }
-  }, [id, data.imageWidth, data.imageHeight, data.onResize, fitToContent]);
+  }, [id, data.imageWidth, data.imageHeight, fitToContent]);
 
   const handleResize = useCallback(
     (_: any, params: { width: number; height: number }) => {
@@ -116,9 +118,9 @@ const TextureFilterNodeComponent: React.FC<NodeProps<Node<TextureFilterNodeData>
 
   const updateSetting = useCallback(
     (key: string, value: any) => {
-      if (data.onUpdateData) data.onUpdateData(id, { [key]: value });
+      if (actions.textureFilter.updateData) actions.textureFilter.updateData(id, { [key]: value });
     },
-    [data.onUpdateData, id]
+    [actions.textureFilter.updateData, id]
   );
 
   return (
@@ -149,7 +151,7 @@ const TextureFilterNodeComponent: React.FC<NodeProps<Node<TextureFilterNodeData>
         title={t('canvasNodes.textureFilterNode.title')}
         selected={selected}
         isBrandActive={data.isBrandActive}
-        onToggleBrand={(active) => data.onUpdateData?.(id, { isBrandActive: active })}
+        onToggleBrand={(active) => actions.textureFilter.updateData?.(id, { isBrandActive: active })}
       />
 
       {/* Empty state */}
@@ -179,17 +181,17 @@ const TextureFilterNodeComponent: React.FC<NodeProps<Node<TextureFilterNodeData>
           isLoading={isLoading}
           selected={selected}
           onMediaLoad={(width, height) =>
-            data.onUpdateData?.(id, { imageWidth: width, imageHeight: height })
+            actions.textureFilter.updateData?.(id, { imageWidth: width, imageHeight: height })
           }
           actions={
             <>
-              {data.onViewFullscreen && (
+              {actions.node.viewFullscreen && (
                 <NodeButton
                   variant="ghost"
                   size="xs"
                   onClick={(e) => {
                     e.stopPropagation();
-                    data.onViewFullscreen!(resultImageUrl, data.resultImageBase64);
+                    actions.node.viewFullscreen!(resultImageUrl, data.resultImageBase64);
                   }}
                   aria-label={t('common.viewFullscreen')}
                 >

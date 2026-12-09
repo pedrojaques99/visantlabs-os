@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, memo, useCallback, useMemo } from 'react';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import {
   MessageSquare,
@@ -29,6 +30,7 @@ import { ModelSelector } from '../shared/ModelSelector';
 import { GEMINI_MODELS } from '@/constants/geminiModels';
 
 export const ChatNode = memo(({ data, selected, id, dragging, width }: NodeProps<any>) => {
+  const actions = useCanvasActions();
   const nodeId = id as string;
   const isSelected = selected as boolean;
   const isDragging = dragging as boolean;
@@ -60,16 +62,16 @@ export const ChatNode = memo(({ data, selected, id, dragging, width }: NodeProps
   }, [nodeData.systemPrompt]);
 
   const handleSaveSystemPrompt = useCallback(() => {
-    if (nodeData.onUpdateData) {
-      nodeData.onUpdateData(nodeId, { systemPrompt: systemPrompt.trim() || undefined });
+    if (actions.chat.updateData) {
+      actions.chat.updateData(nodeId, { systemPrompt: systemPrompt.trim() || undefined });
       setShowSystemPromptEditor(false);
       toast.success(t('canvasNodes.chatNode.systemPromptSaved'));
     }
   }, [nodeId, nodeData, systemPrompt, t]);
 
   const handleResetSystemPrompt = useCallback(() => {
-    if (nodeData.onUpdateData) {
-      nodeData.onUpdateData(nodeId, { systemPrompt: undefined });
+    if (actions.chat.updateData) {
+      actions.chat.updateData(nodeId, { systemPrompt: undefined });
       setSystemPrompt('');
       setShowSystemPromptEditor(false);
       toast.success(t('canvasNodes.chatNode.systemPromptReset'));
@@ -83,10 +85,10 @@ export const ChatNode = memo(({ data, selected, id, dragging, width }: NodeProps
   }, [messages, isLoading]);
 
   const handleSend = async () => {
-    if (!inputMessage.trim() || isLoading || !nodeData.onSendMessage) return;
+    if (!inputMessage.trim() || isLoading || !actions.chat.sendMessage) return;
     const message = inputMessage.trim();
     setInputMessage('');
-    await nodeData.onSendMessage(nodeId, message, {
+    await actions.chat.sendMessage(nodeId, message, {
       images: connectedImages.length > 0 ? connectedImages : undefined,
       text: nodeData.connectedText,
       strategyData: nodeData.connectedStrategyData,
@@ -94,9 +96,9 @@ export const ChatNode = memo(({ data, selected, id, dragging, width }: NodeProps
   };
 
   const handleSuggestMockups = useCallback(() => {
-    if (isLoading || !nodeData.onSendMessage) return;
+    if (isLoading || !actions.chat.sendMessage) return;
     const msg = 'Suggest 5 creative mockups based on the context. Use **[ACTION:prompt]** status.';
-    nodeData.onSendMessage(nodeId, msg, {
+    actions.chat.sendMessage(nodeId, msg, {
       images: connectedImages.length > 0 ? connectedImages : undefined,
       text: nodeData.connectedText,
       strategyData: nodeData.connectedStrategyData,
@@ -105,40 +107,40 @@ export const ChatNode = memo(({ data, selected, id, dragging, width }: NodeProps
 
   const handleModelChange = useCallback(
     (model: string) => {
-      if (nodeData.onUpdateData) {
-        nodeData.onUpdateData(nodeId, { model: model as any });
+      if (actions.chat.updateData) {
+        actions.chat.updateData(nodeId, { model: model as any });
       }
     },
     [nodeId, nodeData]
   );
 
   const menu: NodeMenuItem[] = [
-    ...(nodeData.onOpenSidebar
+    ...(actions.chat.openSidebar
       ? [
           {
             label: t('canvasNodes.chatNode.openAsPanel'),
             icon: PanelRight,
-            onSelect: () => nodeData.onOpenSidebar!(nodeId),
+            onSelect: () => actions.chat.openSidebar!(nodeId),
           },
         ]
       : []),
-    ...((nodeData as any).onDuplicate
+    ...(actions.node.duplicate
       ? [
           {
             label: t('canvasNodes.shared.duplicate'),
             icon: Copy,
-            onSelect: () => (nodeData as any).onDuplicate(nodeId),
+            onSelect: () => actions.node.duplicate(nodeId),
           },
         ]
       : []),
-    ...((nodeData as any).onDelete
+    ...(actions.node.remove
       ? [
           {
             label: t('canvasNodes.shared.delete'),
             icon: Trash2,
             destructive: true,
             separated: true,
-            onSelect: () => (nodeData as any).onDelete(nodeId),
+            onSelect: () => actions.node.remove(nodeId),
           },
         ]
       : []),
@@ -153,7 +155,7 @@ export const ChatNode = memo(({ data, selected, id, dragging, width }: NodeProps
       icon={MessageSquare}
       title={t('canvasNodes.chatNode.title')}
       className="h-full overflow-hidden"
-      onResize={(w) => handleResizeWithDebounce(nodeId, w, 'auto', nodeData.onResize)}
+      onResize={(w) => handleResizeWithDebounce(nodeId, w, 'auto')}
       menu={menu}
       headerActions={
         <>
@@ -259,8 +261,8 @@ export const ChatNode = memo(({ data, selected, id, dragging, width }: NodeProps
                 role={msg.role}
                 content={msg.content}
                 nodeId={nodeId}
-                onAddPrompt={nodeData.onAddPromptNode}
-                onCreateNode={nodeData.onCreateNode}
+                onAddPrompt={actions.chat.addPromptNode}
+                onCreateNode={actions.chat.createNode}
                 t={t}
                 showAvatar={false}
                 generationId={msg.generationId}

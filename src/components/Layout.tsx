@@ -18,7 +18,6 @@ import { subscriptionService, type SubscriptionStatus } from '../services/subscr
 import { useTranslation } from '@/hooks/useTranslation';
 import { useTheme } from '@/hooks/useTheme';
 import { CanvasHeader } from './canvas/CanvasHeader';
-import { useCanvasHeader } from './canvas/CanvasHeaderContext';
 import { identifyUser } from '@/utils/analytics';
 import { resolveShell, routeMode, editorHasOwnChrome } from '@/config/navConfig';
 import { AppShell } from './shell/AppShell';

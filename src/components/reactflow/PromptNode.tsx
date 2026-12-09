@@ -1,4 +1,5 @@
 import React, { useState, useEffect, memo, useRef, useCallback } from 'react';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
 import { Position, type NodeProps, useReactFlow } from '@xyflow/react';
 import {
   Image as ImageIcon,
@@ -48,6 +49,7 @@ import type { Connection } from '@xyflow/react';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const PromptNode = memo(
   ({ data, selected, id, dragging, width }: NodeProps<any>) => {
+    const actions = useCanvasActions();
     const { t } = useTranslation();
 
     // Targeted reads (getNode in callbacks): no re-render on every drag frame.
@@ -95,8 +97,8 @@ export const PromptNode = memo(
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const userOverrodeAspectRatio = useRef(false);
-    const onUpdateDataRef = useRef(nodeData.onUpdateData);
-    onUpdateDataRef.current = nodeData.onUpdateData;
+    const onUpdateDataRef = useRef(actions.prompt.updateData);
+    onUpdateDataRef.current = actions.prompt.updateData;
 
     // Context Menu state
     const [contextMenu, setContextMenu] = useState<{ x: number; y: number } | null>(null);
@@ -104,7 +106,7 @@ export const PromptNode = memo(
     const [isPresetModalOpen, setIsPresetModalOpen] = useState(false);
 
     const { debouncedUpdate: debouncedUpdateData } = useNodeDataUpdater<PromptNodeData>(
-      nodeData.onUpdateData,
+      actions.prompt.updateData,
       id
     );
 
@@ -256,9 +258,6 @@ export const PromptNode = memo(
               type === 'logo'
                 ? t('canvasNodes.promptNode.brandLogoLabel')
                 : t('canvasNodes.promptNode.brandAssetLabel'),
-            onUpdateData: nodeData.onUpdateData,
-            onDelete: nodeData.onDelete,
-            onResize: nodeData.onResize,
           } as any,
         })
       );
@@ -283,8 +282,8 @@ export const PromptNode = memo(
       }
 
       if (slotFound) {
-        if (nodeData.onUpdateData) {
-          nodeData.onUpdateData(id, updates);
+        if (actions.prompt.updateData) {
+          actions.prompt.updateData(id, updates);
         }
       } else {
         toast.warning(t('canvasNodes.videoNode.allSlotsFull'));
@@ -302,12 +301,12 @@ export const PromptNode = memo(
     };
 
     const handleGenerate = async () => {
-      if (!nodeData.onGenerate || !prompt.trim()) {
+      if (!actions.prompt.generate || !prompt.trim()) {
         return;
       }
 
       // Update model, aspectRatio, and resolution in node data if changed
-      if (nodeData.onUpdateData) {
+      if (actions.prompt.updateData) {
         const updates: Partial<PromptNodeData> = {};
         if (model !== nodeData.model) updates.model = model;
         if (hasOutputConfig && aspectRatio !== nodeData.aspectRatio)
@@ -315,7 +314,7 @@ export const PromptNode = memo(
         if (hasOutputConfig && resolution !== nodeData.resolution) updates.resolution = resolution;
 
         if (Object.keys(updates).length > 0) {
-          nodeData.onUpdateData(id, updates);
+          actions.prompt.updateData(id, updates);
         }
       }
 
@@ -362,7 +361,7 @@ export const PromptNode = memo(
             : nodeData.connectedTextDirection
           : prompt;
 
-      await nodeData.onGenerate(
+      await actions.prompt.generate(
         id,
         finalPrompt.trim(),
         limitedImages.length > 0 ? limitedImages : undefined,
@@ -408,18 +407,18 @@ export const PromptNode = memo(
       if (!targetHandle) return;
 
       // Remove the edge if onRemoveEdge is available
-      if (nodeData.onRemoveEdge) {
-        nodeData.onRemoveEdge(id, targetHandle);
+      if (actions.prompt.removeEdge) {
+        actions.prompt.removeEdge(id, targetHandle);
       }
 
       // Clear the connected image data
-      if (nodeData.onUpdateData) {
+      if (actions.prompt.updateData) {
         const updates: Partial<PromptNodeData> = {};
         if (index === 0) updates.connectedImage1 = undefined;
         else if (index === 1) updates.connectedImage2 = undefined;
         else if (index === 2) updates.connectedImage3 = undefined;
         else if (index === 3) updates.connectedImage4 = undefined;
-        nodeData.onUpdateData(id, updates);
+        actions.prompt.updateData(id, updates);
       }
     };
 
@@ -439,14 +438,14 @@ export const PromptNode = memo(
       // ReactFlow handle duplication through the internal state
       // but we can trigger it via a helper if available or by creating a new node
       // Simple way: if nodeData has onDuplicate, use it
-      if (nodeData.onDuplicate) {
-        nodeData.onDuplicate(id);
+      if (actions.node.duplicate) {
+        actions.node.duplicate(id);
       }
     };
 
     const handleDelete = () => {
-      if (nodeData.onDelete) {
-        nodeData.onDelete(id);
+      if (actions.node.remove) {
+        actions.node.remove(id);
       } else {
         setNodes((nodes) => nodes.filter((node) => node.id !== id));
       }
@@ -503,7 +502,7 @@ export const PromptNode = memo(
         isBrandActive={isBrandActive}
         onToggleBrand={(active) => {
           setIsBrandActive(active);
-          if (nodeData.onUpdateData) nodeData.onUpdateData(id, { isBrandActive: active });
+          if (actions.prompt.updateData) actions.prompt.updateData(id, { isBrandActive: active });
         }}
         onOpenMediaLibrary={handleOpenMediaLibrary}
         menu={[
@@ -511,7 +510,7 @@ export const PromptNode = memo(
             label: t('canvasNodes.promptNode.savePrompt'),
             icon: Save,
             disabled: !prompt.trim(),
-            onSelect: () => nodeData.onSavePrompt?.(prompt),
+            onSelect: () => actions.prompt.savePrompt?.(prompt),
           },
           { label: t('canvasNodes.shared.duplicate'), icon: CopyIcon, onSelect: handleDuplicate },
           {
@@ -687,8 +686,8 @@ export const PromptNode = memo(
                 size="xs"
                 type="button"
                 onClick={() => {
-                  if (nodeData.onSavePrompt) {
-                    nodeData.onSavePrompt(prompt);
+                  if (actions.prompt.savePrompt) {
+                    actions.prompt.savePrompt(prompt);
                   }
                 }}
                 disabled={isLoading || !prompt.trim()}
@@ -719,8 +718,8 @@ export const PromptNode = memo(
                   type="button"
                   onClick={(e) => {
                     e.preventDefault();
-                    if (nodeData.onSuggestPrompts && prompt.trim()) {
-                      nodeData.onSuggestPrompts(id, prompt);
+                    if (actions.prompt.suggestPrompts && prompt.trim()) {
+                      actions.prompt.suggestPrompts(id, prompt);
                     }
                   }}
                   disabled={isLoading || isSuggestingPrompts || !prompt.trim()}
@@ -760,8 +759,8 @@ export const PromptNode = memo(
                       setPrompt(suggestion);
                       handlePromptChange(suggestion);
                       // Clear suggestions after selection
-                      if (nodeData.onUpdateData) {
-                        nodeData.onUpdateData(id, { promptSuggestions: [] });
+                      if (actions.prompt.updateData) {
+                        actions.prompt.updateData(id, { promptSuggestions: [] });
                       }
                     }}
                     className="w-full justify-start text-left border-node border-neutral-800 hover:border-neutral-700 hover:bg-accent hover:text-foreground"
@@ -780,11 +779,13 @@ export const PromptNode = memo(
             type="image"
             variant="node"
             selectedModel={model}
-            onModelChange={(newModel, provider) => {
+            onModelChange={(newModel, provider, meta) => {
               setModel(newModel as GeminiModel | SeedreamModel);
+              // Auto-swap of an unavailable model: shown, saved only on generate.
+              if (meta?.auto) return;
               persistDefaults({ model: newModel });
-              if (nodeData.onUpdateData) {
-                nodeData.onUpdateData(id, {
+              if (actions.prompt.updateData) {
+                actions.prompt.updateData(id, {
                   model: newModel as GeminiModel | SeedreamModel,
                   provider,
                 });
@@ -795,11 +796,11 @@ export const PromptNode = memo(
             onSyncResolution={(res) => {
               setResolution(res);
               persistDefaults({ resolution: res });
-              if (nodeData.onUpdateData) nodeData.onUpdateData(id, { resolution: res });
+              if (actions.prompt.updateData) actions.prompt.updateData(id, { resolution: res });
             }}
             onClearAdvancedConfig={() => {
-              if (nodeData.onUpdateData) {
-                nodeData.onUpdateData(id, {
+              if (actions.prompt.updateData) {
+                actions.prompt.updateData(id, {
                   resolution: undefined,
                   aspectRatio: undefined,
                   connectedImage3: undefined,
@@ -841,17 +842,20 @@ export const PromptNode = memo(
                       userOverrodeAspectRatio.current = true;
                       setAspectRatio(ratio);
                       persistDefaults({ aspectRatio: ratio });
-                      if (nodeData.onUpdateData) nodeData.onUpdateData(id, { aspectRatio: ratio });
+                      if (actions.prompt.updateData)
+                        actions.prompt.updateData(id, { aspectRatio: ratio });
                     }}
                     onResolutionChange={(res) => {
                       setResolution(res);
                       persistDefaults({ resolution: res });
-                      if (nodeData.onUpdateData) nodeData.onUpdateData(id, { resolution: res });
+                      if (actions.prompt.updateData)
+                        actions.prompt.updateData(id, { resolution: res });
                     }}
                     onModelChange={(newModel) => {
                       setModel(newModel);
                       persistDefaults({ model: newModel });
-                      if (nodeData.onUpdateData) nodeData.onUpdateData(id, { model: newModel });
+                      if (actions.prompt.updateData)
+                        actions.prompt.updateData(id, { model: newModel });
                     }}
                     isLoading={isLoading}
                     allowVideo={true}
@@ -862,10 +866,11 @@ export const PromptNode = memo(
                   seed={nodeData.seed}
                   seedLocked={nodeData.seedLocked}
                   onSeedChange={(seed) => {
-                    if (nodeData.onUpdateData) nodeData.onUpdateData(id, { seed });
+                    if (actions.prompt.updateData) actions.prompt.updateData(id, { seed });
                   }}
                   onSeedLockedChange={(locked) => {
-                    if (nodeData.onUpdateData) nodeData.onUpdateData(id, { seedLocked: locked });
+                    if (actions.prompt.updateData)
+                      actions.prompt.updateData(id, { seedLocked: locked });
                   }}
                   disabled={isLoading}
                 />
@@ -892,8 +897,8 @@ export const PromptNode = memo(
             onDuplicate={handleDuplicate}
             onDelete={handleDelete}
             onSavePrompt={() => {
-              if (nodeData.onSavePrompt) {
-                nodeData.onSavePrompt(prompt);
+              if (actions.prompt.savePrompt) {
+                actions.prompt.savePrompt(prompt);
               }
             }}
           />

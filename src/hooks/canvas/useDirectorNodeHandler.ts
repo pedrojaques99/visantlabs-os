@@ -390,13 +390,6 @@ export const useDirectorNodeHandler = ({
             type: 'prompt',
             prompt: generatedPrompt,
             model: DEFAULT_MODEL,
-            onGenerate: handlersRef.current?.handlePromptGenerate || (() => Promise.resolve()),
-            onSuggestPrompts:
-              handlersRef.current?.handlePromptSuggestPrompts || (() => Promise.resolve()),
-            onSavePrompt: handlersRef.current?.handleSavePrompt || (() => {}),
-            onUpdateData: handlersRef.current?.handlePromptNodeDataUpdate || (() => {}),
-            onDelete: handlersRef.current?.handleDelete || (() => Promise.resolve()),
-            onDuplicate: handlersRef.current?.handleDuplicate || (() => {}),
           } as PromptNodeData,
         };
 
