@@ -2344,6 +2344,13 @@
       "curatedReferences": "Referências curadas",
       "clearFilters": "Limpar",
       "closeFilter": "Fechar filtro"
+    },
+    "saveSkipped": "Ainda não salvou: o canvas está carregando ou outro salvamento está em curso. Ele salva sozinho em seguida.",
+    "downloadMenu": {
+      "exportImages": "Exportar imagens…",
+      "exportAllPng": "Exportar todas (PNG)",
+      "exportJson": "Exportar como JSON",
+      "importJson": "Importar de JSON"
     }
   },
   "canvasBottomToolbar": {
