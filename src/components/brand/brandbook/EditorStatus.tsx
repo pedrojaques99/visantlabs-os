@@ -4,7 +4,7 @@
  * Tentar de novo), the single "N pendências" meter, and undo/redo hotkeys.
  */
 import React from 'react';
-import { useHotkeys } from 'react-hotkeys-hook';
+import { useHotkeys } from '@/lib/ui/hotkeys';
 import { AlertCircle, Check } from '@/lib/ui/icons';
 import { useTranslation } from '@/hooks/useTranslation';
 import type { BrandGuideline } from '@/lib/figma-types';

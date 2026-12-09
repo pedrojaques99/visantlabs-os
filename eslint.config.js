@@ -141,4 +141,24 @@ export default [
       ],
     },
   },
+  {
+    // Atalho de teclado: react-hotkeys-hook congela o callback do 1º render quando
+    // ninguém passa deps (o Ctrl+Z do canvas desfazia contra o histórico da abertura).
+    // A porta única `@/lib/ui/hotkeys` sempre chama a versão mais recente.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/lib/ui/hotkeys.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'react-hotkeys-hook',
+              message: "Use `useHotkeys` de '@/lib/ui/hotkeys': o da lib congela o callback do primeiro render.",
+            },
+          ],
+        },
+      ],
+    },
+  },
 ];

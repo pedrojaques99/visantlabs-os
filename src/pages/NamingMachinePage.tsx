@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useHotkeys } from 'react-hotkeys-hook';
+import { useHotkeys } from '@/lib/ui/hotkeys';
 import { Zap, X, Heart, Bookmark } from '@/lib/ui/icons';
 import { toast } from 'sonner';
 import { MiniAppShell } from '@/components/shared/MiniAppShell';
@@ -568,13 +568,10 @@ export const NamingMachinePage: React.FC = () => {
   }, [lastSwiped]);
 
   // Setas (legado) + letras da ref (N/C/S/D) como aliases.
-  useHotkeys('left,n', () => phase === 'deck' && triggerVerdict('nope'), [phase, triggerVerdict]);
-  useHotkeys('right,c', () => phase === 'deck' && triggerVerdict('like'), [phase, triggerVerdict]);
-  useHotkeys('up,s', () => phase === 'deck' && triggerVerdict('superlike'), [
-    phase,
-    triggerVerdict,
-  ]);
-  useHotkeys('z,d', () => phase === 'deck' && undoKey(), [phase, undoKey]);
+  useHotkeys('left,n', () => phase === 'deck' && triggerVerdict('nope'));
+  useHotkeys('right,c', () => phase === 'deck' && triggerVerdict('like'));
+  useHotkeys('up,s', () => phase === 'deck' && triggerVerdict('superlike'));
+  useHotkeys('z,d', () => phase === 'deck' && undoKey());
 
   /* ── Shortlist callbacks ────────────────────────────────────────────── */
   const handleMoreLikeThis = useCallback(

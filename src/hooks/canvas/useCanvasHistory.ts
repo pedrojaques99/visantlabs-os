@@ -67,7 +67,9 @@ export const historySignature = (
         sh: e.sourceHandle,
         th: e.targetHandle,
       })),
-      dr: drawings,
+      // No strokes and "not recorded" are the same canvas: node actions record without drawings,
+      // the live canvas has []. Treating them apart made every Ctrl+Z re-apply the top entry forever.
+      dr: drawings?.length ? drawings : undefined,
     });
   } catch {
     return undefined;
@@ -218,7 +220,10 @@ export const useCanvasHistory = (
 
   const handleUndo = useCallback(() => {
     const top = state.entries[state.index];
-    const liveShape = top ? historySignature(nodes, edges, drawings, true) : undefined;
+    // An entry recorded without drawings says nothing about them: compare like with like.
+    const liveShape = top
+      ? historySignature(nodes, edges, top.drawings === undefined ? undefined : drawings, true)
+      : undefined;
 
     // Live canvas differs structurally from the last recorded entry (an
     // action recorded only its "before" state, e.g. a drawing): undo goes

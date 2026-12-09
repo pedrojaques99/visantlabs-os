@@ -130,4 +130,10 @@ describe('Canvas History Intelligence (useCanvasHistory logic)', () => {
       expect(state.entries[state.index].nodes).toHaveLength(2);
     });
   });
+
+  it('no strokes and "drawings not recorded" sign the same (Ctrl+Z used to loop on the top entry)', () => {
+    const nodes = [{ id: 'a', type: 'prompt', position: { x: 0, y: 0 }, data: { type: 'prompt' } }] as any;
+    expect(historySignature(nodes, [], [], true)).toBe(historySignature(nodes, [], undefined, true));
+    expect(historySignature(nodes, [], [], false)).toBe(historySignature(nodes, [], undefined, false));
+  });
 });
