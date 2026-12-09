@@ -30,6 +30,10 @@ export interface NamingCard {
   availability?: {
     status: AvailabilityStatus;
     registered: string[];
+    /** Domínio do par confirmado livre — só vem no 'partial'. */
+    alternative?: string;
+    /** Sugestão de @ (não verificada). Só vem no 'partial'. */
+    handle?: string;
   };
 }
 
