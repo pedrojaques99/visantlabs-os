@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback } from 'react';
+import { useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import {
   useStorage,
   useOthers,
@@ -97,30 +97,53 @@ export const useCanvasCollaboration = ({
   }, []);
 
   // ── Initialize storage when connected and ready ────────────────────────────
+  // A sala já tem conteúdo (outra pessoa chegou antes): adota a sala, não
+  // sobrescreve — o efeito de entrada abaixo traz o conteúdo para cá. Sala vazia:
+  // semeia com o local, MESMO vazio. Antes, `nodes.length === 0` barrava a
+  // semente, o ref nunca virava true e um canvas vazio nunca enviava nada.
   useEffect(() => {
-    if (!isCollaborative || !projectId || nodes.length === 0) return;
+    if (!isCollaborative || !projectId) return;
     if (isInitializedRef.current) return;
     if (status !== 'connected' || liveNodes === null || liveEdges === null) return;
+    const roomHasContent =
+      (Array.isArray(liveNodes) && liveNodes.length > 0) ||
+      (Array.isArray(liveEdges) && liveEdges.length > 0);
+    if (roomHasContent) {
+      isInitializedRef.current = true;
+      return;
+    }
     initializeStorage(nodes, edges);
   }, [isCollaborative, projectId, status, liveNodes, liveEdges, nodes, edges, initializeStorage]);
 
+  const nodesRef = useRef(nodes);
+  const edgesRef = useRef(edges);
+  useLayoutEffect(() => {
+    nodesRef.current = nodes;
+    edgesRef.current = edges;
+  });
+
   // ── Sync FROM Liveblocks → local state (collaborative updates from others) ─
+  // `useStorage` devolve uma cópia IMUTÁVEL em JS comum (LiveList vira array),
+  // nunca a LiveList. O teste `instanceof LiveList` que havia aqui era sempre
+  // falso: quem estava na sala via o cursor do outro, mas nunca a edição.
   useEffect(() => {
-    if (!isCollaborative || !liveNodes || !liveEdges) return;
-    if (!(liveNodes instanceof LiveList) || !(liveEdges instanceof LiveList)) return;
+    if (!isCollaborative || !Array.isArray(liveNodes) || !Array.isArray(liveEdges)) return;
 
-    const nodesArray = (liveNodes as any).toArray().map((n: any) => n.toObject());
-    const edgesArray = (liveEdges as any).toArray().map((e: any) => e.toObject());
+    const nodesArray = liveNodes as unknown as Node<FlowNodeData>[];
+    const edgesArray = liveEdges as unknown as Edge[];
 
-    const nodesChanged = JSON.stringify(nodesArray) !== JSON.stringify(nodes);
-    const edgesChanged = JSON.stringify(edgesArray) !== JSON.stringify(edges);
+    const nodesChanged = JSON.stringify(nodesArray) !== JSON.stringify(nodesRef.current);
+    const edgesChanged = JSON.stringify(edgesArray) !== JSON.stringify(edgesRef.current);
 
     if (nodesChanged || edgesChanged) {
       setNodes(nodesArray);
       setEdges(edgesArray);
       if (nodesChanged) lastSyncedNodesRef.current = nodesArray;
     }
-  }, [liveNodes, liveEdges, isCollaborative, setNodes, setEdges, nodes, edges]);
+    // Só a SALA dispara este efeito. Com `nodes` nas deps, uma edição local
+    // rodava isto antes do envio (100ms) e trocava o canvas pela cópia antiga
+    // da sala: o nó recém-criado sumia.
+  }, [liveNodes, liveEdges, isCollaborative, setNodes, setEdges]);
 
   // ── Sync TO Liveblocks + database on local changes ─────────────────────────
   const isOnlyPositionChange = useCallback(
@@ -183,6 +206,16 @@ export const useCanvasCollaboration = ({
 
   useEffect(() => {
     if (!isCollaborative || !isInitializedRef.current) return;
+    // O que acabou de chegar da sala não volta para ela (evita eco entre abas).
+    // liveNodes/liveEdges ficam FORA das deps de propósito: com eles, uma mudança
+    // remota dispararia este efeito com o `nodes` local ainda antigo e o
+    // empurraria de volta, desfazendo a edição do outro.
+    if (
+      JSON.stringify(nodes) === JSON.stringify(liveNodes ?? null) &&
+      JSON.stringify(edges) === JSON.stringify(liveEdges ?? null)
+    ) {
+      return;
+    }
 
     // Liveblocks sync: instant for position-only, debounced (100ms) otherwise
     if (liveblocksSyncTimer.current) clearTimeout(liveblocksSyncTimer.current);
