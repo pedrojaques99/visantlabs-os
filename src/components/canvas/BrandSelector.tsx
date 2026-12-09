@@ -4,6 +4,7 @@ import { Select, SelectOption } from '@/components/ui/select';
 import { Palette, Plus } from '@/lib/ui/icons';
 import { cn } from '@/lib/utils';
 import { BrandAvatar } from '@/components/brand/BrandAvatar';
+import { useTranslation } from '@/hooks/useTranslation';
 
 interface BrandSelectorProps {
   value: string | null | undefined;
@@ -18,10 +19,15 @@ export const BrandSelector: React.FC<BrandSelectorProps> = ({
   onAddClick,
   className,
 }) => {
+  const { t } = useTranslation();
   const { data: guidelines = [], isLoading } = useBrandGuidelines(true);
 
   if (isLoading) {
-    return <div className={cn('px-4 py-2 text-xs text-neutral-500', className)}>Loading...</div>;
+    return (
+      <div className={cn('px-4 py-2 text-xs text-neutral-500', className)}>
+        {t('canvasHeader.brandLoading')}
+      </div>
+    );
   }
 
   // if (guidelines.length === 0) {
@@ -29,7 +35,7 @@ export const BrandSelector: React.FC<BrandSelectorProps> = ({
   // }
 
   const options: SelectOption[] = [
-    { value: 'none', label: 'No brand linked' },
+    { value: 'none', label: t('canvasHeader.noBrand') },
     ...guidelines.map((g) => ({
       value: g.id!,
       label: g.identity?.name || g.name || 'Untitled',
@@ -40,7 +46,7 @@ export const BrandSelector: React.FC<BrandSelectorProps> = ({
   if (onAddClick) {
     options.push({
       value: 'ADD_NEW',
-      label: 'Novo Brand DNA...',
+      label: t('canvasHeader.newBrand'),
       icon: <Plus size={12} className="text-neutral-400" />,
     });
   }

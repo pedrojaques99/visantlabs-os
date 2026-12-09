@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import type { Node, Edge } from '@xyflow/react';
 import type { FlowNodeData } from '@/types/reactFlow';
 import { cleanEdgeHandles } from '@/utils/canvas/canvasNodeUtils';
-import { canvasApi } from '@/services/canvasApi';
+import { canvasApi, type CanvasViewport } from '@/services/canvasApi';
 import { brandGuidelineApi } from '@/services/brandGuidelineApi';
 import { processNodesForR2Upload } from '@/utils/canvas/processNodesForR2';
 import { collectR2UrlsForDeletion } from './utils/r2UploadHelpers';
@@ -58,7 +58,9 @@ export const useCanvasProject = (
   drawings?: any[],
   setDrawings?: (drawings: any[] | ((prev: any[]) => any[])) => void,
   /** R2 URLs still referenced by undo history — never deleted as orphans. */
-  getProtectedR2Urls?: () => Set<string>
+  getProtectedR2Urls?: () => Set<string>,
+  /** Current React Flow viewport, sent with every save. */
+  getViewport?: () => CanvasViewport | null
 ) => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -71,6 +73,34 @@ export const useCanvasProject = (
   const [canEdit, setCanEdit] = useState<string[]>([]);
   const [canView, setCanView] = useState<string[]>([]);
   const [linkedGuidelineId, setLinkedGuidelineId] = useState<string | null>(null);
+  // Viewport saved with the project; CanvasFlow restores it instead of fitView.
+  const [initialViewport, setInitialViewport] = useState<CanvasViewport | null>(null);
+  // Real save status for the header: dirty → saving → saved | error.
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'dirty' | 'saving' | 'saved' | 'error'>(
+    'idle'
+  );
+  const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const getViewportRef = useRef(getViewport);
+  getViewportRef.current = getViewport;
+  const readViewport = (): CanvasViewport | null => {
+    try {
+      const v = getViewportRef.current?.();
+      if (!v || !Number.isFinite(v.x) || !Number.isFinite(v.y) || !(v.zoom > 0)) return null;
+      return { x: v.x, y: v.y, zoom: v.zoom };
+    } catch {
+      return null;
+    }
+  };
+  const markSaved = () => {
+    setSaveStatus('saved');
+    setLastSavedAt(new Date());
+    setSaveError(null);
+  };
+  const markSaveError = (message: string) => {
+    setSaveStatus('error');
+    setSaveError(message);
+  };
   const hasLoadedProject = useRef(false);
   const currentProjectIdRef = useRef<string | undefined>(undefined);
   // Id of the project whose data is in state. Null while a load is in flight:
@@ -91,6 +121,7 @@ export const useCanvasProject = (
 
   const beginSave = () => {
     isSavingRef.current = true;
+    setSaveStatus('saving');
     let release: () => void = () => {};
     inFlightSaveRef.current = new Promise<void>((resolve) => {
       release = resolve;
@@ -248,13 +279,6 @@ export const useCanvasProject = (
     const loadProject = async () => {
       setIsLoadingProject(true);
 
-      if (isLocalDevelopment()) {
-        console.log('[useCanvasProject] 📥 Starting to load project:', {
-          projectId: id,
-          timestamp: new Date().toISOString(),
-        });
-      }
-
       // Add timeout to prevent infinite loading
       const timeoutId = setTimeout(() => {
         if (isStale()) return;
@@ -269,26 +293,10 @@ export const useCanvasProject = (
       }, 30000); // 30 second timeout
 
       try {
-        const startTime = performance.now();
         const project = await canvasApi.getById(id);
-        const loadTime = performance.now() - startTime;
         clearTimeout(timeoutId);
         // User already switched to another project: ignore this response.
         if (isStale()) return;
-
-        if (isLocalDevelopment()) {
-          console.log('[useCanvasProject] ✅ Project loaded successfully:', {
-            projectId: id,
-            projectName: project.name || 'Untitled',
-            nodeCount: Array.isArray(project.nodes) ? project.nodes.length : 0,
-            edgeCount: Array.isArray(project.edges) ? project.edges.length : 0,
-            drawingCount: Array.isArray(project.drawings) ? project.drawings.length : 0,
-            isCollaborative: project.isCollaborative || false,
-            hasShareId: !!project.shareId,
-            loadTimeMs: Math.round(loadTime),
-            timestamp: new Date().toISOString(),
-          });
-        }
 
         setProjectName(project.name || 'Untitled');
         setShareId(project.shareId || null);
@@ -296,6 +304,9 @@ export const useCanvasProject = (
         setCanEdit(Array.isArray(project.canEdit) ? project.canEdit : []);
         setCanView(Array.isArray(project.canView) ? project.canView : []);
         setLinkedGuidelineId(project.linkedGuidelineId || null);
+        setInitialViewport(project.viewport ?? null);
+        setSaveStatus('idle');
+        setSaveError(null);
 
         // Load drawings if available (with color migration for legacy 'brand-cyan' strings)
         if (setDrawings && project.drawings !== undefined && project.drawings !== null) {
@@ -357,14 +368,6 @@ export const useCanvasProject = (
               .map((edge) => remapRenamedHandles(cleanEdgeHandles(edge), nodeTypeById));
             setEdges(validatedEdges);
 
-            if (isLocalDevelopment()) {
-              console.log('[useCanvasProject] 📊 Project data validated and set:', {
-                projectId: id,
-                validatedNodeCount: validatedNodes.length,
-                validatedEdgeCount: validatedEdges.length,
-                timestamp: new Date().toISOString(),
-              });
-            }
           }
 
           // Upload base64 images to R2 in background after project loads
@@ -388,13 +391,9 @@ export const useCanvasProject = (
               // Upload in background without blocking UI
               canvasApi.checkR2Status().then((r2Status) => {
                 if (r2Status.configured) {
-                  console.log('[useCanvasProject] Uploading base64 images to R2 in background...');
                   processNodesForR2Upload(validatedNodes, id, () => {})
                     .then((result) => {
                       if (result.uploadedCount > 0) {
-                        console.log(
-                          `[useCanvasProject] Uploaded ${result.uploadedCount} image(s) to R2`
-                        );
                         // Update nodes with R2 URLs (only update nodes that were actually modified)
                         setNodes((currentNodes) => {
                           // Create a map of processed nodes by ID for quick lookup
@@ -468,13 +467,6 @@ export const useCanvasProject = (
         navigate('/canvas');
       } finally {
         if (!isStale()) setIsLoadingProject(false);
-
-        if (isLocalDevelopment()) {
-          console.log('[useCanvasProject] ⏸️ Project loading finished:', {
-            projectId: id,
-            timestamp: new Date().toISOString(),
-          });
-        }
       }
     };
 
@@ -530,6 +522,8 @@ export const useCanvasProject = (
       clearTimeout(saveTimeoutRef.current);
     }
 
+    setSaveStatus((prev) => (prev === 'saving' ? prev : 'dirty'));
+
     // Use longer debounce during active editing to avoid blocking WebGL rendering
     const debounceDelay = isEditing ? 10000 : 2000; // 10s during editing, 2s otherwise
 
@@ -563,7 +557,16 @@ export const useCanvasProject = (
         // Only process nodes for R2 when user stops editing
         if (isEditing) {
           // Just save current state (with base64) - R2 processing will happen when editing stops
-          await canvasApi.save(projectName, nodes, cleanedEdges, id, drawings, linkedGuidelineId);
+          await canvasApi.save(
+            projectName,
+            nodes,
+            cleanedEdges,
+            id,
+            drawings,
+            linkedGuidelineId,
+            readViewport()
+          );
+          if (isCurrent()) markSaved();
           // Also update localStorage
           saveCanvasToLocalStorage(id, nodes, edges, projectName, drawings);
           return;
@@ -785,19 +788,7 @@ export const useCanvasProject = (
             const isOversized = nodeSize > OVERSIZED_THRESHOLD;
             const currentWarning = nodeData.oversizedWarning;
 
-            // Debug log
-            if (nodeSize > 0) {
-              console.log(
-                `[Oversized Check] Node ${node.id} (${node.type}): ${(nodeSize / 1024).toFixed(
-                  2
-                )}KB, threshold: ${(OVERSIZED_THRESHOLD / 1024).toFixed(
-                  2
-                )}KB, isOversized: ${isOversized}`
-              );
-            }
-
             if (isOversized && !currentWarning) {
-              console.log(`[Oversized Warning] Adding warning to node ${node.id}`);
               hasChanges = true;
               return {
                 ...node,
@@ -879,11 +870,15 @@ export const useCanvasProject = (
           cleanedEdges,
           id,
           drawings,
-          linkedGuidelineId
+          linkedGuidelineId,
+          readViewport()
         );
 
         // Only now (save succeeded) is it safe to delete orphaned R2 files.
-        if (isCurrent()) commitSavedR2Urls(nodesToSave);
+        if (isCurrent()) {
+          commitSavedR2Urls(nodesToSave);
+          markSaved();
+        }
 
         // Also save to localStorage (will clean base64 automatically)
         saveCanvasToLocalStorage(id, nodesToSave, cleanedEdges, projectName, drawings);
@@ -911,6 +906,7 @@ export const useCanvasProject = (
           errorMessage = translate('canvas.serverError');
         }
 
+        if (isCurrent()) markSaveError(errorMessage);
         toast.error(errorMessage, {
           id: `save-project-error-${id}`,
           duration: 6000,
@@ -1021,11 +1017,15 @@ export const useCanvasProject = (
         cleanedEdges,
         id,
         latestDrawings,
-        latestGuidelineId
+        latestGuidelineId,
+        readViewport()
       );
 
       // Only now (save succeeded) is it safe to delete orphaned R2 files.
-      if (isCurrent()) commitSavedR2Urls(nodesToSave);
+      if (isCurrent()) {
+        commitSavedR2Urls(nodesToSave);
+        markSaved();
+      }
       return true;
     } catch (error: any) {
       console.error('Failed to save project immediately:', error);
@@ -1035,6 +1035,7 @@ export const useCanvasProject = (
         errorMessage = error.message;
       }
 
+      if (isCurrent()) markSaveError(errorMessage);
       toast.error(errorMessage, {
         id: `save-project-error-${id}`,
         duration: 5000,
@@ -1045,6 +1046,31 @@ export const useCanvasProject = (
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, isAuthenticated, setNodes]);
+
+  /**
+   * Viewport-only persistence (pan/zoom without edits). Debounced PUT that
+   * sends just `{ viewport }`, so it never rewrites nodes.
+   */
+  const viewportSaveTimeoutRef = useRef<number | null>(null);
+  const persistViewport = useCallback(
+    (viewport: CanvasViewport) => {
+      if (!id || !isAuthenticated || loadedProjectIdRef.current !== id) return;
+      if (viewportSaveTimeoutRef.current) clearTimeout(viewportSaveTimeoutRef.current);
+      viewportSaveTimeoutRef.current = window.setTimeout(() => {
+        if (loadedProjectIdRef.current !== id) return;
+        canvasApi.saveViewport(id, viewport).catch(() => {
+          // Non-critical: the next full save carries the viewport too.
+        });
+      }, 1500);
+    },
+    [id, isAuthenticated]
+  );
+  useEffect(
+    () => () => {
+      if (viewportSaveTimeoutRef.current) clearTimeout(viewportSaveTimeoutRef.current);
+    },
+    [id]
+  );
 
   // Legacy signature (Promise<void>) for existing callers.
   const saveImmediately = useCallback(async () => {
@@ -1062,6 +1088,11 @@ export const useCanvasProject = (
     saveImmediately,
     saveNow,
     loadedProjectId,
+    initialViewport,
+    persistViewport,
+    saveStatus,
+    lastSavedAt,
+    saveError,
     shareId,
     isCollaborative,
     canEdit,

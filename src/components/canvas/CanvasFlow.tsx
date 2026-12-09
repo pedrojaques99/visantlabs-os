@@ -95,7 +95,15 @@ interface CanvasFlowProps {
   brandCyan?: string;
   strokeColor?: string;
   strokeSize?: number;
+  /** Saved viewport; restored on init instead of fitView (fitView stays the fallback). */
+  initialViewport?: { x: number; y: number; zoom: number } | null;
+  /** Called when the user stops panning/zooming. */
+  onViewportChangeEnd?: (viewport: { x: number; y: number; zoom: number }) => void;
+  /** Called once the opening view is settled (restored or fitted); saving it before is bogus. */
+  onViewportReady?: () => void;
 }
+
+const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
 export const CanvasFlow: React.FC<CanvasFlowProps> = ({
   nodes,
@@ -152,6 +160,9 @@ export const CanvasFlow: React.FC<CanvasFlowProps> = ({
   brandCyan = '#00d9ff',
   strokeColor: strokeColorProp,
   strokeSize: strokeSizeProp,
+  initialViewport,
+  onViewportChangeEnd,
+  onViewportReady,
 }) => {
   // Get actual brand color value (convert from CSS variable if needed)
   const actualBrandColor = useMemo(() => {
@@ -1099,29 +1110,65 @@ export const CanvasFlow: React.FC<CanvasFlowProps> = ({
           setViewport(viewport);
           handleMove();
         }}
-        onMoveEnd={(_, viewport) => {
+        onMoveEnd={(event, viewport) => {
           setViewport(viewport);
           handleMove();
+          // Only user gestures (programmatic moves have no event).
+          if (event) onViewportChangeEnd?.(viewport);
         }}
         nodeTypes={nodeTypes}
         fitView={false}
         onInit={(instance) => {
           reactFlowInstanceRef.current = instance;
-          const initialViewport = instance.getViewport();
-          if (initialViewport) {
+          const currentViewport = instance.getViewport();
+          if (currentViewport) {
             setViewport({
-              x: initialViewport.x || 0,
-              y: initialViewport.y || 0,
-              zoom: initialViewport.zoom || 1,
+              x: currentViewport.x || 0,
+              y: currentViewport.y || 0,
+              zoom: currentViewport.zoom || 1,
             });
           }
           if (!hasInitialFitRef.current) {
             hasInitialFitRef.current = true;
-            if (nodeCountRef.current > 0) {
-              // Queued by React Flow until nodes are measured.
+            const fit = () =>
               Promise.resolve(instance.fitView({ padding: 0.2, maxZoom: 1 }))
                 .then(() => setViewport(instance.getViewport()))
-                .catch(() => {});
+                .catch(() => {})
+                .finally(() => onViewportReady?.());
+            if (initialViewport && nodeCountRef.current > 0) {
+              // Open where the user left off — unless that view shows no node
+              // (stale/bogus saved viewport), then fall back to fitView.
+              Promise.resolve(instance.setViewport(initialViewport))
+                .then(() => {
+                  const rect = reactFlowWrapper.current?.getBoundingClientRect();
+                  const { x, y, zoom } = initialViewport;
+                  const anyVisible =
+                    !!rect &&
+                    instance.getNodes().some((n) => {
+                      const w = n.measured?.width ?? n.width ?? 200;
+                      const h = n.measured?.height ?? n.height ?? 200;
+                      const left = n.position.x * zoom + x;
+                      const top = n.position.y * zoom + y;
+                      return (
+                        left + w * zoom > 0 &&
+                        top + h * zoom > 0 &&
+                        left < rect.width &&
+                        top < rect.height
+                      );
+                    });
+                  if (anyVisible) {
+                    setViewport(instance.getViewport());
+                    onViewportReady?.();
+                  } else {
+                    fit();
+                  }
+                })
+                .catch(() => fit());
+            } else if (nodeCountRef.current > 0) {
+              // Queued by React Flow until nodes are measured.
+              fit();
+            } else {
+              onViewportReady?.();
             }
           }
           onInit(instance);
@@ -1133,8 +1180,8 @@ export const CanvasFlow: React.FC<CanvasFlowProps> = ({
         multiSelectionKeyCode={['Shift', 'Control']}
         selectNodesOnDrag={false}
         onlyRenderVisibleElements={false}
-        minZoom={0.01}
-        maxZoom={100}
+        minZoom={0.1}
+        maxZoom={4}
         style={{ backgroundColor: backgroundColor }}
         // Interactive props
         panOnDrag={panOnDrag}
@@ -1162,13 +1209,13 @@ export const CanvasFlow: React.FC<CanvasFlowProps> = ({
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
             <div className="text-center space-y-2 opacity-40">
               <p className="text-sm text-neutral-400 font-medium">
-                Right-click or press{' '}
+                {t('canvas.emptyHint.before')}{' '}
                 <kbd className="px-1.5 py-0.5 rounded bg-neutral-800 text-neutral-300 text-xs font-mono">
-                  Ctrl+K
+                  {IS_MAC ? '⌘K' : 'Ctrl+K'}
                 </kbd>{' '}
-                to add nodes
+                {t('canvas.emptyHint.after')}
               </p>
-              <p className="text-xs text-neutral-500">Drag images here or use the toolbar</p>
+              <p className="text-xs text-neutral-500">{t('canvas.emptyHint.secondary')}</p>
             </div>
           </div>
         )}

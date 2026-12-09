@@ -13,14 +13,17 @@ import {
   Check,
   FileJson,
   Upload,
-  Plus,
   Palette,
+  MoreHorizontal,
+  Loader2,
+  AlertCircle,
 } from '@/lib/ui/icons';
+import { Tooltip } from '@/components/ui/Tooltip';
+import { useCanvasSaveStatus } from './canvasSaveStatus';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useLayout } from '@/hooks/useLayout';
 import { AuthButton } from '../AuthButton';
 import { CanvasSettingsModal } from './CanvasSettingsModal';
-import { CommunityPresetsSidebar } from './CommunityPresetsSidebar';
 import { ShareModal } from './ShareModal';
 import { useCanvasHeader } from './CanvasHeaderContext';
 import { BrandSelector } from './BrandSelector';
@@ -100,6 +103,7 @@ export const CanvasHeader: React.FC<CanvasHeaderProps> = ({ onBack, onSettingsCl
   const [showShareModal, setShowShareModal] = useState(false);
   const [showBrandWizard, setShowBrandWizard] = useState(false);
   const { openLibrary: openBrandLibrary } = useBrandKit();
+  const { status: saveStatus, lastSavedAt } = useCanvasSaveStatus();
 
   // Common button classes
   const headerButtonClass =
@@ -202,7 +206,9 @@ export const CanvasHeader: React.FC<CanvasHeaderProps> = ({ onBack, onSettingsCl
     <div className="fixed top-0 left-0 right-0 z-50 bg-neutral-950/95 backdrop-blur-sm border-b border-neutral-800/50">
       <div className="px-2 sm:px-4 md:px-6 flex items-center justify-between h-12 gap-2 py-2">
         <div className="flex items-center gap-2 min-w-0 flex-1">
-          <BackButton onClick={onBack} className="mt-8 flex-shrink-0" />
+          <Tooltip content={t('common.back')} position="bottom">
+            <BackButton onClick={onBack} className="mb-0 flex-shrink-0" />
+          </Tooltip>
           <div className="flex items-center gap-1.5 text-xs text-neutral-400 min-w-0">
             <Button
               variant="ghost"
@@ -231,6 +237,7 @@ export const CanvasHeader: React.FC<CanvasHeaderProps> = ({ onBack, onSettingsCl
                 {displayName}
               </span>
             )}
+            <SaveStatusIndicator status={saveStatus} lastSavedAt={lastSavedAt} />
           </div>
         </div>
         <div className="flex items-center gap-2 flex-shrink-0">
@@ -241,80 +248,73 @@ export const CanvasHeader: React.FC<CanvasHeaderProps> = ({ onBack, onSettingsCl
               onAddClick={() => setShowBrandWizard(true)}
               className="hidden sm:flex h-9"
             />
-            <Button
-              variant="ghost"
-              onClick={() => openBrandLibrary()}
-              disabled={!linkedGuidelineId}
-              className={cn(
-                headerButtonClass,
-                'hover:border-neutral-600/30 flex-shrink-0 disabled:opacity-30'
-              )}
-              title={t('mockup.openMediaLibrary')}
-            >
-              <Palette size={16} />
-            </Button>
+            <Tooltip content={t('mockup.openMediaLibrary')} position="bottom">
+              <Button
+                variant="ghost"
+                onClick={() => openBrandLibrary()}
+                disabled={!linkedGuidelineId}
+                className={cn(
+                  headerButtonClass,
+                  'hover:border-neutral-600/30 flex-shrink-0 disabled:opacity-30'
+                )}
+                aria-label={t('mockup.openMediaLibrary')}
+              >
+                <Palette size={16} />
+              </Button>
+            </Tooltip>
           </div>
 
           {projectId && (
+            <Tooltip content={t('canvas.share')} position="bottom">
+              <Button
+                variant="ghost"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  handleShareClick();
+                }}
+                className={cn(headerButtonClass, isCollaborative ? activeHeaderButtonClass : '')}
+                aria-label={t('canvas.share')}
+                type="button"
+              >
+                <Share2 size={16} />
+              </Button>
+            </Tooltip>
+          )}
+          <Tooltip content={t('canvasHeader.communityPresets')} position="bottom">
             <Button
               variant="ghost"
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                handleShareClick();
+              onClick={() => {
+                if (activeSidePanel === 'community-presets') {
+                  setActiveSidePanel(null);
+                } else {
+                  setActiveSidePanel('community-presets');
+                }
               }}
-              className={cn(headerButtonClass, isCollaborative ? activeHeaderButtonClass : '')}
-              title={t('canvas.share')}
-              type="button"
+              className={cn(
+                headerButtonClass,
+                activeSidePanel === 'community-presets' ? activeHeaderButtonClass : ''
+              )}
+              aria-label={t('canvasHeader.communityPresets')}
+              aria-pressed={activeSidePanel === 'community-presets'}
             >
-              <Share2 size={16} />
+              <Users size={16} />
             </Button>
-          )}
-          <Button
-            variant="ghost"
-            onClick={() => {
-              if (activeSidePanel === 'community-presets') {
-                setActiveSidePanel(null);
-              } else {
-                setActiveSidePanel('community-presets');
-              }
-            }}
-            className={cn(
-              headerButtonClass,
-              activeSidePanel === 'community-presets' ? activeHeaderButtonClass : ''
-            )}
-            title="Community Presets"
-          >
-            <Users size={16} />
-          </Button>
-          {onLoadWorkflow && (
-            <Button
-              variant="ghost"
-              onClick={() => onLoadWorkflow?.()}
-              className={headerButtonClass}
-              title={t('workflows.loadWorkflow')}
-            >
-              <FolderOpen size={16} />
-            </Button>
-          )}
-          {onSaveWorkflow && (
-            <Button
-              variant="ghost"
-              onClick={() => onSaveWorkflow?.()}
-              className={headerButtonClass}
-              title={t('workflows.saveWorkflow')}
-            >
-              <Save size={16} />
-            </Button>
-          )}
+          </Tooltip>
 
           {/* Download menu — click to open (Radix); the old hover menu closed in the gap */}
           <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className={headerButtonClass} title={t('canvas.download')}>
-                <Download size={16} />
-              </Button>
-            </DropdownMenuTrigger>
+            <Tooltip content={t('canvas.download')} position="bottom">
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  className={headerButtonClass}
+                  aria-label={t('canvas.download')}
+                >
+                  <Download size={16} />
+                </Button>
+              </DropdownMenuTrigger>
+            </Tooltip>
             <DropdownMenuContent align="end" className="w-52 z-[60]">
               <DropdownMenuItem onSelect={() => onExportImagesRequest?.()} className="gap-2 text-xs">
                 <Download size={12} className="text-muted-foreground" />
@@ -338,24 +338,58 @@ export const CanvasHeader: React.FC<CanvasHeaderProps> = ({ onBack, onSettingsCl
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+
+          {/* Overflow: rarely used project actions. Autosave is the truth, so the
+              floppy that meant "save as workflow" lives here, with its real name. */}
+          {(onSaveWorkflow || onLoadWorkflow) && (
+            <DropdownMenu>
+              <Tooltip content={t('canvasHeader.moreActions')} position="bottom">
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    className={headerButtonClass}
+                    aria-label={t('canvasHeader.moreActions')}
+                  >
+                    <MoreHorizontal size={16} />
+                  </Button>
+                </DropdownMenuTrigger>
+              </Tooltip>
+              <DropdownMenuContent align="end" className="w-52 z-[60]">
+                {onSaveWorkflow && (
+                  <DropdownMenuItem onSelect={() => onSaveWorkflow?.()} className="gap-2 text-xs">
+                    <Save size={12} className="text-muted-foreground" />
+                    {t('canvasHeader.saveAsWorkflow')}
+                  </DropdownMenuItem>
+                )}
+                {onLoadWorkflow && (
+                  <DropdownMenuItem onSelect={() => onLoadWorkflow?.()} className="gap-2 text-xs">
+                    <FolderOpen size={12} className="text-muted-foreground" />
+                    {t('workflows.loadWorkflow')}
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           <AuthButton
             subscriptionStatus={contextSubscriptionStatus}
             onCreditsClick={() => onCreditPackagesModalOpen?.()}
           />
-          <Button
-            variant="ghost"
-            onClick={() => {
-              if (onSettingsClick) {
-                onSettingsClick();
-              } else {
-                setShowSettingsModal(true);
-              }
-            }}
-            className={headerButtonClass}
-            title={t('canvas.settings')}
-          >
-            <Settings size={14} />
-          </Button>
+          <Tooltip content={t('canvas.settings')} position="bottom">
+            <Button
+              variant="ghost"
+              onClick={() => {
+                if (onSettingsClick) {
+                  onSettingsClick();
+                } else {
+                  setShowSettingsModal(true);
+                }
+              }}
+              className={headerButtonClass}
+              aria-label={t('canvas.settings')}
+            >
+              <Settings size={14} />
+            </Button>
+          </Tooltip>
         </div>
       </div>
 
@@ -412,5 +446,46 @@ export const CanvasHeader: React.FC<CanvasHeaderProps> = ({ onBack, onSettingsCl
         }}
       />
     </div>
+  );
+};
+
+/** Real save state from autosave: Salvando… / Salvo / Não salvo / Erro. */
+const SaveStatusIndicator: React.FC<{
+  status: ReturnType<typeof useCanvasSaveStatus>['status'];
+  lastSavedAt: Date | null;
+}> = ({ status, lastSavedAt }) => {
+  const { t } = useTranslation();
+  if (status === 'idle') return null;
+
+  const time = lastSavedAt
+    ? lastSavedAt.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+    : null;
+  const label =
+    status === 'saving'
+      ? t('canvasHeader.saveStatus.saving')
+      : status === 'saved'
+        ? t('canvasHeader.saveStatus.saved')
+        : status === 'error'
+          ? t('canvasHeader.saveStatus.error')
+          : t('canvasHeader.saveStatus.unsaved');
+  const title =
+    status === 'saved' && time ? `${t('canvasHeader.saveStatus.savedAt')} ${time}` : label;
+
+  return (
+    <span
+      role="status"
+      aria-live="polite"
+      title={title}
+      className={cn(
+        'ml-2 hidden shrink-0 items-center gap-1 text-2xs sm:flex',
+        status === 'error' ? 'text-destructive' : 'text-muted-foreground'
+      )}
+    >
+      {status === 'saving' && <Loader2 size={11} className="animate-spin" />}
+      {status === 'saved' && <Check size={11} />}
+      {status === 'error' && <AlertCircle size={11} />}
+      {status === 'dirty' && <span className="h-1.5 w-1.5 rounded-full bg-muted-foreground" />}
+      {label}
+    </span>
   );
 };

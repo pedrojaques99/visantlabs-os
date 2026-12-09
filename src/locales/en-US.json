@@ -2130,7 +2130,10 @@
     "shared": {
       "project_not_found": "Project not found",
       "shared_canvas": "Shared Canvas",
-      "failed_to_load_shared_project": "Could not load the shared project."
+      "failed_to_load_shared_project": "Could not load the shared project.",
+      "home": "Home",
+      "not_found_description": "This project does not exist or is no longer shared.",
+      "go_home": "Go home"
     },
     "brand_asset_added_to_canvas": "Brand asset added to the canvas",
     "import_failed": "Import failed: {error}",
@@ -2351,6 +2354,11 @@
       "exportAllPng": "Export all (PNG)",
       "exportJson": "Export as JSON",
       "importJson": "Import from JSON"
+    },
+    "emptyHint": {
+      "before": "Right-click or press",
+      "after": "to add nodes",
+      "secondary": "Drag images here or use the bar on the left"
     }
   },
   "canvasBottomToolbar": {
@@ -2771,7 +2779,8 @@
       "applyingShader": "Applying shader…",
       "imageConnected": "Image connected",
       "title": "Shader effect",
-      "readyToProcess": "Ready to process"
+      "readyToProcess": "Ready to process",
+      "openControls": "Open controls in side panel"
     },
     "shared": {
       "imageDownloaded": "Image downloaded!",
@@ -3130,6 +3139,12 @@
       "rotation": "Rotation",
       "tileOn": "Tile: on",
       "tileOff": "Tile: off"
+    },
+    "feedback": {
+      "remove": "Remove feedback",
+      "good": "Good result (helps the model)",
+      "bad": "Bad result (report)",
+      "unavailable": "Feedback unavailable for this result"
     }
   },
   "canvasToolbar": {
@@ -3182,7 +3197,8 @@
       "upscale": "Upscale"
     },
     "title": "Tools",
-    "toggleDrawingMode": "Toggle Drawing Mode"
+    "toggleDrawingMode": "Toggle Drawing Mode",
+    "more": "More nodes"
   },
   "command": {
     "placeholder": "Search apps, brands, actions…",
@@ -5580,7 +5596,9 @@
     "shareRemoved": "Share removed!",
     "userEmailPlaceholder": "User email",
     "usersWhoCanEdit": "Users who can Edit",
-    "usersWhoCanView": "Users who can View"
+    "usersWhoCanView": "Users who can View",
+    "editorEmailPlaceholder": "Collaborator email",
+    "viewerEmailPlaceholder": "Viewer email"
   },
   "storage": {
     "of": "of",
@@ -8983,7 +9001,13 @@
     "exportSelected": "Export selected"
   },
   "canvasPanel": {
-    "brandMedia": "Brand media"
+    "brandMedia": "Brand media",
+    "shaderControls": "Shader controls",
+    "chatAssistant": "Chat assistant",
+    "noNodeSelected": "No node selected",
+    "selectSupportedNode": "Select a shader or chat node to see its controls",
+    "resize": "Resize panel",
+    "node": "Node"
   },
   "quickActions": {
     "saved": "{size} saved"
@@ -9686,5 +9710,173 @@
     "fallbackWord": "delete",
     "deleted": "{name} was deleted",
     "failed": "Couldn't delete the brand. Try again."
+  },
+  "canvasNodeRegistry": {
+    "prompt": {
+      "label": "Prompt",
+      "description": "Generate an image from text"
+    },
+    "image": {
+      "label": "Image",
+      "description": "Upload an image to use as input"
+    },
+    "mockup": {
+      "label": "Mockup",
+      "description": "Place art on a product, angle, texture or light preset"
+    },
+    "video": {
+      "label": "Video",
+      "description": "Generate video from a prompt or image"
+    },
+    "text": {
+      "label": "Text",
+      "description": "A note or text block"
+    },
+    "merge": {
+      "label": "Merge",
+      "description": "Combine several images into one"
+    },
+    "chat": {
+      "label": "Chat",
+      "description": "Talk to an assistant that reads the canvas"
+    },
+    "brandCore": {
+      "label": "Brand",
+      "description": "Logo, identity and strategy feeding generation"
+    },
+    "strategy": {
+      "label": "Strategy",
+      "description": "Brand strategy sections"
+    },
+    "brandBatch": {
+      "label": "Brand batch",
+      "description": "Generate a batch with the brand applied"
+    },
+    "brandkit": {
+      "label": "Brand kit",
+      "description": "Five mockups of the brand at once"
+    },
+    "shader": {
+      "label": "Shader",
+      "description": "Halftone, VHS, dither and other effects"
+    },
+    "upscale": {
+      "label": "Upscale",
+      "description": "Increase resolution with AI"
+    },
+    "director": {
+      "label": "Director",
+      "description": "Analyze an image and write the prompt"
+    },
+    "videoInput": {
+      "label": "Video input",
+      "description": "Upload a video to use as input"
+    },
+    "angle": {
+      "label": "Angle",
+      "description": "Camera angle preset"
+    },
+    "texture": {
+      "label": "Texture",
+      "description": "Texture preset"
+    },
+    "ambience": {
+      "label": "Ambience",
+      "description": "Environment preset"
+    },
+    "luminance": {
+      "label": "Luminance",
+      "description": "Lighting preset"
+    },
+    "brand": {
+      "label": "Brand (legacy)",
+      "description": "Older brand node"
+    },
+    "logo": {
+      "label": "Logo",
+      "description": "Logo image"
+    },
+    "upscaleBicubic": {
+      "label": "Bicubic upscale",
+      "description": "Fast local resize"
+    },
+    "textureFilter": {
+      "label": "Texture filter",
+      "description": "Texture overlay filter"
+    },
+    "studio3d": {
+      "label": "3D Studio",
+      "description": "3D scene render"
+    },
+    "colorExtractor": {
+      "label": "Color extractor",
+      "description": "Pull a palette from an image"
+    },
+    "pdf": {
+      "label": "PDF",
+      "description": "PDF document input"
+    },
+    "nodeBuilder": {
+      "label": "Node builder",
+      "description": "Build a custom AI node"
+    },
+    "custom": {
+      "label": "Custom node",
+      "description": "Node built with the node builder"
+    },
+    "variables": {
+      "label": "Variables",
+      "description": "Variables for prompts"
+    },
+    "data": {
+      "label": "Data",
+      "description": "CSV or JSON rows"
+    },
+    "batchRunner": {
+      "label": "Batch runner",
+      "description": "Run a prompt per data row"
+    },
+    "output": {
+      "label": "Output",
+      "description": "Generated result"
+    }
+  },
+  "canvasPalette": {
+    "title": "Add node",
+    "searchPlaceholder": "Search nodes…",
+    "empty": "No node found",
+    "categories": {
+      "generate": "Generate",
+      "input": "Input",
+      "edit": "Edit",
+      "brand": "Brand",
+      "assistant": "Assistant",
+      "advanced": "Advanced",
+      "actions": "Actions"
+    },
+    "actions": {
+      "paste": "Paste",
+      "toggleUI": "Show/hide interface",
+      "export": "Export"
+    },
+    "footer": {
+      "navigate": "navigate",
+      "insert": "insert"
+    }
+  },
+  "canvasHeader": {
+    "communityPresets": "Community presets",
+    "moreActions": "More actions",
+    "saveAsWorkflow": "Save as workflow",
+    "noBrand": "No brand",
+    "newBrand": "New brand…",
+    "brandLoading": "Loading…",
+    "saveStatus": {
+      "saving": "Saving…",
+      "saved": "Saved",
+      "savedAt": "Saved at",
+      "unsaved": "Unsaved",
+      "error": "Not saved"
+    }
   }
 }

@@ -2130,7 +2130,10 @@
     "shared": {
       "project_not_found": "Projeto não encontrado",
       "shared_canvas": "Canvas compartilhado",
-      "failed_to_load_shared_project": "Não foi possível carregar o projeto compartilhado."
+      "failed_to_load_shared_project": "Não foi possível carregar o projeto compartilhado.",
+      "home": "Início",
+      "not_found_description": "Esse projeto não existe ou não está mais compartilhado.",
+      "go_home": "Voltar ao início"
     },
     "brand_asset_added_to_canvas": "Asset da marca adicionado ao canvas",
     "import_failed": "Falha ao importar: {error}",
@@ -2351,6 +2354,11 @@
       "exportAllPng": "Exportar todas (PNG)",
       "exportJson": "Exportar como JSON",
       "importJson": "Importar de JSON"
+    },
+    "emptyHint": {
+      "before": "Clique com o botão direito ou aperte",
+      "after": "pra adicionar nós",
+      "secondary": "Arraste imagens pra cá ou use a barra à esquerda"
     }
   },
   "canvasBottomToolbar": {
@@ -2771,7 +2779,8 @@
       "applyingShader": "Aplicando shader…",
       "imageConnected": "Imagem conectada",
       "title": "Efeito de shader",
-      "readyToProcess": "Pronto para processar"
+      "readyToProcess": "Pronto para processar",
+      "openControls": "Abrir controles no painel lateral"
     },
     "shared": {
       "imageDownloaded": "Imagem baixada!",
@@ -3130,6 +3139,12 @@
       "rotation": "Rotação",
       "tileOn": "Repetir: ligado",
       "tileOff": "Repetir: desligado"
+    },
+    "feedback": {
+      "remove": "Tirar avaliação",
+      "good": "Ficou bom (ajuda o modelo)",
+      "bad": "Ficou ruim (avisar)",
+      "unavailable": "Não dá pra avaliar esse resultado"
     }
   },
   "canvasToolbar": {
@@ -3182,7 +3197,8 @@
       "upscale": "Upscale"
     },
     "title": "Ferramentas",
-    "toggleDrawingMode": "Alternar Modo de Desenho"
+    "toggleDrawingMode": "Alternar Modo de Desenho",
+    "more": "Mais nós"
   },
   "command": {
     "placeholder": "Buscar apps, marcas, ações…",
@@ -5580,7 +5596,9 @@
     "shareRemoved": "Compartilhamento removido!",
     "userEmailPlaceholder": "E-mail do usuário",
     "usersWhoCanEdit": "Usuários que podem Editar",
-    "usersWhoCanView": "Usuários que podem Visualizar"
+    "usersWhoCanView": "Usuários que podem Visualizar",
+    "editorEmailPlaceholder": "E-mail de quem vai editar",
+    "viewerEmailPlaceholder": "E-mail de quem vai ver"
   },
   "storage": {
     "of": "de",
@@ -8983,7 +9001,13 @@
     "exportSelected": "Exportar selecionadas"
   },
   "canvasPanel": {
-    "brandMedia": "Mídia da marca"
+    "brandMedia": "Mídia da marca",
+    "shaderControls": "Controles do shader",
+    "chatAssistant": "Assistente de chat",
+    "noNodeSelected": "Nenhum nó selecionado",
+    "selectSupportedNode": "Selecione um nó de shader ou chat pra ver os controles",
+    "resize": "Redimensionar painel",
+    "node": "Nó"
   },
   "quickActions": {
     "saved": "{size} a menos"
@@ -9686,5 +9710,173 @@
     "fallbackWord": "excluir",
     "deleted": "{name} foi excluída",
     "failed": "Não deu pra excluir a marca. Tente de novo."
+  },
+  "canvasNodeRegistry": {
+    "prompt": {
+      "label": "Prompt",
+      "description": "Gera imagem a partir de texto"
+    },
+    "image": {
+      "label": "Imagem",
+      "description": "Sobe uma imagem pra usar de entrada"
+    },
+    "mockup": {
+      "label": "Mockup",
+      "description": "Põe a arte num produto, ângulo, textura ou luz"
+    },
+    "video": {
+      "label": "Vídeo",
+      "description": "Gera vídeo a partir de prompt ou imagem"
+    },
+    "text": {
+      "label": "Texto",
+      "description": "Uma nota ou bloco de texto"
+    },
+    "merge": {
+      "label": "Mesclar",
+      "description": "Junta várias imagens numa só"
+    },
+    "chat": {
+      "label": "Chat",
+      "description": "Conversa com um assistente que lê o canvas"
+    },
+    "brandCore": {
+      "label": "Marca",
+      "description": "Logo, identidade e estratégia que alimentam a geração"
+    },
+    "strategy": {
+      "label": "Estratégia",
+      "description": "Seções de estratégia da marca"
+    },
+    "brandBatch": {
+      "label": "Lote da marca",
+      "description": "Gera um lote com a marca aplicada"
+    },
+    "brandkit": {
+      "label": "Kit de marca",
+      "description": "Cinco mockups da marca de uma vez"
+    },
+    "shader": {
+      "label": "Shader",
+      "description": "Halftone, VHS, dither e outros efeitos"
+    },
+    "upscale": {
+      "label": "Ampliar",
+      "description": "Aumenta a resolução com IA"
+    },
+    "director": {
+      "label": "Diretor",
+      "description": "Analisa a imagem e escreve o prompt"
+    },
+    "videoInput": {
+      "label": "Vídeo de entrada",
+      "description": "Sobe um vídeo pra usar de entrada"
+    },
+    "angle": {
+      "label": "Ângulo",
+      "description": "Preset de ângulo de câmera"
+    },
+    "texture": {
+      "label": "Textura",
+      "description": "Preset de textura"
+    },
+    "ambience": {
+      "label": "Ambiente",
+      "description": "Preset de ambiente"
+    },
+    "luminance": {
+      "label": "Luz",
+      "description": "Preset de iluminação"
+    },
+    "brand": {
+      "label": "Marca (antiga)",
+      "description": "Versão antiga do nó de marca"
+    },
+    "logo": {
+      "label": "Logo",
+      "description": "Imagem do logo"
+    },
+    "upscaleBicubic": {
+      "label": "Ampliar rápido",
+      "description": "Redimensiona local, sem IA"
+    },
+    "textureFilter": {
+      "label": "Filtro de textura",
+      "description": "Filtro com textura sobreposta"
+    },
+    "studio3d": {
+      "label": "Estúdio 3D",
+      "description": "Render de cena 3D"
+    },
+    "colorExtractor": {
+      "label": "Extrair cores",
+      "description": "Tira uma paleta de uma imagem"
+    },
+    "pdf": {
+      "label": "PDF",
+      "description": "Documento PDF de entrada"
+    },
+    "nodeBuilder": {
+      "label": "Criador de nó",
+      "description": "Monta um nó de IA sob medida"
+    },
+    "custom": {
+      "label": "Nó personalizado",
+      "description": "Nó feito no criador de nó"
+    },
+    "variables": {
+      "label": "Variáveis",
+      "description": "Variáveis pros prompts"
+    },
+    "data": {
+      "label": "Dados",
+      "description": "Linhas de CSV ou JSON"
+    },
+    "batchRunner": {
+      "label": "Rodar em lote",
+      "description": "Roda um prompt por linha de dados"
+    },
+    "output": {
+      "label": "Resultado",
+      "description": "Resultado gerado"
+    }
+  },
+  "canvasPalette": {
+    "title": "Adicionar nó",
+    "searchPlaceholder": "Buscar nó…",
+    "empty": "Nenhum nó encontrado",
+    "categories": {
+      "generate": "Gerar",
+      "input": "Entrada",
+      "edit": "Editar",
+      "brand": "Marca",
+      "assistant": "Assistente",
+      "advanced": "Avançado",
+      "actions": "Ações"
+    },
+    "actions": {
+      "paste": "Colar",
+      "toggleUI": "Mostrar/esconder interface",
+      "export": "Exportar"
+    },
+    "footer": {
+      "navigate": "navegar",
+      "insert": "inserir"
+    }
+  },
+  "canvasHeader": {
+    "communityPresets": "Presets da comunidade",
+    "moreActions": "Mais ações",
+    "saveAsWorkflow": "Salvar como workflow",
+    "noBrand": "Sem marca",
+    "newBrand": "Nova marca…",
+    "brandLoading": "Carregando…",
+    "saveStatus": {
+      "saving": "Salvando…",
+      "saved": "Salvo",
+      "savedAt": "Salvo às",
+      "unsaved": "Não salvo",
+      "error": "Não salvou"
+    }
   }
 }

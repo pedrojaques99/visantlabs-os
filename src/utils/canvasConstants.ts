@@ -3,39 +3,17 @@
  * Shared constants for the Canvas Flow component and related functionality
  */
 
-/**
- * Node-toolbar item ids that can be dragged onto the canvas.
- *
- * SSoT: `CanvasNodeToolbar` types each item id as `DroppableNodeType`, and the
- * drop handler in `CanvasPage` maps it with a `Record<DroppableNodeType, …>`,
- * so adding a toolbar item without a drop creator (or vice versa) fails tsc.
- * Ids are toolbar ids, not always ReactFlow node types (e.g. `brandkit`
- * creates 5 mockup nodes).
- */
-export const DROPPABLE_NODE_TYPES = [
-  'prompt',
-  'mockup',
-  'director',
-  'merge',
-  'upscale',
-  'angle',
-  'studio3d',
-  'shader',
-  'brandBatch',
-  'chat',
-  'ambience',
-  'luminance',
-  'texture',
-  'textureFilter',
-  'nodeBuilder',
-  'brandCore',
-  'brandkit',
-  'colorExtractor',
-  'pdf',
-  'strategy',
-] as const;
+import { DROPPABLE_TYPES, type DroppableNodeType } from '@/components/canvas/nodeRegistry';
 
-export type DroppableNodeType = (typeof DROPPABLE_NODE_TYPES)[number];
+/**
+ * Ids that can be dragged from the rail onto the canvas.
+ * Derived from the node registry (`components/canvas/nodeRegistry.ts`), the
+ * single source of truth — never edit by hand. Ids are registry keys, not
+ * always ReactFlow node types (e.g. `brandkit` creates 5 mockup nodes).
+ */
+export const DROPPABLE_NODE_TYPES: readonly DroppableNodeType[] = DROPPABLE_TYPES;
+
+export type { DroppableNodeType };
 
 /**
  * Maximum file size for image uploads (10MB)

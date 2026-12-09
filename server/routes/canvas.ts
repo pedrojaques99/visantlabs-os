@@ -1137,10 +1137,25 @@ router.get('/:id', apiRateLimiter, authenticate, async (req: AuthRequest, res) =
   }
 });
 
+/** React Flow viewport `{ x, y, zoom }` with finite numbers and a positive zoom. */
+const isValidViewport = (v: unknown): v is { x: number; y: number; zoom: number } => {
+  if (!v || typeof v !== 'object') return false;
+  const { x, y, zoom } = v as Record<string, unknown>;
+  return (
+    typeof x === 'number' &&
+    Number.isFinite(x) &&
+    typeof y === 'number' &&
+    Number.isFinite(y) &&
+    typeof zoom === 'number' &&
+    Number.isFinite(zoom) &&
+    zoom > 0
+  );
+};
+
 // Create new canvas project
 router.post('/', apiRateLimiter, authenticate, async (req: AuthRequest, res) => {
   try {
-    const { name, nodes, edges, drawings, linkedGuidelineId } = req.body;
+    const { name, nodes, edges, drawings, linkedGuidelineId, viewport } = req.body;
 
     if (!req.userId) {
       return res.status(401).json({ error: 'User not authenticated' });
@@ -1170,6 +1185,7 @@ router.post('/', apiRateLimiter, authenticate, async (req: AuthRequest, res) => 
         edges: edges as any,
         drawings: drawings !== undefined ? (drawings as any) : null,
         linkedGuidelineId: linkedGuidelineId || null,
+        ...(isValidViewport(viewport) ? { viewport } : {}),
       },
     });
 
@@ -1232,7 +1248,7 @@ router.put('/:id', apiRateLimiter, authenticate, async (req: AuthRequest, res) =
       return res.status(400).json({ error: 'Invalid request body' });
     }
 
-    const { name, nodes, edges, drawings, linkedGuidelineId } = req.body;
+    const { name, nodes, edges, drawings, linkedGuidelineId, viewport } = req.body;
 
     if (!req.userId) {
       return res.status(401).json({ error: 'User not authenticated' });
@@ -1437,6 +1453,9 @@ router.put('/:id', apiRateLimiter, authenticate, async (req: AuthRequest, res) =
     }
     if (linkedGuidelineId !== undefined) {
       updateData.linkedGuidelineId = linkedGuidelineId;
+    }
+    if (isValidViewport(viewport)) {
+      updateData.viewport = viewport;
     }
 
     const project = await prisma.canvasProject.update({

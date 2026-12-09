@@ -220,27 +220,10 @@ export const useCanvasKeyboard = (
     { preventDefault: true, enableOnFormTags: false }
   );
 
-  // Ctrl+K / Cmd+K — open context menu at center of screen
+  // Ctrl+K / Cmd+K — open the add-node palette at the center of the screen.
+  // (Ctrl+N was removed: Chrome reserves it for a new window.)
   useHotkeys(
     'ctrl+k,meta+k',
-    () => {
-      if (reactFlowInstance && reactFlowWrapper?.current) {
-        const pane = reactFlowWrapper.current.querySelector('.react-flow__pane');
-        if (pane) {
-          const rect = pane.getBoundingClientRect();
-          setContextMenu({
-            x: window.innerWidth / 2 - rect.left,
-            y: window.innerHeight / 2 - rect.top,
-          });
-        }
-      }
-    },
-    { preventDefault: true, enableOnFormTags: false }
-  );
-
-  // Ctrl+N / Cmd+N — open context menu at center of screen (same as K)
-  useHotkeys(
-    'ctrl+n,meta+n',
     () => {
       if (reactFlowInstance && reactFlowWrapper?.current) {
         const pane = reactFlowWrapper.current.querySelector('.react-flow__pane');

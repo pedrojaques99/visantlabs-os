@@ -5,41 +5,20 @@ import { useLayout } from '@/hooks/useLayout';
 import { usePremiumAccess } from '@/hooks/usePremiumAccess';
 import { getImageUrl } from '@/utils/imageUtils';
 import { trackCanvasEvent } from '@/utils/canvasAnalytics';
-import { isValidDroppableNodeType, type DroppableNodeType } from '@/utils/canvasConstants';
-import { ImageNode } from '../components/reactflow/ImageNode';
-import { MergeNode } from '../components/reactflow/MergeNode';
-import { UpscaleNode } from '../components/reactflow/UpscaleNode';
-import { UpscaleBicubicNode } from '../components/reactflow/UpscaleBicubicNode';
-import { MockupNode } from '../components/reactflow/MockupNode';
-import { AngleNode } from '../components/reactflow/AngleNode';
-import { TextureNode } from '../components/reactflow/TextureNode';
-import { AmbienceNode } from '../components/reactflow/AmbienceNode';
-import { LuminanceNode } from '../components/reactflow/LuminanceNode';
-import { ShaderNode } from '../components/reactflow/ShaderNode';
-import { PromptNode } from '../components/reactflow/PromptNode';
-import { SavePromptModal } from '../components/reactflow/SavePromptModal';
-import { OutputNode } from '../components/reactflow/OutputNode';
-import { BrandNode } from '../components/reactflow/BrandNode';
-import { PDFNode } from '../components/reactflow/PDFNode';
-import { StrategyNode } from '../components/reactflow/StrategyNode';
-import { BrandCore } from '../components/reactflow/BrandCore';
-import { VideoNode } from '../components/reactflow/VideoNode';
-import { VideoInputNode } from '../components/reactflow/VideoInputNode';
-import { ColorExtractorNode } from '../components/reactflow/ColorExtractorNode';
-import { TextNode } from '../components/reactflow/TextNode';
-import { ChatNode } from '../components/reactflow/ChatNode';
-import { DirectorNode } from '../components/reactflow/DirectorNode';
-import { NodeBuilderNode } from '../components/reactflow/NodeBuilderNode';
-import { CustomNode } from '../components/reactflow/CustomNode';
-import { VariablesNode } from '../components/reactflow/VariablesNode';
-import { DataNode } from '../components/reactflow/DataNode';
-import { BatchRunnerNode } from '../components/reactflow/BatchRunnerNode';
-import { BrandBatchNode } from '../components/reactflow/BrandBatchNode';
-import { TextureFilterNode } from '../components/reactflow/TextureFilterNode';
-import { Studio3DNode } from '../components/reactflow/Studio3DNode';
+import { isValidDroppableNodeType } from '@/utils/canvasConstants';
 import { BrandingProjectSelectModal } from '../components/reactflow/BrandingProjectSelectModal';
+import { SavePromptModal } from '../components/reactflow/SavePromptModal';
 import { CanvasBottomToolbar, type CanvasTool } from '../components/canvas/CanvasBottomToolbar';
-import { ContextMenu } from '../components/reactflow/contextmenu/ContextMenu';
+import { AddNodePalette } from '../components/canvas/AddNodePalette';
+import { nodeTypes } from '../components/canvas/nodeTypes';
+import {
+  getMenuItems,
+  getRailItems,
+  getRegistryEntry,
+  getExportableMedia,
+  type NodeCreatorName,
+  type RegistryItem,
+} from '../components/canvas/nodeRegistry';
 import { EdgeContextMenu } from '../components/reactflow/contextmenu/EdgeContextMenu';
 import { ImageContextMenu } from '../components/reactflow/contextmenu/ImageContextMenu';
 import { NodeContextMenu } from '../components/reactflow/contextmenu/NodeContextMenu';
@@ -48,7 +27,6 @@ import type {
   FlowNodeData,
   ImageNodeData,
   MergeNodeData,
-  EditNodeData,
   UpscaleNodeData,
   UpscaleBicubicNodeData,
   PromptNodeData,
@@ -88,7 +66,6 @@ import { useCanvasHistory } from '@/hooks/canvas/useCanvasHistory';
 import { useCanvasProject } from '@/hooks/canvas/useCanvasProject';
 import { useCanvasNodeHandlers } from '@/hooks/canvas/useCanvasNodeHandlers';
 import { useCanvasNodeCreation } from '@/hooks/canvas/useCanvasNodeCreation';
-import { useCanvasToolbarActions } from '@/hooks/canvas/useCanvasToolbarActions';
 import { useCanvasEvents } from '@/hooks/canvas/useCanvasEvents';
 import { useCanvasContextMenu } from '@/hooks/canvas/useCanvasContextMenu';
 import { useCanvasKeyboard } from '@/hooks/canvas/useCanvasKeyboard';
@@ -101,6 +78,8 @@ import { CollaborativeCanvas } from '../components/canvas/CollaborativeCanvas';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { UniversalSidePanel } from '../components/canvas/UniversalSidePanel';
 import { DirectorSidePanel } from '../components/canvas/DirectorSidePanel';
+import { CANVAS_OPEN_SIDE_PANEL_EVENT } from '../components/canvas/sidePanelEvents';
+import { setCanvasSaveStatus } from '../components/canvas/canvasSaveStatus';
 import {
   cleanEdgeHandles,
   mockupArraysEqual,
@@ -151,41 +130,6 @@ import { GEMINI_MODELS } from '@/constants/geminiModels';
 import { Input } from '@/components/ui/input';
 import { PageShell } from '@/components/ui/PageShell';
 
-// Node types
-const nodeTypes = {
-  image: ImageNode,
-  merge: MergeNode,
-  logo: ImageNode,
-  upscale: UpscaleNode,
-  upscaleBicubic: UpscaleBicubicNode,
-  mockup: MockupNode,
-  angle: AngleNode,
-  texture: TextureNode,
-  ambience: AmbienceNode,
-  luminance: LuminanceNode,
-  shader: ShaderNode,
-  prompt: PromptNode,
-  output: OutputNode,
-  brand: BrandNode,
-  pdf: PDFNode,
-  strategy: StrategyNode,
-  brandCore: BrandCore,
-  video: VideoNode,
-  videoInput: VideoInputNode,
-  colorExtractor: ColorExtractorNode,
-  text: TextNode,
-  chat: ChatNode,
-  director: DirectorNode,
-  nodeBuilder: NodeBuilderNode,
-  custom: CustomNode,
-  variables: VariablesNode,
-  data: DataNode,
-  batchRunner: BatchRunnerNode,
-  brandBatch: BrandBatchNode,
-  textureFilter: TextureFilterNode,
-  studio3d: Studio3DNode,
-} as const;
-
 export const CanvasPage: React.FC = () => {
   const navigate = useNavigate();
   const { isAuthenticated, subscriptionStatus, setSubscriptionStatus } = useLayout();
@@ -199,18 +143,6 @@ export const CanvasPage: React.FC = () => {
   const [nodes, setNodes, onNodesChange] = useNodesState<Node<FlowNodeData>>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
 
-  // Log when CanvasPage component mounts
-  useEffect(() => {
-    if (isLocalDevelopment()) {
-      console.log('[CanvasPage] 🎨 Component mounted:', {
-        timestamp: new Date().toISOString(),
-        isAuthenticated,
-        hasAccess,
-        isLoadingAccess,
-      });
-    }
-  }, []);
-
   // Handle node creation from URL params
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -222,9 +154,11 @@ export const CanvasPage: React.FC = () => {
       const validTypes = ['mockup', 'angle', 'texture', 'ambience', 'luminance'];
 
       if (validTypes.includes(type)) {
+        // Every preset category (angle/texture/ambience/luminance) is served by
+        // the mockup node now; the per-category nodes are legacy (render only).
         const newNode: Node<FlowNodeData> = {
-          id: generateNodeId(type),
-          type: type,
+          id: generateNodeId('mockup'),
+          type: 'mockup',
           position: {
             x: window.innerWidth / 2 - 160,
             y: window.innerHeight / 2 - 100,
@@ -256,28 +190,11 @@ export const CanvasPage: React.FC = () => {
   const edgeStrokeWidth = canvasHeader.edgeStrokeWidth;
   // Universal Panel State
   const [isUniversalPanelOpen, setIsUniversalPanelOpen] = useState(false);
+  // Node pinned to the side panel by an explicit "open in panel" (chat, shader).
   const [openChatNodeId, setOpenChatNodeId] = useState<string | null>(null);
   const [openDirectorNodeId, setOpenDirectorNodeId] = useState<string | null>(null);
-  const chatSidebarRef = useRef<HTMLElement>(null);
-  const [isLargeScreen, setIsLargeScreen] = useState(false);
-
-  // Chat sidebar dimensions
-  const CHAT_SIDEBAR_WIDTH = 400;
-  const CHAT_SIDEBAR_COLLAPSED_WIDTH = 56;
-  const RESIZER_WIDTH = 8;
   const [showDeleteChatNodeModal, setShowDeleteChatNodeModal] = useState(false);
   const [chatNodeToDelete, setChatNodeToDelete] = useState<string | null>(null);
-
-  // Check screen size for resizer visibility
-  useEffect(() => {
-    const checkScreenSize = () => {
-      setIsLargeScreen(window.innerWidth >= 1024);
-    };
-
-    checkScreenSize();
-    window.addEventListener('resize', checkScreenSize);
-    return () => window.removeEventListener('resize', checkScreenSize);
-  }, []);
   const [contextMenu, setContextMenu] = useState<{
     x: number;
     y: number;
@@ -417,78 +334,25 @@ export const CanvasPage: React.FC = () => {
     };
   }, [brandCyan]);
 
-  // Sync selected nodes count and handle Auto-Open Logic
+  // Sync selected nodes count. Panels never open on selection: the user opens
+  // them from the node (open-in-panel button) or the header.
   const setSelectedNodesCountInContext = canvasHeader.setSelectedNodesCount;
-
-  // Track previous selection to avoid unnecessary effect runs
-  const prevSelectedNodeIdsRef = useRef<string>('');
-
+  const selectedNodesCount = nodes.reduce((acc, n) => (n.selected ? acc + 1 : acc), 0);
   useEffect(() => {
-    const selected = nodes.filter((n) => n.selected);
-    const selectedIds = selected
-      .map((n) => n.id)
-      .sort()
-      .join(',');
+    setSelectedNodesCountInContext(selectedNodesCount);
+  }, [selectedNodesCount, setSelectedNodesCountInContext]);
 
-    // Always update count
-    setSelectedNodesCountInContext(selected.length);
-
-    // Only run auto-open logic if selection actually touched/changed
-    if (selectedIds !== prevSelectedNodeIdsRef.current) {
-      prevSelectedNodeIdsRef.current = selectedIds;
-
-      // Auto-open panel if a mockup node is selected (prioritize global prompts)
-      const hasMockup = selected.some((n) => n.type === 'mockup');
-      const hasShader = selected.some((n) => n.type === 'shader');
-      const hasChat = selected.some((n) => n.type === 'chat');
-      const hasDirector = selected.some((n) => n.type === 'director');
-
-      // Handle Director Node auto-open/close
-      if (hasDirector) {
-        const directorNode = selected.find((n) => n.type === 'director');
-        if (directorNode && openDirectorNodeId !== directorNode.id) {
-          setOpenDirectorNodeId(directorNode.id);
-        }
-      } else {
-        // Close Director side panel if no Director node is selected
-        if (openDirectorNodeId) {
-          setOpenDirectorNodeId(null);
-        }
-      }
-
-      if (hasMockup) {
-        // If it's a mockup, we want to open the Community Presets panel
-        canvasHeader.setActiveSidePanel('community-presets');
-        setIsUniversalPanelOpen(true);
-      } else {
-        // If no mockup is selected, clear community-presets if it was active
-        // This ensures the panel closes or switches back to regular tabs on deselection/context switch
-        if (canvasHeader.activeSidePanel === 'community-presets') {
-          canvasHeader.setActiveSidePanel(null);
-        }
-
-        // Handle auto-opening for other node types (shader, chat)
-        if (hasShader || hasChat) {
-          setIsUniversalPanelOpen(true);
-        }
-      }
-
-      // Logic: If there is a chat node or active global panel, keep panel open.
-      // If NO chat node, no active global panel and nothing selected, close it.
-      const hasChatNode = nodes.some((n) => n.type === 'chat');
-      const hasActiveGlobalPanel = !!canvasHeader.activeSidePanel;
-
-      if (selected.length === 0 && !hasChatNode && !hasActiveGlobalPanel) {
-        setIsUniversalPanelOpen(false);
-      }
-    }
-  }, [
-    nodes,
-    setSelectedNodesCountInContext,
-    canvasHeader.activeSidePanel,
-    openDirectorNodeId,
-    setOpenDirectorNodeId,
-  ]);
+  // Node asked to show its controls in the side panel (shader, chat).
+  useEffect(() => {
+    const onOpen = (e: Event) => {
+      const nodeId = (e as CustomEvent<{ nodeId?: string }>).detail?.nodeId;
+      if (!nodeId) return;
+      setOpenChatNodeId(nodeId);
+      setIsUniversalPanelOpen(true);
+    };
+    window.addEventListener(CANVAS_OPEN_SIDE_PANEL_EVENT, onOpen);
+    return () => window.removeEventListener(CANVAS_OPEN_SIDE_PANEL_EVENT, onOpen);
+  }, []);
 
   // Effect to auto-open the panel when activeSidePanel is set externally (e.g. from header button)
   useEffect(() => {
@@ -719,7 +583,6 @@ export const CanvasPage: React.FC = () => {
       nodeName = imageData.mockup.prompt || nodeName;
     } else if (
       node.type === 'merge' ||
-      node.type === 'edit' ||
       node.type === 'upscale' ||
       node.type === 'mockup' ||
       node.type === 'angle' ||
@@ -771,6 +634,21 @@ export const CanvasPage: React.FC = () => {
     img.src = imageUrl;
   }, [contextMenu, nodes]);
 
+  // Latest instance for the save path (the hook may read it from a stale closure).
+  const reactFlowInstanceRef = useRef<ReactFlowInstance | null>(null);
+  reactFlowInstanceRef.current = reactFlowInstance;
+  // Only after the opening view settled (restored or fitted): before that the
+  // instance reports {0,0,1}, and saving it would reopen the canvas empty.
+  const viewportReadyRef = useRef(false);
+  const handleViewportReady = useCallback(() => {
+    viewportReadyRef.current = true;
+  }, []);
+  const getCurrentViewport = useCallback(
+    () =>
+      viewportReadyRef.current ? (reactFlowInstanceRef.current?.getViewport?.() ?? null) : null,
+    []
+  );
+
   const {
     isLoadingProject,
     projectName,
@@ -782,6 +660,10 @@ export const CanvasPage: React.FC = () => {
     saveImmediately,
     saveNow,
     loadedProjectId,
+    initialViewport,
+    persistViewport,
+    saveStatus,
+    lastSavedAt,
     shareId,
     isCollaborative,
     canEdit,
@@ -800,53 +682,32 @@ export const CanvasPage: React.FC = () => {
     setEdges,
     drawing.drawings,
     drawing.setDrawings,
-    getReferencedR2Urls
+    getReferencedR2Urls,
+    getCurrentViewport
   );
+
+  // A (re)load remounts the flow: its opening view must settle again.
+  useEffect(() => {
+    if (isLoadingProject) viewportReadyRef.current = false;
+  }, [isLoadingProject]);
+
+  // Publish the real save status to the header (Salvando… / Salvo / Não salvo).
+  useEffect(() => {
+    setCanvasSaveStatus({ status: saveStatus, lastSavedAt });
+  }, [saveStatus, lastSavedAt]);
+  useEffect(() => () => setCanvasSaveStatus({ status: 'idle', lastSavedAt: null }), []);
 
   // Seed undo history with the LOADED project (it was seeded with the empty
   // pre-load canvas, so the first Ctrl+Z used to wipe everything).
   useEffect(() => {
-    if (!loadedProjectId) return;
+    if (!loadedProjectId) {
+      viewportReadyRef.current = false; // project switch: wait for the new view
+      return;
+    }
     resetHistory(nodes, edges, drawing.drawings);
     // Only on load completion — not on every edit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadedProjectId, resetHistory]);
-
-  // Log when projectId changes (project loaded)
-  useEffect(() => {
-    if (isLocalDevelopment() && projectId) {
-      console.log('[CanvasPage] 📦 Project ID available:', {
-        projectId,
-        projectName,
-        isCollaborative,
-        isLoadingProject,
-        timestamp: new Date().toISOString(),
-      });
-    }
-  }, [projectId, projectName, isCollaborative, isLoadingProject]);
-
-  // Log when project finishes loading
-  useEffect(() => {
-    if (isLocalDevelopment() && !isLoadingProject && projectId) {
-      console.log('[CanvasPage] ✅ Project fully loaded and ready:', {
-        projectId,
-        projectName,
-        nodeCount: nodes.length,
-        edgeCount: edges.length,
-        drawingCount: drawing.drawings.length,
-        isCollaborative,
-        timestamp: new Date().toISOString(),
-      });
-    }
-  }, [
-    isLoadingProject,
-    projectId,
-    projectName,
-    nodes.length,
-    edges.length,
-    drawing.drawings.length,
-    isCollaborative,
-  ]);
 
   // Poll for project name updates in collaborative mode
   useEffect(() => {
@@ -951,52 +812,16 @@ export const CanvasPage: React.FC = () => {
   }, []);
 
   const handleExportAllImagesRequest = useCallback(async () => {
-    // Collect output images from the canvas
-    const imagesToExport: Array<{ url: string; name: string }> = [];
+    // Collect every image/video result. Which types count comes from the node
+    // registry (`exportable`), so new result types are never silently skipped.
+    const imagesToExport: Array<{ url: string; name: string; kind: 'image' | 'video' }> = [];
 
     nodes.forEach((node) => {
-      let url: string | null = null;
-      let name = node.data.label || `${node.type}-${node.id.substring(0, 4)}`;
-
-      // Filter: Only select 'output' nodes or nodes with explicit result data
-      if (node.type === 'output') {
-        const data = node.data as any;
-        url =
-          data.resultImageUrl ||
-          (data.resultImageBase64
-            ? data.resultImageBase64.startsWith('data:')
-              ? data.resultImageBase64
-              : `data:image/png;base64,${data.resultImageBase64}`
-            : null);
-        name = data.label || name;
-      } else if (
-        [
-          'merge',
-          'edit',
-          'upscale',
-          'upscaleBicubic',
-          'mockup',
-          'angle',
-          'prompt',
-          'shader',
-        ].includes(node.type)
-      ) {
-        // Only include if it has explicit result data
-        const data = node.data as any;
-        if (data.resultImageUrl || data.resultImageBase64) {
-          url =
-            data.resultImageUrl ||
-            (data.resultImageBase64
-              ? data.resultImageBase64.startsWith('data:')
-                ? data.resultImageBase64
-                : `data:image/png;base64,${data.resultImageBase64}`
-              : null);
-        }
-      }
-
-      if (url) {
-        imagesToExport.push({ url, name });
-      }
+      const media = getExportableMedia(node);
+      if (!media) return;
+      const name =
+        (node.data as any)?.label || `${node.type}-${node.id.substring(0, 4)}`;
+      imagesToExport.push({ url: media.url, name, kind: media.kind });
     });
 
     if (imagesToExport.length === 0) {
@@ -1024,13 +849,14 @@ export const CanvasPage: React.FC = () => {
 
             // Prepare unique filename
             const safeName = img.name.replace(/[^a-z0-9]/gi, '_').toLowerCase();
-            let baseFilename = safeName || 'image';
-            let filename = `${baseFilename}.png`;
+            const baseFilename = safeName || img.kind;
+            const ext = img.kind === 'video' ? 'mp4' : 'png';
+            let filename = `${baseFilename}.${ext}`;
 
             // Handle duplicates
             let counter = 1;
             while (usedNames.has(filename)) {
-              filename = `${baseFilename}_${counter}.png`;
+              filename = `${baseFilename}_${counter}.${ext}`;
               counter++;
             }
             usedNames.add(filename);
@@ -1069,7 +895,18 @@ export const CanvasPage: React.FC = () => {
         const img = imagesToExport[i];
         setTimeout(async () => {
           try {
-            await exportImageWithScale(img.url, 'png', 1.5, img.name);
+            if (img.kind === 'video') {
+              // Videos download as-is (no canvas re-encode).
+              const a = document.createElement('a');
+              a.href = img.url;
+              a.download = `${img.name}.mp4`;
+              a.rel = 'noopener';
+              document.body.appendChild(a);
+              a.click();
+              a.remove();
+            } else {
+              await exportImageWithScale(img.url, 'png', 1.5, img.name);
+            }
             if (i === imagesToExport.length - 1) {
               toast.success(t('canvas.exportComplete'));
             }
@@ -1465,7 +1302,6 @@ export const CanvasPage: React.FC = () => {
     addPromptNode,
     addVideoNode,
     addBrandNode,
-    addEditNode,
     addUpscaleNode,
     addUpscaleBicubicNode,
     addMockupNode,
@@ -1673,34 +1509,6 @@ export const CanvasPage: React.FC = () => {
     [addImageNode, setNodes]
   );
 
-  const toolbarActions = useCanvasToolbarActions({
-    nodes,
-    onConnect,
-    reactFlowInstance,
-    creators: {
-      addMergeNode,
-      addPromptNode,
-      addEditNode,
-      addUpscaleNode,
-      addMockupNode,
-      addAngleNode,
-      addTextureNode,
-      addAmbienceNode,
-      addLuminanceNode,
-      addShaderNode,
-      addBrandKitNodes,
-      addLogoNode,
-      addPDFNode,
-      addStrategyNode,
-      addBrandCoreNode,
-      addChatNode,
-      addColorExtractorNode,
-      addDirectorNode,
-      addTextureFilterNode,
-      addStudio3DNode,
-    },
-  });
-
   const { handleAddNode } = useCanvasContextMenu({
     reactFlowWrapper,
     reactFlowInstance,
@@ -1708,6 +1516,98 @@ export const CanvasPage: React.FC = () => {
     setContextMenu,
     onConnect,
   });
+
+  // ── Node registry: the one door for adding nodes ──
+  // Keyed by every creator the registry may name; a missing one fails tsc.
+  type RegistryCreator = (pos: { x: number; y: number }) => string | string[] | void | undefined;
+  const registryCreators: Record<NodeCreatorName, RegistryCreator> = {
+    addPromptNode: (p) => addPromptNode(p),
+    addImageNode: (p) => addImageNode(p),
+    addMockupNode: (p) => addMockupNode(p),
+    addVideoNode: (p) => addVideoNode(p),
+    addTextNode: (p) => addTextNode(p),
+    addMergeNode: (p) => addMergeNode(p),
+    addChatNode: (p) => addChatNode(p),
+    addBrandCoreNode: (p) => addBrandCoreNode(p),
+    addBrandNode: (p) => addBrandNode(p),
+    addStrategyNode: (p) => addStrategyNode(p),
+    addBrandBatchNode: (p) => addBrandBatchNode(p),
+    addBrandKitNodes: (p) => addBrandKitNodes(p),
+    addShaderNode: (p) => addShaderNode(p),
+    addUpscaleNode: (p) => addUpscaleNode(p),
+    addUpscaleBicubicNode: (p) => addUpscaleBicubicNode(p),
+    addDirectorNode: (p) => addDirectorNode(p),
+    addVideoInputNode: (p) => addVideoInputNode(p),
+    addAngleNode: (p) => addAngleNode(p),
+    addTextureNode: (p) => addTextureNode(p),
+    addAmbienceNode: (p) => addAmbienceNode(p),
+    addLuminanceNode: (p) => addLuminanceNode(p),
+    addLogoNode: (p) => addLogoNode(p),
+    addTextureFilterNode: (p) => addTextureFilterNode(p),
+    addStudio3DNode: (p) => addStudio3DNode(p),
+    addColorExtractorNode: (p) => addColorExtractorNode(p),
+    addPDFNode: (p) => addPDFNode(p),
+    addNodeBuilderNode: (p) => addNodeBuilderNode(p),
+    addVariablesNode: (p) => addVariablesNode(p),
+    addDataNode: (p) => addDataNode(p),
+    addBatchRunnerNode: (p) => addBatchRunnerNode(p),
+    addOutputNode: (p) => addOutputNode(p),
+  };
+  const registryCreatorsRef = useRef(registryCreators);
+  registryCreatorsRef.current = registryCreators;
+
+  const toIds = (result: string | string[] | void | undefined): string[] =>
+    !result ? [] : Array.isArray(result) ? result : [result];
+
+  /** Create a registry entry at a screen position. Returns the new node ids. */
+  const createFromRegistry = useCallback(
+    (item: RegistryItem, screenPos: { x: number; y: number }): string[] => {
+      if (!item.create) return [];
+      if (item.premium && !hasAccess) return [];
+      return toIds(registryCreatorsRef.current[item.create](screenPos));
+    },
+    [hasAccess]
+  );
+
+  /** Rail click: viewport center; wires the selected node in, as the old toolbar did. */
+  const addFromRail = useCallback(
+    (item: RegistryItem) => {
+      if (!reactFlowInstance) return;
+      const selectedIds = nodesRef.current.filter((n) => n.selected).map((n) => n.id);
+      const ids = createFromRegistry(item, {
+        x: window.innerWidth / 2,
+        y: window.innerHeight / 2,
+      });
+      if (ids.length > 0 && item.connectsFromSelection && selectedIds.length > 0) {
+        setTimeout(() => {
+          ids.forEach((target) => onConnect({ source: selectedIds[0], target } as any));
+        }, 100);
+      }
+    },
+    [reactFlowInstance, createFromRegistry, onConnect]
+  );
+
+  /** Palette pick: at the right-click / Cmd+K anchor; wires the dragged edge's source. */
+  const addFromPalette = useCallback(
+    (item: RegistryItem) => {
+      handleAddNode((pos) => createFromRegistry(item, pos)[0], {
+        targetHandle: item.connectTargetHandle,
+      });
+    },
+    [handleAddNode, createFromRegistry]
+  );
+
+  const menuItems = React.useMemo(() => getMenuItems(hasAccess), [hasAccess]);
+  const railItems = React.useMemo(() => getRailItems(hasAccess), [hasAccess]);
+
+  const openPaletteAtCenter = useCallback(() => {
+    const pane = reactFlowWrapper.current?.querySelector('.react-flow__pane');
+    const rect = pane?.getBoundingClientRect();
+    setContextMenu({
+      x: window.innerWidth / 2 - (rect?.left ?? 0),
+      y: window.innerHeight / 2 - (rect?.top ?? 0),
+    });
+  }, []);
 
   // Callback for when drag starts - set ref to prevent useEffect execution
   // Alt+drag duplicates the node in place before moving
@@ -2016,7 +1916,6 @@ export const CanvasPage: React.FC = () => {
         }
       } catch (e) {
         // Fallback or permission error, try text
-        console.log('Clipboard read failed or not supported, trying text fallback', e);
       }
 
       // Try to read text
@@ -2038,9 +1937,8 @@ export const CanvasPage: React.FC = () => {
     }
   }, [handleDropImage, addTextNode, reactFlowInstance, t]);
 
-  // Handle drop of toolbar nodes onto canvas.
-  // Keyed by `DroppableNodeType` (the toolbar item ids): a toolbar item with no
-  // creator here fails tsc. Gating mirrors the toolbar's `gated(...)` props.
+  // Handle drop of rail items onto the canvas. Ids are registry keys
+  // (`DroppableNodeType`); gating and creator come from the registry.
   const handleDropNode = useCallback(
     (nodeType: string, position: { x: number; y: number }) => {
       if (!reactFlowInstance) return;
@@ -2051,65 +1949,12 @@ export const CanvasPage: React.FC = () => {
         x: window.innerWidth / 2,
         y: window.innerHeight / 2,
       };
-      const premium = <T,>(fn: T): T | undefined => (hasAccess ? fn : undefined);
-
-      const creators: Record<
-        DroppableNodeType,
-        ((pos: { x: number; y: number }) => unknown) | undefined
-      > = {
-        prompt: (p) => addPromptNode(p),
-        mockup: premium((p) => addMockupNode(p)),
-        director: premium((p) => addDirectorNode(p)),
-        merge: premium((p) => addMergeNode(p)),
-        upscale: premium((p) => addUpscaleNode(p)),
-        angle: premium((p) => addAngleNode(p)),
-        studio3d: premium((p) => addStudio3DNode(p)),
-        shader: (p) => addShaderNode(p),
-        brandBatch: (p) => addBrandBatchNode(p),
-        chat: premium((p) => addChatNode(p)),
-        ambience: premium((p) => addAmbienceNode(p)),
-        luminance: premium((p) => addLuminanceNode(p)),
-        texture: premium((p) => addTextureNode(p)),
-        textureFilter: premium((p) => addTextureFilterNode(p)),
-        nodeBuilder: premium((p) => addNodeBuilderNode(p)),
-        brandCore: premium((p) => addBrandCoreNode(p)),
-        brandkit: premium((p) => addBrandKitNodes(p)),
-        colorExtractor: (p) => addColorExtractorNode(p),
-        pdf: premium((p) => addPDFNode(p)),
-        strategy: premium((p) => addStrategyNode(p)),
-      };
-
-      const create = isValidDroppableNodeType(nodeType) ? creators[nodeType] : undefined;
-      if (create) {
-        create(screenPos);
-      } else {
+      const item = isValidDroppableNodeType(nodeType) ? getRegistryEntry(nodeType) : undefined;
+      if (!item || createFromRegistry(item, screenPos).length === 0) {
         console.warn(`Unknown or unavailable node type: ${nodeType}`);
       }
     },
-    [
-      reactFlowInstance,
-      hasAccess,
-      addPromptNode,
-      addMockupNode,
-      addDirectorNode,
-      addMergeNode,
-      addUpscaleNode,
-      addAngleNode,
-      addStudio3DNode,
-      addShaderNode,
-      addBrandBatchNode,
-      addChatNode,
-      addAmbienceNode,
-      addLuminanceNode,
-      addTextureNode,
-      addTextureFilterNode,
-      addNodeBuilderNode,
-      addBrandCoreNode,
-      addBrandKitNodes,
-      addColorExtractorNode,
-      addPDFNode,
-      addStrategyNode,
-    ]
+    [reactFlowInstance, createFromRegistry]
   );
 
   /**
@@ -2239,9 +2084,6 @@ export const CanvasPage: React.FC = () => {
   // Handler for Brand Kit feature - creates MockupNodes and generates images
   const handleBrandKit = useCallback(
     async (nodeId: string, presetIds: string[]) => {
-      if (isLocalDevelopment()) {
-        console.log('[handleBrandKit] Called with:', { nodeId, presetIds });
-      }
 
       if (!reactFlowInstance || presetIds.length === 0) {
         if (isLocalDevelopment()) {
@@ -2262,13 +2104,6 @@ export const CanvasPage: React.FC = () => {
         return;
       }
 
-      if (isLocalDevelopment()) {
-        console.log('[handleBrandKit] Source node found:', {
-          nodeId,
-          position: sourceNode.position,
-          type: sourceNode.type,
-        });
-      }
 
       // Get image base64 from ImageNode or OutputNode
       let imageBase64: string | undefined;
@@ -2328,9 +2163,6 @@ export const CanvasPage: React.FC = () => {
         return;
       }
 
-      if (isLocalDevelopment()) {
-        console.log('[handleBrandKit] Image data loaded, length:', imageBase64.length);
-      }
 
       // Prepare image as base64 string for generation
       const imageInput = imageBase64.startsWith('data:')
@@ -2343,13 +2175,6 @@ export const CanvasPage: React.FC = () => {
       const startX = sourceNode.position.x + gridOffsetX;
       const startY = sourceNode.position.y;
 
-      if (isLocalDevelopment()) {
-        console.log('[handleBrandKit] Starting node creation at:', {
-          startX,
-          startY,
-          count: presetIds.length,
-        });
-      }
 
       // Add to history before making changes
       addToHistory(nodes, edges, drawing.drawings);
@@ -2364,14 +2189,6 @@ export const CanvasPage: React.FC = () => {
           y: startY,
         };
 
-        if (isLocalDevelopment()) {
-          console.log(
-            `[handleBrandKit] Preparing node ${i + 1}/${presetIds.length} for preset:`,
-            presetId,
-            'at position:',
-            nodePosition
-          );
-        }
 
         // Create MockupNode directly with flow coordinates
         const newNodeId = generateNodeId('mockup');
@@ -2400,18 +2217,12 @@ export const CanvasPage: React.FC = () => {
 
       // Add all nodes at once
       setNodes((nds: Node<FlowNodeData>[]) => {
-        if (isLocalDevelopment()) {
-          console.log(`[handleBrandKit] Adding ${newNodes.length} nodes to canvas`);
-        }
         return [...nds, ...newNodes];
       });
 
       // Create edges after nodes are added
       setTimeout(() => {
         for (const { id: mockupNodeId } of mockupNodeIds) {
-          if (isLocalDevelopment()) {
-            console.log(`[handleBrandKit] Creating edge from ${nodeId} to ${mockupNodeId}`);
-          }
           onConnect({
             source: nodeId,
             target: mockupNodeId,
@@ -2421,19 +2232,10 @@ export const CanvasPage: React.FC = () => {
         }
       }, 200);
 
-      if (isLocalDevelopment()) {
-        console.log(
-          '[handleBrandKit] Created nodes:',
-          mockupNodeIds.map((m) => m.id)
-        );
-      }
 
       // Wait for edges to be created and nodes to be updated, then trigger generation
       setTimeout(
         async () => {
-          if (isLocalDevelopment()) {
-            console.log('[handleBrandKit] Starting generation for', mockupNodeIds.length, 'nodes');
-          }
 
           // Use functional update to get latest nodes state
           setNodes((currentNodes: Node<FlowNodeData>[]) => {
@@ -2445,11 +2247,6 @@ export const CanvasPage: React.FC = () => {
                 mockupNode.type === 'mockup' &&
                 handlersRef.current?.handleMockupGenerate
               ) {
-                if (isLocalDevelopment()) {
-                  console.log(
-                    `[handleBrandKit] Triggering generation for node ${mockupNodeId} with preset ${presetId}`
-                  );
-                }
 
                 // Trigger generation asynchronously
                 Promise.resolve().then(async () => {
@@ -2462,9 +2259,6 @@ export const CanvasPage: React.FC = () => {
                       false, // withHuman
                       undefined // customPrompt
                     );
-                    if (isLocalDevelopment()) {
-                      console.log(`[handleBrandKit] Generation completed for node ${mockupNodeId}`);
-                    }
                   } catch (error: any) {
                     if (isLocalDevelopment()) {
                       console.error(
@@ -2533,6 +2327,7 @@ export const CanvasPage: React.FC = () => {
   // Handler to open ChatNode sidebar
   const handleChatOpenSidebar = useCallback((nodeId: string) => {
     setOpenChatNodeId(nodeId);
+    setIsUniversalPanelOpen(true);
   }, []);
 
   // Handler to open DirectorNode sidebar
@@ -2770,14 +2565,6 @@ export const CanvasPage: React.FC = () => {
       }
     }
 
-    if (import.meta.env.DEV && isLocalDevelopment()) {
-      console.log('[CanvasPage] useEffect triggered - updating nodes', {
-        nodesCount: nodes.length,
-        edgesCount: edges.length,
-        hasNodesLoading,
-        loadingJustFinished,
-      });
-    }
 
     if (lastSubscriptionStatusRef.current !== subscriptionStatus) {
       lastSubscriptionStatusRef.current = subscriptionStatus;
@@ -2798,11 +2585,6 @@ export const CanvasPage: React.FC = () => {
             (!(n.data as PromptNodeData).onGenerate ||
               !(n.data as PromptNodeData).onUpdateData ||
               !handlersRef.current?.handlePromptGenerate)) ||
-          (n.type === 'edit' &&
-            (!(n.data as EditNodeData).onApply ||
-              !(n.data as EditNodeData).onUpdateData ||
-              !handlersRef.current?.handleEditApply ||
-              (n.data as EditNodeData).subscriptionStatus !== subscriptionStatus)) ||
           (n.type === 'upscale' &&
             (!(n.data as UpscaleNodeData).onUpscale ||
               !(n.data as UpscaleNodeData).onUpdateData ||
@@ -2866,7 +2648,6 @@ export const CanvasPage: React.FC = () => {
       // Check if there are edges connected to nodes that need image synchronization
       // This ensures we always sync images when edges change, even if handlers are already present
       const nodeTypesNeedingImageSync = [
-        'edit',
         'mockup',
         'prompt',
         'upscale',
@@ -3051,21 +2832,6 @@ export const CanvasPage: React.FC = () => {
             (hasConnectedEdges && !hasAnyConnectedImage);
 
           if (needsUpdate) {
-            if (imagesChanged && isLocalDevelopment()) {
-              console.log('[CanvasPage] PromptNode images updated:', {
-                nodeId: n.id,
-                model,
-                maxHandles,
-                previousImage1: currentImage1 ? 'present' : 'none',
-                previousImage2: currentImage2 ? 'present' : 'none',
-                previousImage3: currentImage3 ? 'present' : 'none',
-                previousImage4: currentImage4 ? 'present' : 'none',
-                newImage1: newImage1 ? 'present' : 'none',
-                newImage2: newImage2 ? 'present' : 'none',
-                newImage3: newImage3 ? 'present' : 'none',
-                newImage4: newImage4 ? 'present' : 'none',
-              });
-            }
             hasChanges = true;
 
             // Build update object with only defined images
@@ -3105,69 +2871,6 @@ export const CanvasPage: React.FC = () => {
                 model: promptData.model || GEMINI_MODELS.FLASH,
                 prompt: promptData.prompt || '',
               } as PromptNodeData,
-            } as Node<FlowNodeData>;
-          }
-        }
-        if (n.type === 'edit') {
-          const editData = n.data as EditNodeData;
-
-          // Check for connected ImageNode, LogoNode, BrandNode, or OutputNode and sync uploadedImage
-          const connectedEdge = edges.find((e) => e.target === n.id);
-          const sourceNode = connectedEdge
-            ? nds.find((node) => node.id === connectedEdge.source)
-            : null;
-          const hasConnectedImage =
-            sourceNode?.type === 'image' ||
-            sourceNode?.type === 'logo' ||
-            sourceNode?.type === 'brand' ||
-            sourceNode?.type === 'output';
-
-          // Determine new uploadedImage based on edge connection state
-          let newUploadedImage: { base64: string; mimeType: string } | null = null;
-
-          if (hasConnectedImage && sourceNode) {
-            // Get image from source node
-            const imageData = getImageFromSourceNode(sourceNode);
-            if (imageData) {
-              // Extract base64 (remove data: prefix if present)
-              const base64 = imageData.startsWith('data:')
-                ? imageData.split(',')[1] || imageData
-                : imageData;
-              newUploadedImage = {
-                base64: base64,
-                mimeType: 'image/png',
-              };
-            }
-            // If edge exists but no imageBase64, keep newUploadedImage as null (clear)
-          }
-          // If no edge connected (!hasConnectedImage), newUploadedImage stays null (clear)
-
-          // Detect change: compare current vs new, handling null cases
-          const currentUploadedImage = editData.uploadedImage || null;
-          const uploadedImageChanged =
-            currentUploadedImage?.base64 !== newUploadedImage?.base64 ||
-            (currentUploadedImage === null && newUploadedImage !== null) ||
-            (currentUploadedImage !== null && newUploadedImage === null);
-
-          const needsUpdate =
-            !editData.onApply ||
-            !editData.onUpdateData ||
-            !handlersRef.current?.handleEditApply ||
-            editData.subscriptionStatus !== subscriptionStatus ||
-            uploadedImageChanged;
-          if (needsUpdate) {
-            hasChanges = true;
-            return {
-              ...n,
-              data: {
-                ...editData,
-                onApply: handlersRef.current.handleEditApply,
-                onUpdateData: handlersRef.current.handleEditNodeDataUpdate,
-                onGenerateSmartPrompt: handlersRef.current.handleEditNodeGenerateSmartPrompt,
-                onSuggestPrompts: handlersRef.current.handleEditNodeSuggestPrompts,
-                subscriptionStatus: subscriptionStatus,
-                uploadedImage: newUploadedImage,
-              } as EditNodeData,
             } as Node<FlowNodeData>;
           }
         }
@@ -4349,20 +4052,11 @@ export const CanvasPage: React.FC = () => {
     }
   }, [nodes, openChatNodeId]);
 
-  // Manage openDirectorNodeId - clear when deleted or deselected
+  // Close the Director panel when its node is deleted (never on deselection:
+  // the user opened it, the user closes it).
   useEffect(() => {
-    // Clear openDirectorNodeId if the node was deleted
     if (openDirectorNodeId && !nodes.find((n) => n.id === openDirectorNodeId)) {
       setOpenDirectorNodeId(null);
-      return;
-    }
-
-    // Clear openDirectorNodeId if the node is not selected
-    if (openDirectorNodeId) {
-      const directorNode = nodes.find((n) => n.id === openDirectorNodeId);
-      if (directorNode && !directorNode.selected) {
-        setOpenDirectorNodeId(null);
-      }
     }
   }, [nodes, openDirectorNodeId]);
 
@@ -4652,6 +4346,9 @@ export const CanvasPage: React.FC = () => {
                     setEdges={setEdges}
                     saveImmediately={saveImmediately}
                     onOthersCountChange={setOthersCount}
+                    initialViewport={initialViewport}
+                    onViewportChangeEnd={persistViewport}
+                    onViewportReady={handleViewportReady}
                     onDropImage={handleDropImage}
                     onDropNode={handleDropNode}
                     onAddColorExtractor={addColorExtractorNode}
@@ -4727,6 +4424,9 @@ export const CanvasPage: React.FC = () => {
                   onEdgeContextMenu={onEdgeContextMenu}
                   nodeTypes={nodeTypes}
                   onInit={setReactFlowInstance}
+                  initialViewport={initialViewport}
+                  onViewportChangeEnd={persistViewport}
+                  onViewportReady={handleViewportReady}
                   reactFlowWrapper={reactFlowWrapper}
                   backgroundColor={backgroundColor}
                   gridColor={gridColor}
@@ -4861,41 +4561,15 @@ export const CanvasPage: React.FC = () => {
 
         {/* Context Menu */}
         {contextMenu && (
-          <ContextMenu
+          <AddNodePalette
             x={contextMenu.x}
             y={contextMenu.y}
+            items={menuItems}
+            onSelect={addFromPalette}
             sourceNodeId={contextMenu.sourceNodeId}
             nodes={nodes}
             onClose={() => setContextMenu(null)}
             onExport={handleExport}
-            onAddImage={gated(() => handleAddNode(addImageNode))}
-            onAddText={gated(() => handleAddNode(addTextNode))}
-            onAddMerge={gated(() => handleAddNode(addMergeNode))}
-            onAddPrompt={() => handleAddNode(addPromptNode, { targetHandle: 'input-1' })}
-            onAddVideo={gated(() => handleAddNode(addVideoNode, { targetHandle: 'input-1' }))}
-            onAddBrand={gated(() => handleAddNode(addBrandNode))}
-            onAddUpscale={gated(() => handleAddNode(addUpscaleNode))}
-            onAddUpscaleBicubic={() => handleAddNode(addUpscaleBicubicNode)}
-            onAddMockup={gated(() => handleAddNode(addMockupNode))}
-            onAddAngle={gated(() => handleAddNode(addAngleNode))}
-            onAddTexture={gated(() => handleAddNode(addTextureNode))}
-            onAddAmbience={gated(() => handleAddNode(addAmbienceNode))}
-            onAddLuminance={gated(() => handleAddNode(addLuminanceNode))}
-            onAddShader={() => handleAddNode(addShaderNode)}
-            onAddTextureFilter={gated(() => handleAddNode(addTextureFilterNode))}
-            onAddStudio3D={gated(() => handleAddNode(addStudio3DNode))}
-            onAddColorExtractor={() =>
-              handleAddNode(addColorExtractorNode, { targetHandle: 'image-input' })
-            }
-            onAddBrandKit={gated(() => handleAddNode((pos) => addBrandKitNodes(pos)[0]))}
-            onAddPDF={gated(() => handleAddNode(addPDFNode))}
-            onAddVideoInput={gated(() => handleAddNode(addVideoInputNode))}
-            onAddStrategy={gated(() => handleAddNode(addStrategyNode))}
-            onAddBrandCore={gated(() => handleAddNode(addBrandCoreNode))}
-            onAddBrandBatch={() => handleAddNode(addBrandBatchNode)}
-            onAddChat={gated(() => handleAddNode(addChatNode))}
-            onAddNodeBuilder={gated(() => handleAddNode(addNodeBuilderNode))}
-            experimentalMode={experimentalMode}
             onPaste={handlePaste}
             onToggleUI={() => canvasHeader.setShowControls(!canvasHeader.showControls)}
           />
@@ -5203,9 +4877,10 @@ export const CanvasPage: React.FC = () => {
       <UniversalSidePanel
         selectedNodes={(() => {
           const selected = nodes.filter((n) => n.selected);
-          const chatNode = nodes.find((n) => n.type === 'chat');
-          if (chatNode && !selected.find((n) => n.id === chatNode.id)) {
-            return [chatNode, ...selected];
+          // The node the user explicitly opened stays in the panel.
+          const pinned = openChatNodeId ? nodes.find((n) => n.id === openChatNodeId) : undefined;
+          if (pinned && !selected.find((n) => n.id === pinned.id)) {
+            return [pinned, ...selected];
           }
           return selected;
         })()}
@@ -5214,6 +4889,7 @@ export const CanvasPage: React.FC = () => {
         onImportCommunityPreset={canvasHeader.onImportCommunityPreset}
         onClose={() => {
           setIsUniversalPanelOpen(false);
+          setOpenChatNodeId(null);
           canvasHeader.setActiveSidePanel(null);
           setExportPanel(null);
         }}
@@ -5259,38 +4935,11 @@ export const CanvasPage: React.FC = () => {
       {/* Canvas Toolbar - Always visible, independent from ShaderControlsSidebar */}
       <div className="fixed left-4 top-[105px] z-40">
         <CanvasToolbar
-          variant="stacked"
-          position="left"
-          selectedNodesCount={nodes.filter((n) => n.selected).length}
-          experimentalMode={experimentalMode}
-          onAddMerge={gated(toolbarActions.onAddMerge)}
-          onAddUpscale={gated(toolbarActions.onAddUpscale)}
-          onAddMockup={gated(toolbarActions.onAddMockup)}
-          onAddAngle={gated(toolbarActions.onAddAngle)}
-          onAddTexture={gated(toolbarActions.onAddTexture)}
-          onAddAmbience={gated(toolbarActions.onAddAmbience)}
-          onAddLuminance={gated(toolbarActions.onAddLuminance)}
-          onAddBrandKit={gated(toolbarActions.onAddBrandKit)}
-          onAddPDF={gated(toolbarActions.onAddPDF)}
-          onAddStrategy={gated(toolbarActions.onAddStrategy)}
-          onAddBrandCore={gated(toolbarActions.onAddBrandCore)}
-          onAddChat={gated(toolbarActions.onAddChat)}
-          onAddNodeBuilder={gated(() => addNodeBuilderNode())}
-          onAddPrompt={toolbarActions.onAddPrompt}
-          onAddColorExtractor={toolbarActions.onAddColorExtractor}
-          onAddShader={toolbarActions.onAddShader}
-          onAddTextureFilter={gated(toolbarActions.onAddTextureFilter)}
-          onAddStudio3D={gated(toolbarActions.onAddStudio3D)}
-          onAddBrandBatch={() => addBrandBatchNode()}
-          onAddDirector={gated(toolbarActions.onAddDirector)}
-          onToggleDrawing={() => {
-            drawing.setIsDrawingMode(!drawing.drawingState.isDrawingMode);
-          }}
-          isDrawingMode={drawing.drawingState.isDrawingMode}
+          items={railItems}
+          onAdd={addFromRail}
+          onOpenPalette={openPaletteAtCenter}
           isCollapsed={isToolbarCollapsed}
-          onCollapseChange={setIsToolbarCollapsed}
           backgroundColor={backgroundColor}
-          onToggleToolbar={() => setIsToolbarCollapsed(!isToolbarCollapsed)}
         />
       </div>
     </PageShell>

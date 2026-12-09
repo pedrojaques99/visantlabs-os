@@ -241,7 +241,7 @@ const ShareModalComponent: React.FC<ShareModalProps> = ({
               onNewUserChange={setNewEditUser}
               onAdd={addEditUser}
               onRemove={removeEditUser}
-              placeholder="E-mail do colaborador"
+              placeholder={t('shareModal.editorEmailPlaceholder')}
             />
             <UserSection
               icon={<Eye size={13} />}
@@ -252,7 +252,7 @@ const ShareModalComponent: React.FC<ShareModalProps> = ({
               onNewUserChange={setNewViewUser}
               onAdd={addViewUser}
               onRemove={removeViewUser}
-              placeholder="E-mail do visualizador"
+              placeholder={t('shareModal.viewerEmailPlaceholder')}
             />
           </>
         )}

@@ -340,6 +340,7 @@ model CanvasProject {
   nodes           Json     // Array de nodes do React Flow
   edges           Json     // Array de edges do React Flow
   drawings        Json?    // Array de drawings (freehand, shapes, text)
+  viewport        Json?    // Last React Flow viewport { x, y, zoom }; restored on open
   shareId         String?   // Handled by sparse index manually
   isCollaborative Boolean  @default(false) // Se o projeto está em modo colaborativo
   canEdit         String[] @default([]) // IDs de usuários que podem editar

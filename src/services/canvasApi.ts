@@ -199,8 +199,16 @@ export interface CanvasProject {
   canEdit?: string[];
   canView?: string[];
   linkedGuidelineId?: string | null;
+  /** Last React Flow viewport; restored on open instead of fitView. */
+  viewport?: CanvasViewport | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface CanvasViewport {
+  x: number;
+  y: number;
+  zoom: number;
 }
 
 export interface ShareProjectResponse {
@@ -292,7 +300,8 @@ export const canvasApi = {
     edges: Edge[],
     projectId?: string,
     drawings?: any[],
-    linkedGuidelineId?: string | null
+    linkedGuidelineId?: string | null,
+    viewport?: CanvasViewport | null
   ): Promise<CanvasProject> {
     const url = projectId ? `${API_BASE_URL}/canvas/${projectId}` : `${API_BASE_URL}/canvas`;
 
@@ -311,6 +320,9 @@ export const canvasApi = {
     // Only include linkedGuidelineId if explicitly provided
     if (linkedGuidelineId !== undefined) {
       payload.linkedGuidelineId = linkedGuidelineId;
+    }
+    if (viewport) {
+      payload.viewport = viewport;
     }
 
     const response = await fetch(url, {
@@ -894,6 +906,18 @@ export const canvasApi = {
     } catch (error: any) {
       console.error('Error uploading PDF to R2:', error);
       throw error;
+    }
+  },
+
+  /** Persist only the viewport (pan/zoom) — PUT with `{ viewport }`, nodes untouched. */
+  async saveViewport(projectId: string, viewport: CanvasViewport): Promise<void> {
+    const response = await fetch(`${API_BASE_URL}/canvas/${projectId}`, {
+      method: 'PUT',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ viewport }),
+    });
+    if (!response.ok) {
+      throw new Error(`Failed to save viewport (${response.status})`);
     }
   },
 

@@ -40,6 +40,9 @@ export interface CollaborativeCanvasProps {
   isCollaborative: boolean;
   saveImmediately: () => Promise<void>;
   onOthersCountChange?: (count: number) => void;
+  initialViewport?: { x: number; y: number; zoom: number } | null;
+  onViewportChangeEnd?: (viewport: { x: number; y: number; zoom: number }) => void;
+  onViewportReady?: () => void;
 
   // Drop handlers
   onDropImage?: (image: UploadedImage, position: { x: number; y: number }) => void;
@@ -109,6 +112,9 @@ export const CollaborativeCanvas: React.FC<CollaborativeCanvasProps> = ({
   isCollaborative,
   saveImmediately,
   onOthersCountChange,
+  initialViewport,
+  onViewportChangeEnd,
+  onViewportReady,
   onDropImage,
   onDropNode,
   onAddColorExtractor,
@@ -248,6 +254,9 @@ export const CollaborativeCanvas: React.FC<CollaborativeCanvasProps> = ({
         onMoveDrawings={onMoveDrawings}
         onInteractionEnd={onInteractionEnd}
         shapePreview={shapePreview}
+        initialViewport={initialViewport}
+        onViewportChangeEnd={onViewportChangeEnd}
+        onViewportReady={onViewportReady}
       />
       {reactFlowInstance && reactFlowWrapper.current && (
         <CollaborativeCursors

@@ -1,7 +1,17 @@
 import React, { useEffect, memo, useRef, useCallback, useState } from 'react';
 import { type NodeProps, type Node, NodeResizer, useReactFlow } from '@xyflow/react';
 import { useParams } from 'react-router-dom';
-import { Download, Maximize2, Upload, Video, Image as ImageIcon, X, Diamond } from '@/lib/ui/icons';
+import {
+  Download,
+  Maximize2,
+  Upload,
+  Video,
+  Image as ImageIcon,
+  X,
+  Diamond,
+  PanelRight,
+} from '@/lib/ui/icons';
+import { openCanvasSidePanel } from '@/components/canvas/sidePanelEvents';
 import { GlitchLoader } from '@/components/ui/GlitchLoader';
 import { NodeHeader } from './shared/node-header';
 import { Tooltip } from '@/components/ui/Tooltip';
@@ -543,7 +553,23 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
             data.onUpdateData(id, { isBrandActive: active });
           }
         }}
-      />
+      >
+        <Tooltip content={t('canvasNodes.shaderNode.openControls')} position="top">
+          <NodeButton
+            variant="ghost"
+            size="xs"
+            onClick={(e) => {
+              e.stopPropagation();
+              openCanvasSidePanel(id);
+            }}
+            onMouseDown={(e) => e.stopPropagation()}
+            aria-label={t('canvasNodes.shaderNode.openControls')}
+            className="h-7 w-7 p-0 flex items-center justify-center"
+          >
+            <PanelRight size={14} />
+          </NodeButton>
+        </Tooltip>
+      </NodeHeader>
 
       {/* Status/Info - Show manual apply option when ready (only for images, videos auto-process) */}
       {!isLoading && hasConnectedImage && !hasResult && !isVideoInput ? (

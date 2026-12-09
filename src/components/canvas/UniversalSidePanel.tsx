@@ -38,6 +38,7 @@ const MAX_WIDTH = 800;
 // Registry configuration type
 interface PanelConfig {
   component: React.FC<any>;
+  /** i18n key */
   title: string;
   icon: React.ComponentType<any>;
   className?: string;
@@ -49,14 +50,14 @@ interface PanelConfig {
 const PANEL_REGISTRY: Record<string, PanelConfig> = {
   shader: {
     component: ShaderControlsSidebar,
-    title: 'Shader Controls',
+    title: 'canvasPanel.shaderControls',
     icon: Brush,
     autoOpen: true,
     variant: 'embedded',
   },
   chat: {
     component: ChatSidebar,
-    title: 'Chat Assistant',
+    title: 'canvasPanel.chatAssistant',
     icon: MessageSquare,
     autoOpen: false,
     variant: 'embedded',
@@ -157,10 +158,10 @@ export const UniversalSidePanel: React.FC<UniversalSidePanelProps> = ({
           <Brush size={32} className="opacity-40" />
           <div className="flex flex-col gap-1">
             <h3 className="text-sm font-medium" style={{ color: textColors.muted }}>
-              No node selected
+              {t('canvasPanel.noNodeSelected')}
             </h3>
             <p className="text-xs" style={{ color: textColors.subtle }}>
-              Select a supported node to view its controls
+              {t('canvasPanel.selectSupportedNode')}
             </p>
           </div>
         </div>
@@ -215,7 +216,7 @@ export const UniversalSidePanel: React.FC<UniversalSidePanelProps> = ({
         {...resizeHandleProps}
         role="separator"
         aria-orientation="vertical"
-        aria-label="Resize panel"
+        aria-label={t('canvasPanel.resize')}
         style={{ touchAction: 'none' }}
         className={cn(
           'absolute left-0 top-0 w-1 h-full cursor-col-resize transition-colors z-50 rounded-l-xl',
@@ -272,7 +273,7 @@ export const UniversalSidePanel: React.FC<UniversalSidePanelProps> = ({
                   >
                     <Icon size={14} />
                     <span className="truncate max-w-[80px]">
-                      {node.data.label || conf?.title || 'Node'}
+                      {node.data.label || (conf?.title ? t(conf.title) : t('canvasPanel.node'))}
                     </span>
                   </Button>
                 );
