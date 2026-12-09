@@ -153,7 +153,7 @@ export const CoverChapter: React.FC<CoverProps> = ({
 
       {colors.length > 0 && (
         <div
-          className="mt-16 flex h-28 overflow-hidden rounded-md outline outline-1 -outline-offset-1 outline-[var(--brand-text)]/10 md:mt-20 md:h-36"
+          className="relative mt-16 flex h-28 overflow-hidden rounded-md md:mt-20 md:h-36"
           role="group"
           aria-label={t('brandView.colors')}
         >
@@ -167,6 +167,11 @@ export const CoverChapter: React.FC<CoverProps> = ({
               className="min-w-[44px] basis-0"
             />
           ))}
+          {/* Hairline frame drawn ABOVE the bands, so a color equal to the page (cream on cream) keeps its edge. */}
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-0 rounded-md ring-1 ring-inset ring-[var(--brand-text)]/15"
+          />
         </div>
       )}
 
