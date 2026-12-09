@@ -2359,7 +2359,9 @@
       "before": "Clique com o botão direito ou aperte",
       "after": "pra adicionar nós",
       "secondary": "Arraste imagens pra cá ou use a barra à esquerda"
-    }
+    },
+    "exportSaved": "{count} arquivos exportados",
+    "exportSomeFailed": "{count} arquivos não puderam ser exportados"
   },
   "canvasBottomToolbar": {
     "color": "Cor",
@@ -2419,12 +2421,12 @@
       "strategy": "Estratégia",
       "title": "Núcleo da Marca",
       "uploadHandlerNotReady": "Handler de upload não está pronto. Por favor, tente novamente.",
-      "uploadLogo": "Enviar Logo",
+      "uploadLogo": "Enviar logo",
       "uploaded": "enviado",
       "connected": "Conectado",
       "fileConnected": "{type} conectado",
       "styleReference": "Referência de estilo",
-      "uploadIdentity": "Enviar PDF ou PNG",
+      "uploadIdentity": "Enviar guia de identidade",
       "orConnectPdfOrImageNode": "Ou conecte um nó PDF ou Image (PNG)",
       "strategiesConnected": "{count} nó(s) de estratégia conectado(s)",
       "connectStrategies": "Conecte nós de estratégia (opcional)",
@@ -2449,7 +2451,12 @@
       "consolidatedStrategy": "Estratégia consolidada",
       "generatingPrompts": "Gerando prompts",
       "copyPrompt": "Copiar prompt",
-      "fileUploadedSuccessfully": "{type} enviado com sucesso"
+      "fileUploadedSuccessfully": "{type} enviado com sucesso",
+      "logoHint": "O símbolo em si. A IA usa como referência visual da marca.",
+      "identityHint": "Um manual ou peça da marca (PDF ou imagem): cores, tipografia e tom em volta do logo.",
+      "analyzeNeedsLogo": "Envie o logo para analisar",
+      "analyzeNeedsIdentity": "Envie o guia de identidade para analisar",
+      "analyzeNeedsBoth": "Envie o logo e o guia de identidade para analisar"
     },
     "brandNode": {
       "analysisFailed": "Falha na análise",
@@ -2474,7 +2481,9 @@
       "title": "Marca",
       "tone": "Tom:",
       "typography": "Tipografia",
-      "visualLanguage": "Linguagem Visual"
+      "visualLanguage": "Linguagem Visual",
+      "pickColor": "Escolher cor",
+      "removeColor": "Remover cor"
     },
     "brandingProjectSelectModal": {
       "createNewProject": "Criar Novo Projeto",
@@ -2565,7 +2574,10 @@
       "tagsSelected": "tags selecionadas",
       "title": "Diretor",
       "analyze": "Analisar",
-      "generateMockup": "Gerar Mockup"
+      "generateMockup": "Gerar Mockup",
+      "needsImage": "Conecte uma imagem para começar",
+      "needsSelection": "Escolha ao menos uma tag no painel do Director",
+      "activeMockups": "{count} em andamento"
     },
     "drawingNode": {
       "drawing": "Desenho",
@@ -2591,8 +2603,8 @@
       "clearDescription": "Limpar descrição",
       "collapse": "Recolher",
       "copyDescription": "Copiar descrição",
-      "deleteMockup": "Excluir Mockup",
-      "deleteMockupMessage": "Tem certeza que deseja excluir este mockup? Esta ação não pode ser desfeita.",
+      "deleteMockup": "Remover do canvas",
+      "deleteMockupMessage": "Remover esta imagem do canvas? O mockup salvo continua na sua biblioteca, e Ctrl+Z traz o nó de volta.",
       "describeImageWithAI": "Descrever a imagem",
       "description": "Descrição",
       "descriptionCleared": "Descrição limpa",
@@ -2616,7 +2628,8 @@
       "failedToSaveImage": "Não foi possível salvar a imagem. Tente de novo.",
       "failedToFindCurrentNode": "O nó atual não foi encontrado. Recarregue o canvas.",
       "invalidNodePosition": "Posição de nó inválida",
-      "failedToCreateTextNode": "Não foi possível criar o nó de texto. Tente de novo."
+      "failedToCreateTextNode": "Não foi possível criar o nó de texto. Tente de novo.",
+      "uploadHint": "Arraste ou clique · PNG, JPG ou WebP até 10 MB"
     },
     "logoNode": {
       "failedToProcessLogo": "Falha ao processar imagem do logo",
@@ -2648,7 +2661,10 @@
       "inputImages": "Imagens de Entrada",
       "promptPlaceholder": "Descreva como mesclar as imagens...",
       "result": "Resultado da mesclagem",
-      "title": "Mesclagem"
+      "title": "Mesclagem",
+      "needsPrompt": "Escreva um prompt antes",
+      "imageInput": "Imagem",
+      "connectTwoHint": "Conecte pelo menos 2 imagens para mesclar"
     },
     "mockupNode": {
       "add": "Adicionar",
@@ -2687,7 +2703,8 @@
       "strategyDataFromBrandCore": "Dados de Estratégia (do BrandCore)",
       "textDirectionFromBrandCore": "Direção de Texto (do BrandCore)",
       "title": "Preset de Mockup",
-      "resultAlt": "Resultado da geração"
+      "resultAlt": "Resultado da geração",
+      "customTag": "(personalizado)"
     },
     "nodeContextMenu": {
       "duplicate": "Duplicar",
@@ -2707,7 +2724,10 @@
       "removeFromFavorites": "Remover dos favoritos",
       "saveToCollection": "Salvar na coleção",
       "title": "Saída",
-      "viewFullScreen": "Ver em Tela Cheia"
+      "viewFullScreen": "Ver em Tela Cheia",
+      "defaultPrompt": "Imagem do canvas",
+      "defaultLabel": "Resultado do canvas",
+      "videoNotSupported": "Seu navegador não reproduz este vídeo."
     },
     "pdfNode": {
       "pdfUploadedSuccessfully": "PDF enviado com sucesso!",
@@ -2769,7 +2789,15 @@
       "title": "Prompt",
       "creditsRequired": "Precisa de créditos",
       "brandConnected": "Marca conectada",
-      "selectModel": "Escolher modelo"
+      "selectModel": "Escolher modelo",
+      "moreRatios": "Mais proporções",
+      "brandLogoLabel": "Logo da marca",
+      "brandAssetLabel": "Arquivo da marca",
+      "brandAssetsActive": "Os arquivos da marca entram nesta geração",
+      "brandAssetsInactive": "Marca conectada, mas desligada",
+      "brandLogoTag": "Logo",
+      "brandIdentityTag": "Identidade",
+      "writePromptFirst": "Escreva um prompt para gerar"
     },
     "shaderNode": {
       "connectImage": "Conecte uma imagem ou vídeo",
@@ -2780,7 +2808,34 @@
       "imageConnected": "Imagem conectada",
       "title": "Efeito de shader",
       "readyToProcess": "Pronto para processar",
-      "openControls": "Abrir controles no painel lateral"
+      "openControls": "Abrir controles no painel lateral",
+      "sliders": {
+        "dotSize": "Tamanho do ponto",
+        "angle": "Ângulo",
+        "contrast": "Contraste",
+        "spacing": "Espaçamento",
+        "ditherSize": "Tamanho do pontilhado",
+        "offset": "Deslocamento",
+        "bitDepth": "Profundidade de bits",
+        "palette": "Paleta",
+        "matrixSize": "Tamanho da matriz",
+        "bias": "Viés",
+        "charSize": "Tamanho do caractere",
+        "brightness": "Brilho",
+        "intensity": "Intensidade",
+        "tapeWave": "Ondulação da fita",
+        "tapeCrease": "Dobra da fita",
+        "switchingNoise": "Ruído de troca",
+        "bloom": "Brilho difuso",
+        "acBeat": "Batida AC"
+      },
+      "palettes": {
+        "monochrome": "Monocromático",
+        "gameboy": "Game Boy",
+        "crtAmber": "CRT âmbar",
+        "crtGreen": "CRT verde",
+        "sepia": "Sépia"
+      }
     },
     "shared": {
       "imageDownloaded": "Imagem baixada!",
@@ -2806,7 +2861,14 @@
       "typeValue": "Digitar valor",
       "dragToAdjust": "Arraste para ajustar",
       "selectResolution": "Escolha a resolução",
-      "creditsCount": "{count} créditos"
+      "creditsCount": "{count} créditos",
+      "moreActions": "Mais ações",
+      "replaceMedia": "Trocar",
+      "removeMedia": "Remover",
+      "duplicate": "Duplicar",
+      "delete": "Excluir",
+      "brandLogoLabel": "Logo da marca",
+      "brandAssetLabel": "Arquivo da marca"
     },
     "strategyNode": {
       "analyze": "Analisar",
@@ -2856,7 +2918,8 @@
       "failedToGeneratePdf": "Não deu para gerar o PDF",
       "failedToSaveStrategy": "Não deu para salvar a estratégia",
       "failedToOpenProject": "Não deu para abrir o projeto",
-      "failedToAnalyze": "Não deu para analisar"
+      "failedToAnalyze": "Não deu para analisar",
+      "blockedRequires": "Precisa antes: {sections}"
     },
     "textNode": {
       "aiHint": "Clique no diamante pra reescrever o prompt",
@@ -2869,7 +2932,8 @@
       "improvingPrompt": "Melhorando prompt...",
       "placeholder": "Digite o texto aqui...",
       "promptImproved": "Prompt melhorado!",
-      "title": "Texto"
+      "title": "Texto",
+      "output": "Texto"
     },
     "textureNode": {
       "title": "Preset de Textura",
@@ -2934,7 +2998,11 @@
       "generateAudio": "Gerar áudio",
       "outputResolution": "Saída: {value}",
       "free": "Livre",
-      "strict": "Rígido"
+      "strict": "Rígido",
+      "needsPromptOrImage": "Escreva um prompt ou conecte uma imagem antes",
+      "hideOlderModels": "Esconder modelos antigos",
+      "showOlderModels": "Mostrar modelos antigos",
+      "cfgScale": "Fidelidade ao prompt (CFG)"
     },
     "savePromptModal": {
       "add": "Adicionar",
@@ -3012,7 +3080,10 @@
         "angleSeries": "Assunto das variações de ângulo",
         "mockupSeries": "Produto da série de mockups",
         "imageChain": "O que tirar da análise visual?",
-        "default": "Descreva o efeito"
+        "default": "Descreva o efeito",
+        "mergeCreative": "Como as imagens devem ser combinadas?",
+        "paletteGenerate": "O que criar com a paleta extraída?",
+        "conditionalBranch": "Que transformação você quer?"
       },
       "saveFailed": "Não deu para salvar o nó",
       "savedToLibrary": "\"{name}\" salvo na biblioteca",
@@ -3021,7 +3092,13 @@
       "saveToLibrary": "Salvar na biblioteca",
       "image": "Imagem",
       "imageN": "Imagem {n}",
-      "output": "Saída"
+      "output": "Saída",
+      "imageExpected": "Espera 1 imagem",
+      "imagesExpected": "Espera {n} imagens",
+      "prompt": "Prompt",
+      "promptsCount": "Prompts ({n})",
+      "promptPlaceholder": "Prompt…",
+      "promptNPlaceholder": "Prompt {n}…"
     },
     "studio3dNode": {
       "snapshotCaptured": "Captura 3D salva",
@@ -3138,7 +3215,16 @@
       "scale": "Escala",
       "rotation": "Rotação",
       "tileOn": "Repetir: ligado",
-      "tileOff": "Repetir: desligado"
+      "tileOff": "Repetir: desligado",
+      "blend": {
+        "multiply": "Multiplicar",
+        "screen": "Tela",
+        "overlay": "Sobrepor",
+        "softLight": "Luz suave",
+        "hardLight": "Luz forte",
+        "burn": "Escurecer",
+        "dodge": "Clarear"
+      }
     },
     "feedback": {
       "remove": "Tirar avaliação",

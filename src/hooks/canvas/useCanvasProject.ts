@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import type { Node, Edge } from '@xyflow/react';
 import type { FlowNodeData } from '@/types/reactFlow';
 import { cleanEdgeHandles } from '@/utils/canvas/canvasNodeUtils';
+import { canvasContentSignature } from '@/utils/canvas/contentSignature';
 import { canvasApi, type CanvasViewport } from '@/services/canvasApi';
 import { brandGuidelineApi } from '@/services/brandGuidelineApi';
 import { processNodesForR2Upload } from '@/utils/canvas/processNodesForR2';
@@ -29,6 +30,34 @@ const RENAMED_TARGET_HANDLES: Record<string, Record<string, string>> = {
 };
 
 let hasLoggedHandleRemap = false;
+
+/**
+ * Target handle ids of node types whose inputs never depend on a mode/model
+ * (`null` = the single unnamed handle). Edges into any other handle of these
+ * types can't be drawn by React Flow and are dropped on load. Types whose
+ * handles change with mode (prompt, video, chat…) are NOT listed: their edges
+ * are kept even if the current mode hides the handle.
+ */
+const FIXED_TARGET_HANDLES: Record<string, ReadonlySet<string | null>> = {
+  merge: new Set(['input-1', 'input-2', 'input-3']),
+  output: new Set([null]),
+  image: new Set([null]),
+  upscale: new Set([null]),
+  shader: new Set([null]),
+};
+
+let hasLoggedDroppedEdges = false;
+
+/** False when the edge points at a handle its (fixed-handle) target type doesn't have. */
+const hasValidFixedTargetHandle = (
+  edge: Edge,
+  nodeTypeById: Map<string, string | undefined>
+): boolean => {
+  const targetType = nodeTypeById.get(edge.target);
+  const allowed = targetType ? FIXED_TARGET_HANDLES[targetType] : undefined;
+  if (!allowed) return true;
+  return allowed.has(edge.targetHandle ?? null);
+};
 
 const remapRenamedHandles = (edge: Edge, nodeTypeById: Map<string, string | undefined>): Edge => {
   const targetType = nodeTypeById.get(edge.target);
@@ -115,6 +144,9 @@ export const useCanvasProject = (
   const pendingSaveRef = useRef(false);
   const inFlightSaveRef = useRef<Promise<void> | null>(null);
   const [saveNonce, setSaveNonce] = useState(0);
+  // Content signature of the last loaded/saved state. Autosave runs only when
+  // the current content differs (selection, measuring, handler re-injection don't count).
+  const lastSavedSignatureRef = useRef<string | null>(null);
   // Latest values for saveNow(), which may be called from stale closures.
   const latestRef = useRef({ nodes, edges, projectName, drawings, linkedGuidelineId });
   latestRef.current = { nodes, edges, projectName, drawings, linkedGuidelineId };
@@ -256,6 +288,7 @@ export const useCanvasProject = (
       loadedProjectIdRef.current = null;
       setLoadedProjectId(null);
       savedR2UrlsRef.current = new Set();
+      lastSavedSignatureRef.current = null;
       if (saveTimeoutRef.current) {
         clearTimeout(saveTimeoutRef.current);
         saveTimeoutRef.current = null;
@@ -307,6 +340,9 @@ export const useCanvasProject = (
         setInitialViewport(project.viewport ?? null);
         setSaveStatus('idle');
         setSaveError(null);
+        let loadedNodesForSignature: unknown[] = [];
+        let loadedEdgesForSignature: unknown[] = [];
+        let loadedDrawingsForSignature: unknown[] = [];
 
         // Load drawings if available (with color migration for legacy 'brand-cyan' strings)
         if (setDrawings && project.drawings !== undefined && project.drawings !== null) {
@@ -325,6 +361,7 @@ export const useCanvasProject = (
               };
             });
             setDrawings(migratedDrawings);
+            loadedDrawingsForSignature = migratedDrawings;
           } else {
             setDrawings([]);
           }
@@ -344,6 +381,7 @@ export const useCanvasProject = (
             return node;
           });
           setNodes(validatedNodes);
+          loadedNodesForSignature = validatedNodes;
 
           // Snapshot R2 URLs present at load time for orphan cleanup on save
           const loadedR2Urls = new Set<string>();
@@ -365,8 +403,19 @@ export const useCanvasProject = (
                 if (!nodeIds.has(edge.source) || !nodeIds.has(edge.target)) return false;
                 return true;
               })
-              .map((edge) => remapRenamedHandles(cleanEdgeHandles(edge), nodeTypeById));
+              .map((edge) => remapRenamedHandles(cleanEdgeHandles(edge), nodeTypeById))
+              .filter((edge) => {
+                if (hasValidFixedTargetHandle(edge, nodeTypeById)) return true;
+                if (!hasLoggedDroppedEdges) {
+                  hasLoggedDroppedEdges = true;
+                  console.info(
+                    `[useCanvasProject] Dropped edge into missing handle '${edge.targetHandle}' on ${nodeTypeById.get(edge.target)} node (logged once)`
+                  );
+                }
+                return false;
+              });
             setEdges(validatedEdges);
+            loadedEdgesForSignature = validatedEdges;
 
           }
 
@@ -433,7 +482,17 @@ export const useCanvasProject = (
           // If no nodes, still validate edges but they'll be filtered out if source/target don't exist
           const validatedEdges = (project.edges as Edge[]).map((edge) => cleanEdgeHandles(edge));
           setEdges(validatedEdges);
+          loadedEdgesForSignature = validatedEdges;
         }
+
+        // Baseline: what the server already has. Only a real edit differs from it.
+        lastSavedSignatureRef.current = canvasContentSignature({
+          nodes: loadedNodesForSignature,
+          edges: loadedEdgesForSignature,
+          projectName: project.name || 'Untitled',
+          drawings: loadedDrawingsForSignature,
+          linkedGuidelineId: project.linkedGuidelineId || null,
+        });
 
         // Data for `id` is now in state: autosave and history seeding may start.
         loadedProjectIdRef.current = id;
@@ -522,6 +581,20 @@ export const useCanvasProject = (
       clearTimeout(saveTimeoutRef.current);
     }
 
+    // Nothing the server doesn't already have (selection, measuring, opening
+    // the project, an edit undone before the debounce): no PUT.
+    const signature = canvasContentSignature({
+      nodes,
+      edges,
+      projectName,
+      drawings,
+      linkedGuidelineId,
+    });
+    if (signature === lastSavedSignatureRef.current) {
+      setSaveStatus((prev) => (prev === 'dirty' ? 'saved' : prev));
+      return;
+    }
+
     setSaveStatus((prev) => (prev === 'saving' ? prev : 'dirty'));
 
     // Use longer debounce during active editing to avoid blocking WebGL rendering
@@ -566,7 +639,10 @@ export const useCanvasProject = (
             linkedGuidelineId,
             readViewport()
           );
-          if (isCurrent()) markSaved();
+          if (isCurrent()) {
+            lastSavedSignatureRef.current = signature;
+            markSaved();
+          }
           // Also update localStorage
           saveCanvasToLocalStorage(id, nodes, edges, projectName, drawings);
           return;
@@ -877,6 +953,16 @@ export const useCanvasProject = (
         // Only now (save succeeded) is it safe to delete orphaned R2 files.
         if (isCurrent()) {
           commitSavedR2Urls(nodesToSave);
+          lastSavedSignatureRef.current =
+            nodesToSave === nodes
+              ? signature
+              : canvasContentSignature({
+                  nodes: nodesToSave,
+                  edges,
+                  projectName,
+                  drawings,
+                  linkedGuidelineId,
+                });
           markSaved();
         }
 
@@ -1024,6 +1110,13 @@ export const useCanvasProject = (
       // Only now (save succeeded) is it safe to delete orphaned R2 files.
       if (isCurrent()) {
         commitSavedR2Urls(nodesToSave);
+        lastSavedSignatureRef.current = canvasContentSignature({
+          nodes: nodesToSave,
+          edges: latestEdges,
+          projectName: latestName,
+          drawings: latestDrawings,
+          linkedGuidelineId: latestGuidelineId,
+        });
         markSaved();
       }
       return true;

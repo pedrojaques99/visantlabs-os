@@ -39,8 +39,8 @@ export const AdvancedModelSettings: React.FC<AdvancedModelSettingsProps> = ({
   if (!supportsOutputConfig(model)) return null;
 
   return (
-    <div className={cn('flex flex-col gap-3', className)}>
-      <div>
+    <div className={cn('flex min-w-0 flex-col gap-3', className)}>
+      <div className="min-w-0">
         <NodeLabel className="mb-1.5 text-2xs">{t('canvasNodes.promptNode.aspectRatio')}</NodeLabel>
         <div>
           <AspectRatioSelector
@@ -52,7 +52,7 @@ export const AdvancedModelSettings: React.FC<AdvancedModelSettingsProps> = ({
         </div>
       </div>
 
-      <div>
+      <div className="min-w-0">
         <NodeLabel className="mb-1.5 text-2xs">{t('canvasNodes.promptNode.resolution')}</NodeLabel>
         <div>
           <ResolutionSelector

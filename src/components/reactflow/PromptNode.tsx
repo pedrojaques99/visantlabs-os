@@ -1,7 +1,6 @@
 import React, { useState, useEffect, memo, useRef, useCallback } from 'react';
-import { Position, type NodeProps, useReactFlow, NodeResizer, useNodes } from '@xyflow/react';
+import { Position, type NodeProps, useReactFlow } from '@xyflow/react';
 import {
-  Pickaxe,
   Image as ImageIcon,
   Diamond,
   Save,
@@ -9,6 +8,8 @@ import {
   Palette,
   Settings,
   ChevronRight,
+  Copy as CopyIcon,
+  Trash2,
 } from '@/lib/ui/icons';
 import { SeedControl } from './shared/SeedControl';
 import { GlitchLoader } from '@/components/ui/GlitchLoader';
@@ -19,16 +20,14 @@ import { DEFAULT_MODEL, DEFAULT_ASPECT_RATIO, getMaxHandles } from '@/constants/
 import { isSeedreamModel, getSeedreamModelConfig } from '@/constants/seedreamModels';
 import { isOpenAIImageModel } from '@/constants/openaiModels';
 import { resolveProvider, supportsOutputConfig } from '@/utils/canvas/generationContext';
-import { PromptInput } from '@/components/PromptInput';
+import { PromptField } from './shared/PromptField';
+import { RunButton } from './shared/RunButton';
+import { NodeShell } from './shared/NodeShell';
 import { ConnectedImagesDisplay } from './ConnectedImagesDisplay';
-import { NodeContainer } from './shared/NodeContainer';
-import { NodeHeader } from './shared/node-header';
 import { LabeledHandle } from './shared/LabeledHandle';
 import { useTranslation } from '@/hooks/useTranslation';
 import { getCreditsRequired } from '@/utils/creditCalculator';
 import { useNodeDataUpdater } from '@/hooks/canvas/useNodeDataUpdater';
-import { useDebouncedCallback } from '@/hooks/useDebouncedCallback';
-import { useNodeResize } from '@/hooks/canvas/useNodeResize';
 import { PromptContextMenu } from './contextmenu/PromptContextMenu';
 import { MockupPresetModal } from '@/components/MockupPresetModal';
 import { getPresetByIdSync } from '@/services/unifiedPresetService';
@@ -48,11 +47,11 @@ import type { Connection } from '@xyflow/react';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const PromptNode = memo(
-  ({ data, selected, id, dragging }: NodeProps<any>) => {
+  ({ data, selected, id, dragging, width }: NodeProps<any>) => {
     const { t } = useTranslation();
 
-    const nodes = useNodes();
-    const { setNodes, getNode, getZoom } = useReactFlow();
+    // Targeted reads (getNode in callbacks): no re-render on every drag frame.
+    const { setNodes, getNode } = useReactFlow();
     const nodeData = data as PromptNodeData;
     const { handleResize: baseResize, handleFitToContent: baseFitToContent } = useBaseNode(
       id,
@@ -195,9 +194,13 @@ export const PromptNode = memo(
       // No local state needed, but we can trigger re-render if needed
     }, [nodeData.connectedLogo, nodeData.connectedIdentity, nodeData.connectedTextDirection]);
 
-    // Auto-detect aspect ratio from first connected image (only when image changes, not on manual override)
+    // Auto-detect aspect ratio from first connected image — only when the image
+    // CHANGES. Opening a project must not overwrite the saved ratio (and mark it dirty).
+    const lastRatioSourceRef = useRef(nodeData.connectedImage1 || nodeData.connectedLogo);
     useEffect(() => {
       const imageUrl = nodeData.connectedImage1 || nodeData.connectedLogo;
+      if (imageUrl === lastRatioSourceRef.current) return;
+      lastRatioSourceRef.current = imageUrl;
       if (!imageUrl || !hasOutputConfig) return;
       userOverrodeAspectRatio.current = false;
 
@@ -230,7 +233,7 @@ export const PromptNode = memo(
     const handleAddToBoard = (url: string, type: 'image' | 'logo') => {
       const newNodeId = `image-${Date.now()}`;
       // Position it slightly to the right of the current node
-      const currentNode = nodes.find((n) => n.id === id);
+      const currentNode = getNode(id);
       const x = currentNode ? currentNode.position.x + 450 : 0;
       const y = currentNode ? currentNode.position.y : 0;
 
@@ -249,7 +252,10 @@ export const PromptNode = memo(
               brandingTags: [],
               aspectRatio: '1:1',
             },
-            label: type === 'logo' ? 'Brand Logo' : 'Brand Asset',
+            label:
+              type === 'logo'
+                ? t('canvasNodes.promptNode.brandLogoLabel')
+                : t('canvasNodes.promptNode.brandAssetLabel'),
             onUpdateData: nodeData.onUpdateData,
             onDelete: nodeData.onDelete,
             onResize: nodeData.onResize,
@@ -417,31 +423,10 @@ export const PromptNode = memo(
       }
     };
 
-    // Debounced fit-to-content: update node size when container content changes
-    const debouncedFitToContent = useDebouncedCallback(() => {
-      const el = containerRef.current;
-      if (!el || !nodeData.onResize) return;
-      const w = Math.max(el.scrollWidth, el.offsetWidth);
-      const h = Math.max(el.scrollHeight, el.offsetHeight);
-      if (w > 0 && h > 0) {
-        baseFitToContent(w, h);
-      }
-    }, 150);
-
-    // ResizeObserver: auto-fit node when prompt text grows or aspect ratio section toggles
-    useEffect(() => {
-      const el = containerRef.current;
-      if (!el) return;
-      const ro = new ResizeObserver(() => debouncedFitToContent());
-      ro.observe(el);
-      debouncedFitToContent();
-      return () => ro.disconnect();
-    }, [id, debouncedFitToContent]);
-
-    // Handle resize from NodeResizer
+    // Manual resize sets the width only; height follows the content (no auto-fit fighting the user).
     const handleResize = useCallback(
-      (width: number, height: number) => {
-        baseResize(width, height);
+      (width: number) => {
+        baseResize(width);
       },
       [baseResize]
     );
@@ -473,7 +458,7 @@ export const PromptNode = memo(
         // Prevent self-connections
         if (connection.source === connection.target) return false;
 
-        const sourceNode = nodes.find((n) => n.id === connection.source);
+        const sourceNode = getNode(connection.source);
         if (!sourceNode) return false;
 
         const targetHandle = connection.targetHandle;
@@ -502,37 +487,60 @@ export const PromptNode = memo(
 
         return true;
       },
-      [nodes]
+      [getNode]
     );
 
     return (
-      <NodeContainer
+      <NodeShell
+        type="prompt"
         containerRef={containerRef}
         selected={selected}
         dragging={dragging}
+        width={width}
         warning={nodeData.oversizedWarning}
         onFitToContent={handleFitToContent}
-        className={cn(`min-w-[${NODE_LAYOUT.PROMPT_NODE_WIDTH}px]`)}
+        onResize={(w) => handleResize(w)}
+        isBrandActive={isBrandActive}
+        onToggleBrand={(active) => {
+          setIsBrandActive(active);
+          if (nodeData.onUpdateData) nodeData.onUpdateData(id, { isBrandActive: active });
+        }}
+        onOpenMediaLibrary={handleOpenMediaLibrary}
+        menu={[
+          {
+            label: t('canvasNodes.promptNode.savePrompt'),
+            icon: Save,
+            disabled: !prompt.trim(),
+            onSelect: () => nodeData.onSavePrompt?.(prompt),
+          },
+          { label: t('canvasNodes.shared.duplicate'), icon: CopyIcon, onSelect: handleDuplicate },
+          {
+            label: t('canvasNodes.shared.delete'),
+            icon: Trash2,
+            destructive: true,
+            separated: true,
+            onSelect: handleDelete,
+          },
+        ]}
+        footer={
+          <RunButton
+            label={t('canvasNodes.promptNode.generateImage')}
+            loadingLabel={`${t('canvasNodes.promptNode.generating')}…`}
+            icon={ImageIcon}
+            onClick={handleGenerate}
+            isLoading={isLoading}
+            disabled={!prompt.trim()}
+            disabledReason={t('canvasNodes.promptNode.writePromptFirst')}
+            credits={creditsRequired}
+            hint={`${t('canvasNodes.promptNode.creditsRequired')} ${creditsRequired} ${t('canvasNodes.promptNode.credits')}`}
+          />
+        }
         onContextMenu={(e) => {
           e.preventDefault();
           e.stopPropagation();
           setContextMenu({ x: e.clientX, y: e.clientY });
         }}
       >
-        {selected && !dragging && (
-          <NodeResizer
-            color="var(--brand-cyan)"
-            isVisible={selected}
-            minWidth={NODE_LAYOUT.MIN_WIDTH}
-            minHeight={NODE_LAYOUT.MIN_HEIGHT}
-            maxWidth={NODE_LAYOUT.MAX_WIDTH}
-            maxHeight={NODE_LAYOUT.MAX_HEIGHT}
-            onResize={(_, { width, height }) => {
-              handleResize(width, height);
-            }}
-          />
-        )}
-
         {/* Text Input Handle - accepts TextNode connections */}
         <LabeledHandle
           type="target"
@@ -591,19 +599,6 @@ export const PromptNode = memo(
           />
         )}
 
-        {/* Header */}
-        <NodeHeader
-          icon={Pickaxe}
-          title={t('canvasNodes.promptNode.title')}
-          selected={selected}
-          isBrandActive={isBrandActive}
-          onToggleBrand={(active) => {
-            setIsBrandActive(active);
-            if (nodeData.onUpdateData) nodeData.onUpdateData(id, { isBrandActive: active });
-          }}
-          onOpenMediaLibrary={handleOpenMediaLibrary}
-        />
-
         {/* Connected Images Thumbnails - unified component */}
         <ConnectedImagesDisplay
           images={allConnectedImages}
@@ -620,39 +615,35 @@ export const PromptNode = memo(
             <Tooltip
               content={
                 isBrandActive
-                  ? 'Brand assets will be used in generation'
-                  : 'Brand assets connected but inactive'
+                  ? t('canvasNodes.promptNode.brandAssetsActive')
+                  : t('canvasNodes.promptNode.brandAssetsInactive')
               }
             >
               <div
                 className={cn(
-                  'flex items-center gap-2 px-2.5 py-1.5 rounded-md border-node text-2xs transition-[color,background-color,border-color,box-shadow,opacity] duration-300',
+                  'flex min-w-0 items-center gap-2 rounded-md border-node px-2.5 py-1.5 text-2xs transition-[color,background-color,border-color,opacity] duration-[var(--dur-fast)] ease-[var(--ease-out)]',
                   isBrandActive
-                    ? 'bg-accent border-neutral-700 text-foreground shadow-[0_0_15px_rgba(255,255,255,0.05)]'
+                    ? 'bg-accent border-neutral-700 text-foreground'
                     : 'bg-neutral-900/40 border-neutral-800/40 text-neutral-400 opacity-80'
                 )}
               >
-                <div className="relative flex items-center justify-center shrink-0">
-                  <Palette
-                    size={10}
-                    className={cn(
-                      isBrandActive ? 'text-brand-cyan' : 'text-neutral-600',
-                      'transition-colors'
-                    )}
-                  />
-                </div>
-                <span className="text-2xs font-medium">
+                <Palette
+                  size={12}
+                  aria-hidden="true"
+                  className={cn('shrink-0', isBrandActive ? 'text-brand-cyan' : 'text-neutral-600')}
+                />
+                <span className="truncate text-2xs font-medium">
                   {t('canvasNodes.promptNode.brandConnected')}
                 </span>
-                <div className="flex items-center gap-1.5 ml-auto">
+                <div className="ml-auto flex shrink-0 items-center gap-1.5">
                   {connectedLogo && (
-                    <span className="px-1.5 py-0.5 bg-muted rounded border-node border-neutral-800 text-2xs">
-                      LOGO
+                    <span className="rounded border-node border-neutral-800 bg-muted px-1.5 py-0.5 text-2xs">
+                      {t('canvasNodes.promptNode.brandLogoTag')}
                     </span>
                   )}
                   {connectedIdentity && (
-                    <span className="px-1.5 py-0.5 bg-muted rounded border-node border-neutral-800 text-2xs">
-                      IDENTITY
+                    <span className="rounded border-node border-neutral-800 bg-muted px-1.5 py-0.5 text-2xs">
+                      {t('canvasNodes.promptNode.brandIdentityTag')}
                     </span>
                   )}
                 </div>
@@ -664,8 +655,8 @@ export const PromptNode = memo(
         {/* Prompt Input */}
         <div className="node-margin">
           {hasTextNodeConnection && (
-            <div className="mb-1.5 text-2xs text-foreground flex items-center gap-1">
-              <span>•</span>
+            <div className="mb-1.5 flex items-center gap-1.5 text-2xs text-foreground">
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-brand-cyan" />
               <span>{t('canvasNodes.promptNode.connectedToTextNode')}</span>
             </div>
           )}
@@ -678,11 +669,12 @@ export const PromptNode = memo(
                   variant="ghost"
                   size="xs"
                   type="button"
-                  onClick={(e) => {
+                  onClick={() => {
                     setIsPresetModalOpen(true);
                   }}
                   disabled={isLoading}
-                  className="nodrag nopan hover:text-brand-cyan transition-colors"
+                  aria-label={t('canvasNodes.promptNode.loadPreset')}
+                  className="nodrag nopan hover:text-foreground"
                 >
                   <BookOpen size={14} />
                 </NodeButton>
@@ -700,7 +692,8 @@ export const PromptNode = memo(
                   }
                 }}
                 disabled={isLoading || !prompt.trim()}
-                className="nodrag nopan hover:text-brand-cyan transition-colors"
+                aria-label={t('canvasNodes.promptNode.savePrompt')}
+                className="nodrag nopan hover:text-foreground"
               >
                 <Save size={14} />
               </NodeButton>
@@ -708,14 +701,14 @@ export const PromptNode = memo(
           </div>
 
           <div className="relative">
-            <PromptInput
+            <PromptField
               value={prompt}
               onChange={handlePromptChange}
-              onSubmit={handleGenerate}
+              onSubmit={() => handleGenerate()}
               placeholder={t('canvasNodes.promptNode.promptPlaceholder')}
               disabled={isLoading || hasTextNodeConnection}
-              className="w-full"
               textareaRef={textareaRef}
+              className="pr-10"
             />
             {/* Prompt Suggestion Button */}
             {!hasTextNodeConnection && prompt.trim() && (
@@ -731,7 +724,8 @@ export const PromptNode = memo(
                     }
                   }}
                   disabled={isLoading || isSuggestingPrompts || !prompt.trim()}
-                  className="absolute top-2 right-2 nodrag nopan text-foreground hover:bg-brand-cyan/10 hover:text-brand-cyan transition-colors"
+                  aria-label={t('canvasNodes.promptNode.suggestPrompts')}
+                  className="absolute top-2 right-2 nodrag nopan text-foreground hover:bg-accent"
                 >
                   {isSuggestingPrompts ? (
                     <GlitchLoader size={14} color="currentColor" />
@@ -750,6 +744,7 @@ export const PromptNode = memo(
                 initial={{ height: 0, opacity: 0 }}
                 animate={{ height: 'auto', opacity: 1 }}
                 exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.2, ease: [0.23, 1, 0.32, 1] }}
                 className="mt-2 space-y-1.5 overflow-hidden"
               >
                 <div className="text-2xs text-foreground mb-1.5 flex items-center gap-2">
@@ -761,7 +756,7 @@ export const PromptNode = memo(
                     variant="ghost"
                     size="xs"
                     key={index}
-                    onClick={(e) => {
+                    onClick={() => {
                       setPrompt(suggestion);
                       handlePromptChange(suggestion);
                       // Clear suggestions after selection
@@ -769,7 +764,7 @@ export const PromptNode = memo(
                         nodeData.onUpdateData(id, { promptSuggestions: [] });
                       }
                     }}
-                    className="w-full text-left border-node border-neutral-800 hover:border-neutral-700 hover:bg-brand-cyan/5 hover:text-brand-cyan transition-colors"
+                    className="w-full justify-start text-left border-node border-neutral-800 hover:border-neutral-700 hover:bg-accent hover:text-foreground"
                   >
                     <span className="truncate">{suggestion}</span>
                   </NodeButton>
@@ -780,7 +775,7 @@ export const PromptNode = memo(
         </div>
 
         {/* Settings Section - Compact */}
-        <div className="node-margin space-y-[var(--node-gap)]">
+        <div className="node-margin min-w-0 space-y-[var(--node-gap)]">
           <ModelSelector
             type="image"
             variant="node"
@@ -815,23 +810,28 @@ export const PromptNode = memo(
           />
 
           {/* Advanced Options Accordion */}
-          <div className="border-node border-neutral-800 rounded-md bg-neutral-900/30">
-            <NodeButton
-              variant="ghost"
-              size="sm"
+          <div className="min-w-0 rounded-md border-node border-neutral-800 bg-neutral-900/30">
+            <button
+              type="button"
               onClick={() => setIsAdvancedOpen(!isAdvancedOpen)}
-              className="text-xs text-neutral-400 hover:text-neutral-200 w-full p-2 hover:bg-neutral-800/50"
+              onMouseDown={(e) => e.stopPropagation()}
+              aria-expanded={isAdvancedOpen}
+              className="nodrag nopan flex w-full cursor-pointer items-center gap-2 rounded-md p-2 text-xs text-neutral-400 transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)] hover:bg-neutral-800/50 hover:text-neutral-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <Settings size={12} />
+              <Settings size={12} aria-hidden="true" />
               <span>{t('canvasNodes.shared.advancedSettings')}</span>
               <ChevronRight
                 size={12}
-                className={cn('transition-transform ml-auto', isAdvancedOpen && 'rotate-90')}
+                aria-hidden="true"
+                className={cn(
+                  'ml-auto transition-transform duration-[var(--dur-fast)] ease-[var(--ease-out)]',
+                  isAdvancedOpen && 'rotate-90'
+                )}
               />
-            </NodeButton>
+            </button>
 
             {isAdvancedOpen && (
-              <div className="p-3 space-y-3 border-t border-neutral-800 bg-neutral-900/50">
+              <div className="min-w-0 space-y-3 border-t border-neutral-800 bg-neutral-900/50 p-3">
                 {hasOutputConfig && (
                   <AdvancedModelSettings
                     model={model}
@@ -874,42 +874,6 @@ export const PromptNode = memo(
           </div>
         </div>
 
-        {/* Generate Image Button */}
-        <Tooltip
-          content={`${t(
-            'canvasNodes.promptNode.creditsRequired'
-          )} ${creditsRequired} ${t('canvasNodes.promptNode.credits')}`}
-          delay={500}
-        >
-          <NodeButton
-            variant="primary"
-            size="full"
-            onClick={(e) => {
-              handleGenerate();
-            }}
-            disabled={isLoading || !prompt.trim()}
-            className="node-interactive group/gen"
-          >
-            {isLoading ? (
-              <div className="flex items-center justify-center gap-2">
-                <GlitchLoader size={14} />
-                <span>{t('canvasNodes.promptNode.generating')}...</span>
-              </div>
-            ) : (
-              <div className="flex items-center justify-center gap-2">
-                <ImageIcon size={14} className="group-hover/gen:rotate-12 transition-transform" />
-                <span className="font-medium tracking-tight">
-                  {t('canvasNodes.promptNode.generateImage')}
-                </span>
-                <div className="flex items-center gap-1 ml-1 px-1.5 py-0.5 rounded-full bg-background/50 text-2xs text-foreground">
-                  <Diamond size={10} className="opacity-70 fill-current" />
-                  {creditsRequired}
-                </div>
-              </div>
-            )}
-          </NodeButton>
-        </Tooltip>
-
         {/* Output Handle */}
         <LabeledHandle
           type="source"
@@ -941,7 +905,7 @@ export const PromptNode = memo(
           onClose={() => setIsPresetModalOpen(false)}
           onSelectPreset={handlePresetSelect}
         />
-      </NodeContainer>
+      </NodeShell>
     );
   },
   (prevProps, nextProps) => {
@@ -969,6 +933,8 @@ export const PromptNode = memo(
 
     return (
       prevProps.selected === nextProps.selected &&
+      prevProps.dragging === nextProps.dragging &&
+      prevProps.width === nextProps.width &&
       prevData.prompt === nextData.prompt &&
       prevData.isLoading === nextData.isLoading &&
       prevData.model === nextData.model &&

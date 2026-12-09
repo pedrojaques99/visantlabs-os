@@ -1,3 +1,4 @@
+import { useTranslation } from '@/hooks/useTranslation';
 import React from 'react';
 import { Maximize2 } from '@/lib/ui/icons';
 import { GeneratingImageCard } from '@/components/ui/GeneratingImageCard';
@@ -16,9 +17,12 @@ export const NodePlaceholder: React.FC<NodePlaceholderProps> = ({
   isLoading = false,
   uploadButton,
   emptyIcon = <Maximize2 size={32} className="text-neutral-600" />,
-  emptyMessage = 'No output',
-  emptySubmessage = 'Connect a node to see result',
+  emptyMessage,
+  emptySubmessage: emptySubmessageProp,
 }) => {
+  const { t } = useTranslation();
+  const message = emptyMessage ?? t('canvasNodes.outputNode.noOutput');
+  const emptySubmessage = emptySubmessageProp ?? t('canvasNodes.outputNode.connectNodeToSeeResult');
   return (
     <div
       className="flex flex-col items-center justify-center gap-3 p-5 text-neutral-500 min-h-[75px] relative"
@@ -31,7 +35,7 @@ export const NodePlaceholder: React.FC<NodePlaceholderProps> = ({
           {uploadButton || (
             <>
               {emptyIcon}
-              <span className="text-xs text-neutral-500 text-center">{emptyMessage}</span>
+              <span className="text-xs text-neutral-500 text-center">{message}</span>
               {emptySubmessage && (
                 <span className="text-xs text-neutral-600 text-center">{emptySubmessage}</span>
               )}

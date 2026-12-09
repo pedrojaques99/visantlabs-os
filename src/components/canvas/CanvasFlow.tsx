@@ -8,6 +8,7 @@ import { fileToBase64 } from '@/utils/fileUtils';
 import { toast } from 'sonner';
 import type { UploadedImage } from '@/types/types';
 import { useTranslation } from '@/hooks/useTranslation';
+import { useDocumentColorMode } from '@/hooks/canvas/useDocumentColorMode';
 import { DropOverlay } from '@/components/ui/DropOverlay';
 import {
   isValidDroppableNodeType,
@@ -203,6 +204,7 @@ export const CanvasFlow: React.FC<CanvasFlowProps> = ({
     return '#00d9ff'; // Default fallback
   }, [brandCyan]);
   const { t } = useTranslation();
+  const colorMode = useDocumentColorMode();
   const [isDragging, setIsDragging] = useState(false);
   const [isShaderSidebarCollapsed, setIsShaderSidebarCollapsed] = useState(false);
   const [isDraggingOver, setIsDraggingOver] = useState(false);
@@ -1182,7 +1184,21 @@ export const CanvasFlow: React.FC<CanvasFlowProps> = ({
         onlyRenderVisibleElements={false}
         minZoom={0.1}
         maxZoom={4}
-        style={{ backgroundColor: backgroundColor }}
+        colorMode={colorMode}
+        style={
+          {
+            backgroundColor,
+            // React Flow chrome on app tokens (Controls were white blocks in dark).
+            '--xy-controls-button-background-color': 'var(--card)',
+            '--xy-controls-button-background-color-hover': 'var(--accent)',
+            '--xy-controls-button-color': 'var(--muted-foreground)',
+            '--xy-controls-button-color-hover': 'var(--foreground)',
+            '--xy-controls-button-border-color': 'var(--border)',
+            '--xy-controls-box-shadow': 'none',
+            '--xy-minimap-background-color': 'var(--card)',
+            '--xy-background-pattern-dots-color-default': 'var(--border)',
+          } as React.CSSProperties
+        }
         // Interactive props
         panOnDrag={panOnDrag}
         selectionOnDrag={selectionOnDrag}
@@ -1191,7 +1207,13 @@ export const CanvasFlow: React.FC<CanvasFlowProps> = ({
         zoomOnDoubleClick={false}
       >
         {showGrid && <Background gap={16} />}
-        {showControls && <Controls />}
+        {showControls && (
+          <Controls
+            showInteractive={false}
+            className="overflow-hidden rounded-md border border-border"
+            style={{ marginBottom: 88 }}
+          />
+        )}
         {showMinimap && (
           <MiniMap
             // Theme tokens instead of pure black, so it follows light/dark.

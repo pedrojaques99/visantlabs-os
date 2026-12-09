@@ -5,6 +5,7 @@ import { TexturePresetModal } from '../TexturePresetModal';
 import { createUniversalPresetNode } from './shared/UniversalPresetNode';
 
 export const TextureNode = createUniversalPresetNode<TextureNodeData>({
+  nodeType: 'texture',
   icon: Layers,
   title: 'Texture',
   defaultPresetId: 'wood-grain',

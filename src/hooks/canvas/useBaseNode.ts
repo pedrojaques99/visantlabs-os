@@ -1,6 +1,8 @@
 import { useCallback } from 'react';
 import { useNodeResize } from './useNodeResize';
+import { useReactFlow } from '@xyflow/react';
 import { NODE_LAYOUT } from '@/constants/nodeLayout';
+import { getNodeSize } from '@/components/canvas/nodeRegistry';
 
 /**
  * useBaseNode - Standardized hook for all React Flow nodes.
@@ -13,6 +15,7 @@ import { NODE_LAYOUT } from '@/constants/nodeLayout';
  */
 export function useBaseNode(id: string, data: any) {
   const { handleResize: resize, fitToContent: fit } = useNodeResize();
+  const { getNode } = useReactFlow();
 
   /**
    * handleResize - Called during manual RedNodeResizer interactions
@@ -51,10 +54,11 @@ export function useBaseNode(id: string, data: any) {
       }
       // 3. Fallback: reset to auto height, maintaining default width
       else {
-        fit(id, NODE_LAYOUT.DEFAULT_WIDTH, 'auto', data.onResize);
+        // The registry width of this node type (same number the node opened at).
+        fit(id, getNodeSize(getNode(id)?.type).defaultWidth, 'auto', data.onResize);
       }
     },
-    [id, data.imageWidth, data.imageHeight, data.onResize, fit]
+    [id, data.imageWidth, data.imageHeight, data.onResize, fit, getNode]
   );
 
   return {

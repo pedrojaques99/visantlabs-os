@@ -4,6 +4,8 @@ import type { LucideIcon } from '@/lib/ui/icons';
 import type { NodeProps, Node } from '@xyflow/react';
 
 interface UniversalPresetNodeConfig {
+  /** Registry key (sizes, default title). */
+  nodeType?: string;
   icon: LucideIcon;
   title: string;
   defaultPresetId: string;
@@ -27,6 +29,7 @@ export function createUniversalPresetNode<TNodeData extends Record<string, any>>
   config: UniversalPresetNodeConfig
 ) {
   return createGenericPresetNode<string, TNodeData>({
+    nodeType: config.nodeType,
     icon: config.icon,
     title: config.title,
     defaultPresetId: config.defaultPresetId,

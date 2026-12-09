@@ -1,17 +1,26 @@
 import React, { useState, useEffect, useRef, memo, useCallback, useMemo } from 'react';
-import { Handle, Position, type NodeProps, NodeResizer, useReactFlow } from '@xyflow/react';
-import { MessageSquare, CheckCircle2, Diamond, Settings2, PanelRight } from '@/lib/ui/icons';
+import { Handle, Position, type NodeProps } from '@xyflow/react';
+import {
+  MessageSquare,
+  CheckCircle2,
+  Diamond,
+  Settings2,
+  PanelRight,
+  Copy,
+  Trash2,
+} from '@/lib/ui/icons';
 import { GlitchLoader } from '@/components/ui/GlitchLoader';
 import type { ChatNodeData } from '@/types/reactFlow';
-import { cn } from '@/lib/utils';
-import { NodeContainer } from './shared/NodeContainer';
-import { NodeButton } from './shared/node-button';
-import { Textarea } from '@/components/ui/textarea';
+import { NodeShell, type NodeMenuItem } from './shared/NodeShell';
+import { NodeHeaderIconButton } from './shared/node-header';
+import { NodeLabel } from './shared/node-label';
+import { PromptField } from './shared/PromptField';
+import { Button } from '@/components/ui/button';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { LabeledHandle } from './shared/LabeledHandle';
 import { useTranslation } from '@/hooks/useTranslation';
 import { toast } from 'sonner';
 import { useNodeResize } from '@/hooks/canvas/useNodeResize';
-import { NodeHeader } from './shared/node-header';
 
 import { ChatMessage } from '../shared/chat/ChatMessage';
 import { ChatInput } from '../shared/chat/ChatInput';
@@ -19,7 +28,7 @@ import { useIsChatInPanel } from '../canvas/chatPanelPresence';
 import { ModelSelector } from '../shared/ModelSelector';
 import { GEMINI_MODELS } from '@/constants/geminiModels';
 
-export const ChatNode = memo(({ data, selected, id, dragging }: NodeProps<any>) => {
+export const ChatNode = memo(({ data, selected, id, dragging, width }: NodeProps<any>) => {
   const nodeId = id as string;
   const isSelected = selected as boolean;
   const isDragging = dragging as boolean;
@@ -103,8 +112,68 @@ export const ChatNode = memo(({ data, selected, id, dragging }: NodeProps<any>) 
     [nodeId, nodeData]
   );
 
+  const menu: NodeMenuItem[] = [
+    ...(nodeData.onOpenSidebar
+      ? [
+          {
+            label: t('canvasNodes.chatNode.openAsPanel'),
+            icon: PanelRight,
+            onSelect: () => nodeData.onOpenSidebar!(nodeId),
+          },
+        ]
+      : []),
+    ...((nodeData as any).onDuplicate
+      ? [
+          {
+            label: t('canvasNodes.shared.duplicate'),
+            icon: Copy,
+            onSelect: () => (nodeData as any).onDuplicate(nodeId),
+          },
+        ]
+      : []),
+    ...((nodeData as any).onDelete
+      ? [
+          {
+            label: t('canvasNodes.shared.delete'),
+            icon: Trash2,
+            destructive: true,
+            separated: true,
+            onSelect: () => (nodeData as any).onDelete(nodeId),
+          },
+        ]
+      : []),
+  ];
+
   return (
-    <NodeContainer selected={isSelected} dragging={isDragging} className="h-full overflow-hidden">
+    <NodeShell
+      type="chat"
+      selected={isSelected}
+      dragging={isDragging}
+      width={width}
+      icon={MessageSquare}
+      title={t('canvasNodes.chatNode.title')}
+      className="h-full overflow-hidden"
+      onResize={(w) => handleResizeWithDebounce(nodeId, w, 'auto', nodeData.onResize)}
+      menu={menu}
+      headerActions={
+        <>
+          <ModelSelector
+            selectedModel={nodeData.model || GEMINI_MODELS.TEXT}
+            onModelChange={handleModelChange}
+            className="w-[120px]"
+          />
+          <Tooltip content={t('canvasNodes.chatNode.systemPromptSettings')} position="top">
+            <NodeHeaderIconButton
+              pressed={showSystemPromptEditor}
+              aria-label={t('canvasNodes.chatNode.systemPromptSettings')}
+              onClick={() => setShowSystemPromptEditor(!showSystemPromptEditor)}
+            >
+              <Settings2 size={14} />
+            </NodeHeaderIconButton>
+          </Tooltip>
+        </>
+      }
+    >
       <LabeledHandle
         type="target"
         position={Position.Left}
@@ -139,81 +208,43 @@ export const ChatNode = memo(({ data, selected, id, dragging }: NodeProps<any>) 
         style={{ left: '50%', marginLeft: -3 }}
       />
 
-      <div className="flex flex-col h-full w-full min-h-[600px] overflow-hidden">
-        {/* Header */}
-        <NodeHeader
-          icon={MessageSquare}
-          title={t('canvasNodes.chatNode.title')}
-          selected={isSelected}
-          className="p-6 node-margin-0"
-        >
-          <div className="flex items-center gap-4">
-            <ModelSelector
-              selectedModel={nodeData.model || GEMINI_MODELS.TEXT}
-              onModelChange={handleModelChange}
-              className="w-[120px]"
-            />
-            <div className="flex items-center gap-1.5 shrink-0">
-              {nodeData.onOpenSidebar && (
-                <NodeButton
-                  variant="ghost"
-                  size="xs"
-                  onClick={() => nodeData.onOpenSidebar!(nodeId)}
-                  title={t('canvasNodes.chatNode.openAsPanel')}
-                >
-                  <PanelRight size={14} />
-                </NodeButton>
-              )}
-              <NodeButton
-                variant="ghost"
-                size="xs"
-                onClick={() => setShowSystemPromptEditor(!showSystemPromptEditor)}
-                className={cn(
-                  showSystemPromptEditor && 'text-foreground border-neutral-800 bg-brand-cyan/5'
-                )}
-              >
-                <Settings2 size={14} />
-              </NodeButton>
-            </div>
-          </div>
-        </NodeHeader>
-
+      <div className="flex flex-col h-full w-full min-h-[480px] overflow-hidden">
         {/* System Prompt Editor */}
         {showSystemPromptEditor && (
-          <div className="px-4 py-3 border-b border-neutral-700/30 bg-neutral-900/50 animate-in slide-in-from-top-1">
-            <div className="flex items-center justify-between mb-2">
-              <label className="text-2xs font-medium text-neutral-400">
-                {t('canvasNodes.chatNode.systemPrompt')}
-              </label>
-              <div className="flex items-center gap-2">
-                <NodeButton
+          <div className="mb-4 rounded-md border border-border bg-muted/30 p-3">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <NodeLabel className="mb-0">{t('canvasNodes.chatNode.systemPrompt')}</NodeLabel>
+              <div className="flex items-center gap-1.5">
+                <Button
                   variant="ghost"
-                  size="xs"
+                  size="sm"
                   onClick={handleResetSystemPrompt}
-                  className="text-2xs"
+                  className="nodrag h-7 cursor-pointer px-2 text-2xs"
                 >
                   {t('common.reset')}
-                </NodeButton>
-                <NodeButton
+                </Button>
+                <Button
                   variant="primary"
-                  size="xs"
+                  size="sm"
                   onClick={handleSaveSystemPrompt}
-                  className="text-2xs"
+                  className="nodrag h-7 cursor-pointer px-2 text-2xs"
                 >
                   {t('common.save')}
-                </NodeButton>
+                </Button>
               </div>
             </div>
-            <Textarea
+            <PromptField
               value={systemPrompt}
-              onChange={(e) => setSystemPrompt(e.target.value)}
-              className="text-xs bg-neutral-900/60 border-neutral-700/40 min-h-[100px]"
+              onChange={setSystemPrompt}
+              placeholder={t('canvasNodes.chatNode.systemPromptPlaceholder')}
+              minHeight={100}
+              className="text-xs"
             />
           </div>
         )}
 
         {/* Messages */}
-        <div ref={messagesAreaRef} className="flex-1 p-8 overflow-y-auto space-y-8 scroll-smooth">
+        <div ref={messagesAreaRef} className="nowheel flex-1 overflow-y-auto space-y-8 pb-6">
           {messages.length === 0 ? (
             <div className="text-center py-12 text-neutral-500">
               <MessageSquare size={32} className="mx-auto mb-4 opacity-40" />
@@ -245,7 +276,7 @@ export const ChatNode = memo(({ data, selected, id, dragging }: NodeProps<any>) 
         </div>
 
         {/* Context & Input */}
-        <div className="p-8 border-t border-neutral-700/30 bg-neutral-900/60 space-y-5">
+        <div className="pt-5 border-t border-neutral-700/30 space-y-5">
           {hasContext && (
             <div className="flex items-center justify-between pb-3 border-b border-neutral-700/20">
               <div className="flex gap-2">
@@ -258,14 +289,15 @@ export const ChatNode = memo(({ data, selected, id, dragging }: NodeProps<any>) 
                   </span>
                 )}
               </div>
-              <NodeButton
-                variant="primary"
-                size="xs"
+              <Button
+                variant="ghost"
+                size="sm"
                 onClick={handleSuggestMockups}
                 disabled={isLoading}
+                className="nodrag h-7 cursor-pointer px-2 text-2xs"
               >
-                <Diamond size={11} className="mr-1.5" /> {t('canvasNodes.chatNode.suggestMockups')}
-              </NodeButton>
+                <Diamond size={11} aria-hidden="true" /> {t('canvasNodes.chatNode.suggestMockups')}
+              </Button>
             </div>
           )}
           {isInPanel ? (
@@ -286,18 +318,7 @@ export const ChatNode = memo(({ data, selected, id, dragging }: NodeProps<any>) 
         </div>
       </div>
 
-      {isSelected && !isDragging && (
-        <NodeResizer
-          color="var(--brand-cyan)"
-          isVisible={isSelected}
-          minWidth={500}
-          minHeight={600}
-          onResize={(_, { width }) =>
-            handleResizeWithDebounce(nodeId, width, 'auto', nodeData.onResize)
-          }
-        />
-      )}
-    </NodeContainer>
+    </NodeShell>
   );
 });
 

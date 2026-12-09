@@ -106,6 +106,12 @@ export interface NodeRegistryEntry {
   shortcut?: string;
   /** Menu-only recipe that creates several nodes (no node component of its own). */
   recipe?: boolean;
+  /** Width a new node opens at (px). The node keeps it until the user resizes. */
+  defaultWidth?: number;
+  /** Smallest width (px): CSS min-width and the resize control read the same number. */
+  minWidth?: number;
+  /** Smallest height (px) the resize control allows. */
+  minHeight?: number;
 }
 
 const k = (type: string) => ({
@@ -116,6 +122,9 @@ const k = (type: string) => ({
 export const NODE_REGISTRY = {
   // ── Primary: the daily set (usage: output/prompt/image/mockup lead by far) ──
   prompt: {
+    defaultWidth: 400,
+    minWidth: 320,
+    minHeight: 200,
     ...k('prompt'),
     icon: Pickaxe,
     category: 'generate',
@@ -128,6 +137,9 @@ export const NODE_REGISTRY = {
     shortcut: 'mod+P',
   },
   image: {
+    defaultWidth: 300,
+    minWidth: 220,
+    minHeight: 160,
     ...k('image'),
     icon: ImageIcon,
     category: 'input',
@@ -138,6 +150,9 @@ export const NODE_REGISTRY = {
     create: 'addImageNode',
   },
   mockup: {
+    defaultWidth: 360,
+    minWidth: 300,
+    minHeight: 200,
     ...k('mockup'),
     icon: Camera,
     category: 'generate',
@@ -150,6 +165,9 @@ export const NODE_REGISTRY = {
     shortcut: 'mod+M',
   },
   video: {
+    defaultWidth: 400,
+    minWidth: 320,
+    minHeight: 200,
     ...k('video'),
     icon: Video,
     category: 'generate',
@@ -161,6 +179,9 @@ export const NODE_REGISTRY = {
     connectTargetHandle: 'input-1',
   },
   text: {
+    defaultWidth: 320,
+    minWidth: 260,
+    minHeight: 160,
     ...k('text'),
     icon: Type,
     category: 'input',
@@ -171,6 +192,9 @@ export const NODE_REGISTRY = {
     create: 'addTextNode',
   },
   merge: {
+    defaultWidth: 360,
+    minWidth: 300,
+    minHeight: 200,
     ...k('merge'),
     icon: Layers,
     category: 'generate',
@@ -182,6 +206,9 @@ export const NODE_REGISTRY = {
     connectsFromSelection: true,
   },
   chat: {
+    defaultWidth: 500,
+    minWidth: 420,
+    minHeight: 480,
     ...k('chat'),
     icon: MessageSquare,
     category: 'assistant',
@@ -194,6 +221,9 @@ export const NODE_REGISTRY = {
 
   // ── More: in the palette only ──
   brandCore: {
+    defaultWidth: 400,
+    minWidth: 340,
+    minHeight: 240,
     // ONE "Brand" entry: BrandCore is the maintained node (strategies + visual
     // prompts); the older `brand` node is legacy.
     ...k('brandCore'),
@@ -206,6 +236,9 @@ export const NODE_REGISTRY = {
     create: 'addBrandCoreNode',
   },
   strategy: {
+    defaultWidth: 500,
+    minWidth: 500,
+    minHeight: 600,
     ...k('strategy'),
     icon: Lightbulb,
     category: 'brand',
@@ -216,6 +249,9 @@ export const NODE_REGISTRY = {
     create: 'addStrategyNode',
   },
   brandBatch: {
+    defaultWidth: 360,
+    minWidth: 300,
+    minHeight: 200,
     ...k('brandBatch'),
     icon: Workflow,
     category: 'brand',
@@ -237,6 +273,9 @@ export const NODE_REGISTRY = {
     recipe: true,
   },
   shader: {
+    defaultWidth: 360,
+    minWidth: 320,
+    minHeight: 200,
     ...k('shader'),
     icon: Brush,
     category: 'edit',
@@ -247,6 +286,9 @@ export const NODE_REGISTRY = {
     connectsFromSelection: true,
   },
   upscale: {
+    defaultWidth: 320,
+    minWidth: 280,
+    minHeight: 200,
     // ONE "Upscale" entry: the AI upscale. Bicubic stays for saved projects.
     ...k('upscale'),
     icon: Maximize2,
@@ -260,6 +302,9 @@ export const NODE_REGISTRY = {
     shortcut: 'mod+U',
   },
   director: {
+    defaultWidth: 360,
+    minWidth: 300,
+    minHeight: 200,
     ...k('director'),
     icon: Compass,
     category: 'assistant',
@@ -271,6 +316,9 @@ export const NODE_REGISTRY = {
     connectsFromSelection: true,
   },
   videoInput: {
+    defaultWidth: 320,
+    minWidth: 260,
+    minHeight: 160,
     // The image node shows video results but can't upload video: keep this.
     ...k('videoInput'),
     icon: Film,
@@ -322,6 +370,9 @@ export const NODE_REGISTRY = {
     create: 'addLuminanceNode',
   },
   brand: {
+    defaultWidth: 400,
+    minWidth: 340,
+    minHeight: 240,
     ...k('brand'),
     icon: Palette,
     category: 'brand',
@@ -431,6 +482,9 @@ export const NODE_REGISTRY = {
 
   // ── System: created by generation, not by the user ──
   output: {
+    defaultWidth: 320,
+    minWidth: 240,
+    minHeight: 160,
     ...k('output'),
     icon: ImageIcon,
     category: 'generate',
@@ -523,6 +577,21 @@ export const getExportableMedia = (node: {
   if (imageUrl) return { url: imageUrl, kind: 'image' };
   if (imageB64) return { url: asDataUrl(imageB64, 'image/png'), kind: 'image' };
   return null;
+};
+
+/** Fallback sizes for types without their own numbers. */
+export const DEFAULT_NODE_SIZE = { defaultWidth: 320, minWidth: 260, minHeight: 160 } as const;
+
+/** Width/min sizes of a node type: one number for the CSS min-width, the resizer and new nodes. */
+export const getNodeSize = (
+  type: string | undefined
+): { defaultWidth: number; minWidth: number; minHeight: number } => {
+  const entry = getRegistryEntry(type);
+  return {
+    defaultWidth: entry?.defaultWidth ?? DEFAULT_NODE_SIZE.defaultWidth,
+    minWidth: entry?.minWidth ?? DEFAULT_NODE_SIZE.minWidth,
+    minHeight: entry?.minHeight ?? DEFAULT_NODE_SIZE.minHeight,
+  };
 };
 
 /** `mod+K` → `⌘K` on Mac, `Ctrl+K` elsewhere. */

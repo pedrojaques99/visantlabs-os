@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useScrollLock } from '@/hooks/useScrollLock';
 import { X, ZoomIn, ZoomOut, Download, RotateCw } from '@/lib/ui/icons';
 import { cn } from '@/lib/utils';
-import { NodeSlider } from './node-slider';
+import { NodeSlider } from '@/components/ui/NodeSlider';
 import { useNodeDownload } from './useNodeDownload';
 import { useTranslation } from '@/hooks/useTranslation';
 import { Button } from '@/components/ui/button';

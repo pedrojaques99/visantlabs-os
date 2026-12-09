@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import type { AspectRatio } from '@/types/types';
 import { cn } from '@/lib/utils';
-import { NodeButton } from './node-button';
+import { MoreHorizontal } from '@/lib/ui/icons';
+import { useTranslation } from '@/hooks/useTranslation';
 
 interface AspectRatioSelectorProps {
   value: AspectRatio;
@@ -43,15 +44,18 @@ const RatioTile: React.FC<{
   const box = compact ? 16 : 20;
   const { width, height } = shapeDims(ratio, box);
   return (
-    <NodeButton
-      variant="ghost"
+    <button
+      type="button"
       onClick={() => !disabled && onSelect()}
       disabled={disabled}
+      aria-pressed={selected}
+      aria-label={ratio}
       // Nodes need mousedown-stop so the click doesn't drag the node.
       onMouseDown={compact ? (e) => e.stopPropagation() : undefined}
       className={cn(
-        'group flex flex-col items-center justify-center gap-1.5 rounded-md border-node transition-colors',
-        compact ? 'w-12 py-2' : 'flex-1 py-3',
+        'group nodrag nopan flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-md border-node transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)]',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        compact ? 'w-11 py-2' : 'flex-1 py-3',
         selected
           ? 'border-brand-cyan/40 bg-brand-cyan/[0.08]'
           : 'border-neutral-800 bg-muted hover:border-neutral-700',
@@ -62,7 +66,8 @@ const RatioTile: React.FC<{
         <span
           style={{ width, height }}
           className={cn(
-            'rounded-[3px] border-node transition-colors',
+            // Icon stroke, not node chrome: fixed 1px even when the canvas sets node borders to 0.
+            'rounded-[3px] border-[1px] transition-colors',
             selected
               ? 'border-brand-cyan bg-brand-cyan/25'
               : 'border-neutral-500 group-hover:border-neutral-400'
@@ -77,7 +82,7 @@ const RatioTile: React.FC<{
       >
         {ratio}
       </span>
-    </NodeButton>
+    </button>
   );
 };
 
@@ -93,12 +98,13 @@ export const AspectRatioSelector: React.FC<AspectRatioSelectorProps> = ({
   compact = false,
   ratios,
 }) => {
+  const { t } = useTranslation();
   const [showOther, setShowOther] = useState(false);
 
   // Explicit list (surfaces that pass their own set) → flat render, no expander.
   if (ratios) {
     return (
-      <div className={cn('flex gap-2', compact && 'flex-wrap')}>
+      <div className={cn('flex min-w-0 gap-2', compact && 'flex-wrap')}>
         {ratios.map((r) => (
           <RatioTile
             key={r}
@@ -116,8 +122,8 @@ export const AspectRatioSelector: React.FC<AspectRatioSelectorProps> = ({
   // Default (canvas nodes): MAIN set + a "More" expander for the long tail.
   const isOtherSelected = !MAIN_ASPECT_RATIOS.includes(value);
   return (
-    <div className="space-y-2">
-      <div className="flex flex-wrap gap-2">
+    <div className="min-w-0 space-y-2">
+      <div className="flex min-w-0 flex-wrap gap-2">
         {MAIN_ASPECT_RATIOS.map((r) => (
           <RatioTile
             key={r}
@@ -128,21 +134,28 @@ export const AspectRatioSelector: React.FC<AspectRatioSelectorProps> = ({
             onSelect={() => onChange(r)}
           />
         ))}
-        <NodeButton
-          variant="ghost"
+        <button
+          type="button"
           onClick={() => !disabled && setShowOther((v) => !v)}
           disabled={disabled}
+          aria-expanded={showOther}
+          aria-label={t('canvasNodes.promptNode.moreRatios')}
+          title={t('canvasNodes.promptNode.moreRatios')}
           onMouseDown={(e) => e.stopPropagation()}
           className={cn(
-            'flex w-12 flex-col items-center justify-center rounded-md border-node py-2 transition-colors',
+            'nodrag nopan flex w-11 cursor-pointer flex-col items-center justify-center rounded-md border-node py-2 transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)]',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             isOtherSelected
               ? 'border-brand-cyan/40 bg-brand-cyan/[0.08] text-brand-cyan'
               : 'border-neutral-800 bg-muted text-neutral-500 hover:border-neutral-700',
             disabled && 'opacity-50 cursor-not-allowed'
           )}
         >
-          <span className="text-2xs font-mono leading-none">•••</span>
-        </NodeButton>
+          <MoreHorizontal size={14} aria-hidden="true" />
+          {isOtherSelected && (
+            <span className="mt-1 text-2xs font-mono tabular-nums leading-none">{value}</span>
+          )}
+        </button>
       </div>
 
       {showOther && (

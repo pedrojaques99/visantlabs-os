@@ -285,7 +285,7 @@ export const ChatSidebar = ({
     >
       <div className="flex flex-col h-full overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between p-4 border-b border-neutral-700/30 bg-gradient-to-r from-neutral-900/40 to-neutral-900/20 min-w-0">
+        <div className="flex items-center justify-between p-4 border-b border-neutral-700/30 min-w-0">
           <div className="flex items-center gap-2.5 min-w-0 flex-1">
             <div className="p-1.5 rounded-md bg-neutral-800/50 border border-neutral-700/40 shrink-0">
               <MessageSquare size={16} className="text-neutral-400" />
@@ -311,7 +311,7 @@ export const ChatSidebar = ({
 
         {/* System Prompt Editor */}
         {showSystemPromptEditor && (
-          <div className="px-4 py-3 border-b border-neutral-700/30 bg-gradient-to-r from-neutral-900/50 to-neutral-900/30 animate-in slide-in-from-top-1 duration-200">
+          <div className="px-4 py-3 border-b border-neutral-700/30 animate-in slide-in-from-top-1 duration-200">
             <div className="flex items-center justify-between mb-2">
               <label className="text-xs text-neutral-300 font-medium">
                 {t('canvasNodes.chatNode.systemPrompt')}
@@ -346,7 +346,7 @@ export const ChatSidebar = ({
         )}
 
         {/* Credit Indicator */}
-        <div className="px-4 py-2.5 border-b border-neutral-700/30 bg-gradient-to-r from-neutral-900/50 to-neutral-900/30">
+        <div className="px-4 py-2.5 border-b border-neutral-700/30">
           <div className="flex items-center justify-between text-xs mb-2">
             <span className="text-neutral-300 font-medium">
               {' '}
@@ -363,7 +363,7 @@ export const ChatSidebar = ({
           </div>
           <div className="h-1.5 bg-neutral-800/40 rounded-full overflow-hidden shadow-inner">
             <div
-              className="h-full bg-gradient-to-r from-neutral-500 to-neutral-500/80 transition-[color,background-color,border-color,box-shadow] duration-300 ease-out shadow-sm"
+              className="h-full bg-neutral-500 transition-[width] duration-[var(--dur-base)] ease-[var(--ease-out)]"
               style={{ width: `${((userMessageCount % 4) / 4) * 100}%` }}
             />
           </div>
@@ -372,7 +372,7 @@ export const ChatSidebar = ({
         {/* Messages Area */}
         <div
           ref={messagesAreaRef}
-          className="flex-1 p-4 overflow-y-auto overflow-x-hidden space-y-4 min-h-0 min-w-0 scroll-smooth bg-gradient-to-b from-transparent via-neutral-900/10 to-transparent"
+          className="flex-1 p-4 overflow-y-auto overflow-x-hidden space-y-4 min-h-0 min-w-0 scroll-smooth"
           onWheel={(e) => e.stopPropagation()}
         >
           {messages.length === 0 ? (
@@ -426,7 +426,7 @@ export const ChatSidebar = ({
 
         {/* Compact Context Preview at the bottom */}
         {hasContext && (
-          <div className="px-4 py-3 border-t border-neutral-700/30 bg-gradient-to-r from-neutral-900/40 to-neutral-900/20 min-w-0">
+          <div className="px-4 py-3 border-t border-neutral-700/30 min-w-0">
             <div className="flex items-center justify-between gap-4 min-w-0">
               <div className="flex items-center gap-3 overflow-x-auto py-0.5 min-w-0 flex-1">
                 <div className="flex items-center gap-1.5 text-xs text-neutral-400 shrink-0 border-r border-neutral-700/40 pr-3 mr-1">
@@ -527,7 +527,7 @@ export const ChatSidebar = ({
         )}
 
         {/* Input Area */}
-        <div className="p-4 border-t border-neutral-700/30 bg-gradient-to-r from-neutral-900/60 to-neutral-900/40 relative z-10">
+        <div className="p-4 border-t border-neutral-700/30 relative z-10">
           <Input
             ref={mediaInputRef}
             type="file"

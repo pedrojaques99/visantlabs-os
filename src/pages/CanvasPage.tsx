@@ -94,7 +94,6 @@ import { toast } from 'sonner';
 import type { ReactFlowInstance } from '../types/reactflow-instance';
 import { canvasApi } from '../services/canvasApi';
 import { MultiExportModal } from '../components/canvas/MultiExportModal';
-import { exportImageWithScale } from '@/utils/exportUtils';
 import { RoomProvider } from '../config/liveblocks';
 import { LiveList } from '@liveblocks/client';
 import { useCanvasCollaboration } from '@/hooks/canvas/useCanvasCollaboration';
@@ -464,35 +463,38 @@ export const CanvasPage: React.FC = () => {
     [navigate]
   );
 
+  /**
+   * Removes the image node(s) of a mockup from the canvas. Undoable: the saved
+   * mockup stays on the server, so Ctrl+Z brings back a node whose image still
+   * exists. Deleting the mockup itself is `handleDeleteMockupPermanently`.
+   */
   const handleDelete = useCallback(
     async (id: string) => {
-      if (!id || !isAuthenticated) {
-        return;
-      }
+      if (!id) return;
+      const newNodes = nodes.filter(
+        (n) =>
+          n.id !== id && !(n.type === 'image' && (n.data as ImageNodeData).mockup?._id === id)
+      );
+      if (newNodes.length === nodes.length) return;
+      const kept = new Set(newNodes.map((n) => n.id));
+      const newEdges = edges.filter((e) => kept.has(e.source) && kept.has(e.target));
+      setNodes(newNodes);
+      if (newEdges.length !== edges.length) setEdges(newEdges);
+      setTimeout(() => {
+        addToHistory(newNodes, newEdges, drawing.drawings);
+      }, 0);
+    },
+    [nodes, setNodes, edges, setEdges, addToHistory, drawing.drawings]
+  );
 
-      // Add to history before deletion
-      addToHistory(nodes, edges, drawing.drawings);
-
+  /** Explicit "delete" of a saved mockup (viewer): server first, then the canvas node. */
+  const handleDeleteMockupPermanently = useCallback(
+    async (id: string) => {
+      if (!id || !isAuthenticated) return;
       try {
         await mockupApi.delete(id);
-
-        setNodes((prev: Node<FlowNodeData>[]) => {
-          const newNodes = prev.filter((n) => {
-            if (n.type === 'image') {
-              return (n.data as ImageNodeData).mockup._id !== id;
-            }
-            return true;
-          });
-
-          // Add to history after deletion
-          setTimeout(() => {
-            addToHistory(newNodes, edges, drawing.drawings);
-          }, 0);
-
-          return newNodes;
-        });
+        await handleDelete(id);
       } catch (err: any) {
-        // Error handling is done by toast in the service, but ensure user sees feedback
         const errorMessage = err?.message || t('canvas.failedToDeleteMockup');
         toast.error(errorMessage, { duration: 5000 });
         if (isLocalDevelopment()) {
@@ -500,7 +502,7 @@ export const CanvasPage: React.FC = () => {
         }
       }
     },
-    [isAuthenticated, setNodes, nodes, edges, addToHistory, t]
+    [isAuthenticated, handleDelete, t]
   );
 
   const handleDuplicateNodes = useCallback(
@@ -875,10 +877,10 @@ export const CanvasPage: React.FC = () => {
         }
 
         if (savedCount > 0) {
-          toast.success(t('canvas.exportComplete') + ` ${savedCount} saved.`);
+          toast.success(t('canvas.exportSaved', { count: savedCount }));
         }
         if (errorCount > 0) {
-          toast.warning(`${errorCount} images failed to save.`);
+          toast.warning(t('canvas.exportSomeFailed', { count: errorCount }));
         }
       } catch (err: any) {
         // User cancelled or API error
@@ -888,35 +890,52 @@ export const CanvasPage: React.FC = () => {
         }
       }
     } else {
-      // Fallback to serial download for unsupported browsers
-      toast.info(t('canvas.exportingImages') + ` (${imagesToExport.length})`);
-
-      for (let i = 0; i < imagesToExport.length; i++) {
-        const img = imagesToExport[i];
-        setTimeout(async () => {
+      // No folder picker (Firefox/Safari): one .zip instead of N downloads.
+      const toastId = toast.loading(`${t('canvas.exportingImages')} (${imagesToExport.length})`);
+      try {
+        const { default: JSZip } = await import('jszip');
+        const zip = new JSZip();
+        const usedNames = new Set<string>();
+        let added = 0;
+        let failed = 0;
+        for (const img of imagesToExport) {
           try {
-            if (img.kind === 'video') {
-              // Videos download as-is (no canvas re-encode).
-              const a = document.createElement('a');
-              a.href = img.url;
-              a.download = `${img.name}.mp4`;
-              a.rel = 'noopener';
-              document.body.appendChild(a);
-              a.click();
-              a.remove();
-            } else {
-              await exportImageWithScale(img.url, 'png', 1.5, img.name);
-            }
-            if (i === imagesToExport.length - 1) {
-              toast.success(t('canvas.exportComplete'));
-            }
+            const response = await fetch(img.url);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const blob = await response.blob();
+            const base = img.name.replace(/[^a-z0-9]/gi, '_').toLowerCase() || img.kind;
+            const ext = img.kind === 'video' ? 'mp4' : (blob.type.split('/')[1] || 'png');
+            let filename = `${base}.${ext}`;
+            for (let n = 1; usedNames.has(filename); n++) filename = `${base}_${n}.${ext}`;
+            usedNames.add(filename);
+            zip.file(filename, blob);
+            added++;
           } catch (err) {
             console.error(`Failed to export ${img.name}:`, err);
+            failed++;
           }
-        }, i * 300);
+        }
+        if (added === 0) {
+          toast.error(t('canvas.exportFailed'), { id: toastId });
+          return;
+        }
+        const archive = await zip.generateAsync({ type: 'blob' });
+        const href = URL.createObjectURL(archive);
+        const a = document.createElement('a');
+        a.href = href;
+        a.download = `${(projectName || 'canvas').replace(/[^a-z0-9]/gi, '_').toLowerCase()}.zip`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(href), 10_000);
+        toast.success(t('canvas.exportSaved', { count: added }), { id: toastId });
+        if (failed > 0) toast.warning(t('canvas.exportSomeFailed', { count: failed }));
+      } catch (err) {
+        console.error('Zip export failed:', err);
+        toast.error(t('canvas.exportFailed'), { id: toastId });
       }
     }
-  }, [nodes, t]);
+  }, [nodes, t, projectName]);
 
   useEffect(() => {
     setOnProjectNameChangeInContext(() => handleProjectNameChange);
@@ -3343,7 +3362,7 @@ export const CanvasPage: React.FC = () => {
               ...n,
               data: {
                 ...d,
-                connectedImages: syncedImages.length > 0 ? syncedImages : d.connectedImages,
+                connectedImages: syncedImages,
                 onExecute: (nid: string) =>
                   handlersRef.current?.handleCustomNodeExecute?.(nid) ?? Promise.resolve(),
                 onUpdateData: handlePromptNodeDataUpdate,
@@ -4540,7 +4559,7 @@ export const CanvasPage: React.FC = () => {
             mockup={selectedMockup}
             onDelete={
               isAuthenticated && selectedMockup._id
-                ? () => handleDelete(selectedMockup._id)
+                ? () => handleDeleteMockupPermanently(selectedMockup._id)
                 : undefined
             }
             isDeleting={false}

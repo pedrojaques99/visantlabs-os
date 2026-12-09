@@ -1,14 +1,17 @@
 import React, { useRef, useState, useCallback, memo, useEffect, useMemo } from 'react';
-import { type NodeProps, useNodes, useEdges, useReactFlow, NodeResizer } from '@xyflow/react';
+import { type NodeProps, useReactFlow, useStore, useNodesData } from '@xyflow/react';
 import { Maximize2 } from '@/lib/ui/icons';
 import type { OutputNodeData, FlowNodeData } from '@/types/reactFlow';
+import type { Node } from '@xyflow/react';
+
+type FlowNode = Node<FlowNodeData>;
 import { cn } from '@/lib/utils';
 import { mockupApi } from '@/services/mockupApi';
 import { aiApi } from '@/services/aiApi';
 import { normalizeImageToBase64 } from '@/services/reactFlowService';
 import { toast } from 'sonner';
 import { NodeHandles } from './shared/NodeHandles';
-import { NodeContainer } from './shared/NodeContainer';
+import { NodeShell } from './shared/NodeShell';
 import { NodeImageContainer } from './shared/NodeImageContainer';
 import { NodePlaceholder } from './shared/NodePlaceholder';
 import { NodeActionBar } from './shared/NodeActionBar';
@@ -20,9 +23,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { useMockupLike } from '@/hooks/useMockupLike';
 import { ConfirmationModal } from '../ConfirmationModal';
 import { MockupPresetModal } from '../MockupPresetModal';
-import { useNodeResize } from '@/hooks/canvas/useNodeResize';
 import { useMediaSource } from '@/hooks/canvas/useMediaSource';
-import { NODE_LAYOUT } from '@/constants/nodeLayout';
 import { useBaseNode } from '@/hooks/canvas/useBaseNode';
 import { SendToButton } from '@/components/shared/SendToButton';
 
@@ -30,11 +31,21 @@ import { Thumb } from '@/components/ui/Thumb';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const OutputNode = memo(
-  ({ data, selected, id, dragging }: NodeProps<any>) => {
+  ({ data, selected, id, dragging, width }: NodeProps<any>) => {
     const { t } = useTranslation();
-    const nodes = useNodes();
-    const edges = useEdges();
     const { getNode, getZoom } = useReactFlow();
+    // Targeted reads: the incoming edge and the source node's data only. Dragging any node
+    // (even the source) no longer re-renders this one.
+    const incomingEdge = useStore((s) => s.edges.find((e) => e.target === id) ?? null);
+    const sourceNodeData = useNodesData(incomingEdge?.source ?? '');
+    const sourceNodes = useMemo(
+      () =>
+        sourceNodeData
+          ? [{ ...sourceNodeData, position: { x: 0, y: 0 } } as unknown as FlowNode]
+          : [],
+      [sourceNodeData]
+    );
+    const sourceEdges = useMemo(() => (incomingEdge ? [incomingEdge] : []), [incomingEdge]);
     const nodeData = data as OutputNodeData;
     const { handleResize: baseResize, handleFitToContent: baseFitToContent } = useBaseNode(
       id,
@@ -88,8 +99,8 @@ export const OutputNode = memo(
 
     const mediaSource = useMediaSource({
       nodeId: id,
-      nodes: nodes as any,
-      edges,
+      nodes: sourceNodes,
+      edges: sourceEdges,
       ownResult,
     });
 
@@ -139,7 +150,7 @@ export const OutputNode = memo(
       try {
         const savedMockup = await mockupApi.save({
           imageUrl: mediaUrl,
-          prompt: 'Canvas output image',
+          prompt: t('canvasNodes.outputNode.defaultPrompt'),
           designType: 'other',
           tags: [],
           brandingTags: [],
@@ -291,8 +302,8 @@ export const OutputNode = memo(
 
     // Handle resize from NodeResizer
     const handleResize = useCallback(
-      (_: any, params: { width: number; height: number }) => {
-        baseResize(params.width, params.height);
+      (w: number, h: number) => {
+        baseResize(w, h);
       },
       [baseResize]
     );
@@ -310,34 +321,20 @@ export const OutputNode = memo(
     const hasMedia = !!mediaUrl;
 
     return (
-      <NodeContainer
+      <NodeShell
+        type="output"
+        hideHeader
         selected={selected}
         dragging={dragging}
+        width={width}
         containerRef={containerRef}
         warning={nodeData.oversizedWarning}
         onFitToContent={handleFitToContent}
-        className={cn(
-          'group',
-          `min-w-[${NODE_LAYOUT.MIN_WIDTH}px]`,
-          dragging ? 'node-dragging' : 'node-dragging-static'
-        )}
+        resizer={{ keepAspectRatio: true }}
+        onResize={handleResize}
+        className={cn('group', dragging ? 'node-dragging' : 'node-dragging-static')}
         style={hasMedia ? { opacity: 1 } : undefined}
-        onContextMenu={(e) => {
-          // Allow ReactFlow to handle the context menu event
-        }}
       >
-        {selected && !dragging && (
-          <NodeResizer
-            color="var(--brand-cyan)"
-            isVisible={selected}
-            minWidth={NODE_LAYOUT.MIN_WIDTH}
-            minHeight={NODE_LAYOUT.MIN_HEIGHT}
-            maxWidth={NODE_LAYOUT.MAX_WIDTH}
-            maxHeight={NODE_LAYOUT.MAX_HEIGHT}
-            keepAspectRatio={true}
-            onResize={handleResize}
-          />
-        )}
         <NodeHandles />
 
         <NodeImageContainer
@@ -360,9 +357,6 @@ export const OutputNode = memo(
                   width: '100%',
                   height: '100%',
                 }}
-                onContextMenu={(e) => {
-                  // Allow ReactFlow to handle the context menu event
-                }}
                 onLoadedMetadata={(e) => {
                   const video = e.target as HTMLVideoElement;
                   if (video.videoWidth > 0 && video.videoHeight > 0) {
@@ -377,7 +371,7 @@ export const OutputNode = memo(
                 onMouseDown={(e) => e.stopPropagation()}
                 onClick={(e) => e.stopPropagation()}
               >
-                Your browser does not support the video tag.
+                {t('canvasNodes.outputNode.videoNotSupported')}
               </video>
               {isLoading && elapsedTime > 0 && (
                 <div className="absolute bottom-2 left-1/2 transform -translate-x-1/2 z-10">
@@ -412,9 +406,6 @@ export const OutputNode = memo(
                   height: '100%',
                 }}
                 draggable={false}
-                onContextMenu={(e) => {
-                  // Allow ReactFlow to handle the context menu event
-                }}
                 onLoad={(e) => {
                   const img = e.target as HTMLImageElement;
                   if (img.naturalWidth > 0 && img.naturalHeight > 0) {
@@ -486,7 +477,7 @@ export const OutputNode = memo(
                   : nodeData.resultImageBase64
               }
               mimeType="image/png"
-              label={nodeData.label || 'Canvas output'}
+              label={nodeData.label || t('canvasNodes.outputNode.defaultLabel')}
               variant="node"
             />
             <NodeFeedbackButtons
@@ -534,7 +525,7 @@ export const OutputNode = memo(
           cancelText={t('common.cancel')}
           variant="danger"
         />
-      </NodeContainer>
+      </NodeShell>
     );
   },
   (prevProps, nextProps) => {
@@ -552,6 +543,11 @@ export const OutputNode = memo(
       prevData.onView !== nextData.onView ||
       prevProps.selected !== nextProps.selected ||
       prevProps.dragging !== nextProps.dragging ||
+      prevProps.width !== nextProps.width ||
+      prevData.label !== nextData.label ||
+      prevData.isLiked !== nextData.isLiked ||
+      prevData.savedMockupId !== nextData.savedMockupId ||
+      prevData.feedbackRating !== nextData.feedbackRating ||
       prevProps.id !== nextProps.id
     ) {
       return false; // Re-render

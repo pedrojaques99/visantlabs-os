@@ -23,6 +23,8 @@ interface NodeContainerProps {
   warning?: string;
   /** Callback for double-click on resize handles to fit content */
   onFitToContent?: () => void;
+  /** Smallest width in px (from the node registry via NodeShell). */
+  minWidth?: number;
 }
 
 export const NodeContainer: React.FC<NodeContainerProps> = ({
@@ -35,6 +37,7 @@ export const NodeContainer: React.FC<NodeContainerProps> = ({
   containerRef,
   warning,
   onFitToContent,
+  minWidth = 200,
 }) => {
   const handleDoubleClick = (e: React.MouseEvent) => {
     // Check if the target is a resize handle
@@ -64,12 +67,13 @@ export const NodeContainer: React.FC<NodeContainerProps> = ({
         // o fundo do nó é translúcido (opacidade configurável), então o blur é o que
         // esconde aresta/grade atrás dele. Os botões internos (node-button) NÃO têm blur.
         'border-node border-border rounded-xl relative node-container flex flex-col backdrop-blur-xl',
-        'min-w-[200px] h-fit rounded-xl',
+        'h-fit',
         // Default gap and space-y if not overridden
         'gap-[var(--node-gap)]',
         // Border color - maintain border even when dragging
+        // Selection = border + 1px ring (color AND a second cue), never a glow.
         selected
-          ? 'border-brand-cyan shadow-[0_0_15px_rgba(var(--brand-cyan-rgb),0.1)]'
+          ? 'border-brand-cyan ring-1 ring-brand-cyan/40'
           : warning
             ? 'border-neutral-600/40'
             : 'border-gray-700/30',
@@ -78,7 +82,7 @@ export const NodeContainer: React.FC<NodeContainerProps> = ({
         // Apply default padding unless overridden by className - maintain padding during dragging
         !className?.includes('p-') && 'node-padding',
         // Smooth transitions for visual consistency
-        'transition-[color,background-color,border-color,box-shadow] duration-200 ease-out',
+        'transition-[color,background-color,border-color,box-shadow] duration-[var(--dur-fast)] ease-[var(--ease-out)]',
         className
       )}
       style={
@@ -88,6 +92,7 @@ export const NodeContainer: React.FC<NodeContainerProps> = ({
           backgroundColor: dragging
             ? 'var(--node-bg-color-dragging, #0a0a0a)'
             : 'var(--node-bg-color, #0a0a0a)',
+          minWidth,
           // Use opacity from style prop if provided, otherwise use default
           opacity: customOpacity !== undefined ? customOpacity : 1,
           // Pass through text color variables for button/textarea contrast

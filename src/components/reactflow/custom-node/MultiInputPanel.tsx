@@ -1,10 +1,12 @@
 import React from 'react';
 import type { MultiInputConfig } from '@/types/customNode';
+import { useTranslation } from '@/hooks/useTranslation';
 
-const PLACEHOLDERS: Record<string, string> = {
-  'merge-creative': 'Describe how you want the images combined',
-  'palette-generate': 'What do you want to generate using the extracted palette?',
-  'conditional-branch': 'What transformation goal do you have in mind?',
+// behavior → chave de placeholder em canvasNodes.customNode.placeholder.*
+const PLACEHOLDER_KEYS: Record<string, string> = {
+  'merge-creative': 'mergeCreative',
+  'palette-generate': 'paletteGenerate',
+  'conditional-branch': 'conditionalBranch',
 };
 
 interface Props {
@@ -15,16 +17,20 @@ interface Props {
 }
 
 export function MultiInputPanel({ config, description, onChange, disabled }: Props) {
+  const { t } = useTranslation();
+  const placeholderKey = PLACEHOLDER_KEYS[config.behavior] ?? 'default';
   return (
     <div className="space-y-1.5">
       <p className="text-2xs text-neutral-500">
-        {config.inputCount} image{config.inputCount > 1 ? 's' : ''} expected
+        {config.inputCount > 1
+          ? t('canvasNodes.customNode.imagesExpected', { n: config.inputCount })
+          : t('canvasNodes.customNode.imageExpected')}
       </p>
       <textarea
         value={description}
         onChange={(e) => onChange(e.target.value)}
         disabled={disabled}
-        placeholder={PLACEHOLDERS[config.behavior] ?? 'Describe the operation...'}
+        placeholder={t(`canvasNodes.customNode.placeholder.${placeholderKey}`)}
         rows={2}
         className="nodrag nopan w-full resize-none rounded-md border-node border-neutral-800 bg-neutral-950 px-2.5 py-1.5 text-2xs text-neutral-200 placeholder:text-neutral-600 focus:border-neutral-600 focus:outline-none transition-colors disabled:opacity-40"
       />

@@ -107,7 +107,7 @@ export const CanvasHeader: React.FC<CanvasHeaderProps> = ({ onBack, onSettingsCl
 
   // Common button classes
   const headerButtonClass =
-    'h-9 w-9 p-0 border rounded-[10px] transition-[color,background-color,border-color,box-shadow] flex items-center justify-center bg-neutral-900/40 hover:bg-[#252525]/60 text-neutral-400 hover:text-neutral-200 border-border hover:border-border-hover cursor-pointer shadow-sm transition-[color,background-color,border-color,box-shadow] duration-200';
+    'h-9 w-9 p-0 border rounded-[10px] flex items-center justify-center bg-card hover:bg-accent text-muted-foreground hover:text-foreground border-border hover:border-border-hover cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out)]';
   const activeHeaderButtonClass = 'bg-muted text-foreground border-ring';
 
   // Handle share button click
@@ -203,21 +203,21 @@ export const CanvasHeader: React.FC<CanvasHeaderProps> = ({ onBack, onSettingsCl
   );
 
   return (
-    <div className="fixed top-0 left-0 right-0 z-50 bg-neutral-950/95 backdrop-blur-sm border-b border-neutral-800/50">
+    <div className="fixed top-0 left-0 right-0 z-50 bg-background/95 backdrop-blur-sm border-b border-border">
       <div className="px-2 sm:px-4 md:px-6 flex items-center justify-between h-12 gap-2 py-2">
         <div className="flex items-center gap-2 min-w-0 flex-1">
           <Tooltip content={t('common.back')} position="bottom">
             <BackButton onClick={onBack} className="mb-0 flex-shrink-0" />
           </Tooltip>
-          <div className="flex items-center gap-1.5 text-xs text-neutral-400 min-w-0">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground min-w-0">
             <Button
               variant="ghost"
               onClick={() => navigate('/canvas')}
-              className="hover:text-neutral-300 transition-colors truncate cursor-pointer"
+              className="hover:text-foreground transition-colors truncate cursor-pointer"
             >
               {t('canvas.title')}
             </Button>
-            <ChevronRight size={12} className="flex-shrink-0 text-neutral-600" />
+            <ChevronRight size={12} className="flex-shrink-0 text-muted-foreground" />
             {isEditing ? (
               <Input
                 ref={inputRef}
@@ -226,12 +226,12 @@ export const CanvasHeader: React.FC<CanvasHeaderProps> = ({ onBack, onSettingsCl
                 onChange={(e) => setLocalName(e.target.value)}
                 onBlur={handleSaveProjectName}
                 onKeyDown={handleKeyDown}
-                className="text-xs text-neutral-300 bg-transparent border-b border-neutral-600 focus:border-neutral-500 focus:outline-none px-1 min-w-[80px] sm:min-w-[100px] max-w-[200px] sm:max-w-none"
+                className="text-xs text-foreground bg-transparent border-b border-border focus:border-ring focus:outline-none px-1 min-w-[80px] sm:min-w-[100px] max-w-[200px] sm:max-w-none"
               />
             ) : (
               <span
                 onClick={() => setIsEditing(true)}
-                className="text-neutral-300 truncate cursor-text hover:text-neutral-200 transition-colors"
+                className="text-foreground truncate cursor-text transition-colors"
                 title={displayName}
               >
                 {displayName}

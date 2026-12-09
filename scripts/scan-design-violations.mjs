@@ -297,7 +297,8 @@ const RULES = [
     severity: ERROR,
     description: "Standalone 'border' class in node — use 'border-node'",
     scope: 'reactflow',
-    pattern: /\bborder\s+(?!node\b|border-)[a-zA-Z]/,
+    // (?<![\w-]): `border-border rounded` / `bg-border group` are not a standalone `border`.
+    pattern: /(?<![\w-])border\s+(?!node\b|border-)[a-zA-Z]/,
     autofix: [{ from: /\bborder\s+(transition|rounded|backdrop|cursor)/g, to: 'border-node $1' }],
   },
   {

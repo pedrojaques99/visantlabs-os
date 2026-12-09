@@ -1,28 +1,19 @@
 import React, { useState, useCallback, memo, useEffect, useRef, useMemo } from 'react';
-import { Handle, Position, type NodeProps } from '@xyflow/react';
+import { Position, type NodeProps } from '@xyflow/react';
 import { LabeledHandle } from './shared/LabeledHandle';
-import {
-  Palette,
-  ChevronDown,
-  ChevronUp,
-  Copy,
-  Check,
-  UploadCloud,
-  FileText,
-  X,
-  Maximize2,
-} from '@/lib/ui/icons';
+import { Palette, Copy, Check, FileText, X, Trash2, UploadCloud } from '@/lib/ui/icons';
 import { GlitchLoader } from '@/components/ui/GlitchLoader';
 import type { BrandCoreData } from '@/types/reactFlow';
 import { cn } from '@/lib/utils';
-import { Thumb } from '@/components/ui/Thumb';
 import { toast } from 'sonner';
-import { NodeContainer } from './shared/NodeContainer';
-import { NodeHeader } from './shared/node-header';
-import { Input } from '@/components/ui/input';
+import { NodeShell, type NodeMenuItem } from './shared/NodeShell';
+import { NodeHeaderIconButton } from './shared/node-header';
+import { NodeLabel } from './shared/node-label';
+import { NodeSection } from './shared/NodeSection';
+import { MediaSlot } from './shared/MediaSlot';
+import { RunButton } from './shared/RunButton';
 import { useTranslation } from '@/hooks/useTranslation';
-import { NodeButton } from './shared/node-button';
-import { ConnectedImagesDisplay } from './ConnectedImagesDisplay';
+import { useNodeResize } from '@/hooks/canvas/useNodeResize';
 import { fileToBase64, validateFile } from '@/utils/fileUtils';
 import { pdfToBase64, validatePdfBase64Size, validatePdfFile } from '@/utils/pdfUtils';
 import { normalizeImageToBase64 } from '@/services/reactFlowService';
@@ -30,12 +21,10 @@ import { consolidateStrategiesToText } from '@/services/brandPromptService';
 import { copyToClipboard } from '@/utils/clipboard';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const BrandCore = memo(({ data, selected, id, dragging }: NodeProps<any>) => {
+export const BrandCore = memo(({ data, selected, id, dragging, width }: NodeProps<any>) => {
   const { t } = useTranslation();
   const nodeData = data as BrandCoreData;
-
-  const logoInputRef = useRef<HTMLInputElement>(null);
-  const identityInputRef = useRef<HTMLInputElement>(null);
+  const { handleResize: resizeNode } = useNodeResize();
 
   const connectedLogo = nodeData.connectedLogo;
   const connectedPdf = nodeData.connectedPdf;
@@ -73,12 +62,13 @@ export const BrandCore = memo(({ data, selected, id, dragging }: NodeProps<any>)
       ? 'png'
       : uploadedIdentityType;
 
-  // Auto-expand when brandIdentity is added
+  // Open the identity section once, when the analysis result first arrives. Depending on
+  // the open state here re-opened it on every collapse, so it could never be closed.
+  const hadIdentityRef = useRef(!!brandIdentity);
   useEffect(() => {
-    if (brandIdentity && !isExpandedBrandIdentity) {
-      setIsExpandedBrandIdentity(true);
-    }
-  }, [brandIdentity, isExpandedBrandIdentity]);
+    if (brandIdentity && !hadIdentityRef.current) setIsExpandedBrandIdentity(true);
+    hadIdentityRef.current = !!brandIdentity;
+  }, [brandIdentity]);
 
   // Auto-generation is a PAID call. Fire it at most once per input (keyed by
   // content, not reference — node data is re-cloned on every handler sync).
@@ -122,26 +112,17 @@ export const BrandCore = memo(({ data, selected, id, dragging }: NodeProps<any>)
     }
   }, [strategiesKey, strategicPrompts, id, nodeData]);
 
-  const handleCopyPrompt = useCallback((prompt: string, type: string) => {
-    copyToClipboard(prompt);
-    setCopiedPrompt(type);
-    toast.success(t('canvasNodes.brandCore.promptCopied'), { duration: 2000 });
-    setTimeout(() => setCopiedPrompt(null), 2000);
-  }, []);
+  const handleCopyPrompt = useCallback(
+    (prompt: string, type: string) => {
+      copyToClipboard(prompt);
+      setCopiedPrompt(type);
+      toast.success(t('canvasNodes.brandCore.promptCopied'), { duration: 2000 });
+      setTimeout(() => setCopiedPrompt(null), 2000);
+    },
+    [t]
+  );
 
-  const handleLogoUploadClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    logoInputRef.current?.click();
-  };
-
-  const handleIdentityUploadClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    identityInputRef.current?.click();
-  };
-
-  const handleLogoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (logoInputRef.current) logoInputRef.current.value = '';
+  const handleLogoFile = async (file: File | undefined) => {
     if (!file || !nodeData.onUpdateData) return;
 
     const error = validateFile(file, 'image');
@@ -161,9 +142,7 @@ export const BrandCore = memo(({ data, selected, id, dragging }: NodeProps<any>)
     }
   };
 
-  const handleIdentityFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (identityInputRef.current) identityInputRef.current.value = '';
+  const handleIdentityFile = async (file: File | undefined) => {
     if (!file || !nodeData.onUpdateData) return;
 
     const validationError = validateFile(file, ['image', 'pdf']);
@@ -257,9 +236,6 @@ export const BrandCore = memo(({ data, selected, id, dragging }: NodeProps<any>)
     if (nodeData.onUpdateData) {
       nodeData.onUpdateData(id, { uploadedLogo: undefined });
     }
-    if (logoInputRef.current) {
-      logoInputRef.current.value = '';
-    }
   };
 
   const handleRemoveIdentity = () => {
@@ -269,9 +245,6 @@ export const BrandCore = memo(({ data, selected, id, dragging }: NodeProps<any>)
         uploadedIdentityUrl: undefined,
         uploadedIdentityType: undefined,
       });
-    }
-    if (identityInputRef.current) {
-      identityInputRef.current.value = '';
     }
   };
 
@@ -304,7 +277,7 @@ export const BrandCore = memo(({ data, selected, id, dragging }: NodeProps<any>)
       }
 
       if (!normalizedLogo || !finalIdentity) {
-        throw new Error('Failed to process property images');
+        throw new Error(t('canvasNodes.shared.failedToPrepareImages'));
       }
 
       await nodeData.onAnalyze(id, normalizedLogo, finalIdentity, identityType);
@@ -312,16 +285,111 @@ export const BrandCore = memo(({ data, selected, id, dragging }: NodeProps<any>)
       console.error('Analysis failed:', error);
       toast.error(t('canvasNodes.shared.failedToPrepareImages'), { duration: 3000 });
     }
-  }, [nodeData, id, logoBase64, identityBase64, identityType]);
+  }, [nodeData, id, logoBase64, identityBase64, identityType, t]);
 
   const hasLogo = !!logoBase64;
   const hasIdentity = !!identityBase64 || !!uploadedIdentityUrl;
   const hasStrategies = connectedStrategies.length > 0;
   const canAnalyze = hasLogo && hasIdentity && !brandIdentity && !isAnalyzing;
-  const hasPrompts = !!(visualPrompts || strategicPrompts?.consolidated);
+
+  const analyzeBlockedReason = !hasLogo
+    ? hasIdentity
+      ? t('canvasNodes.brandCore.analyzeNeedsLogo')
+      : t('canvasNodes.brandCore.analyzeNeedsBoth')
+    : !hasIdentity
+      ? t('canvasNodes.brandCore.analyzeNeedsIdentity')
+      : undefined;
+
+  const logoPreview = logoBase64
+    ? logoBase64.startsWith('data:') || logoBase64.startsWith('http')
+      ? logoBase64
+      : `data:image/png;base64,${logoBase64}`
+    : undefined;
+  const identityPreview =
+    identityType === 'png' && identityBase64
+      ? identityBase64.startsWith('data:') || identityBase64.startsWith('http')
+        ? identityBase64
+        : `data:image/png;base64,${identityBase64}`
+      : undefined;
+  const logoIsUploaded = !!uploadedLogo && !connectedLogo;
+  const identityIsUploaded =
+    !!(uploadedIdentity || uploadedIdentityUrl) && !connectedPdf && !connectedImage;
+
+  const menu: NodeMenuItem[] = [
+    ...(nodeData.onDuplicate
+      ? [
+          {
+            label: t('canvasNodes.shared.duplicate'),
+            icon: Copy,
+            onSelect: () => nodeData.onDuplicate?.(id),
+          },
+        ]
+      : []),
+    ...(nodeData.onDelete
+      ? [
+          {
+            label: t('canvasNodes.shared.delete'),
+            icon: Trash2,
+            destructive: true,
+            separated: true,
+            onSelect: () => nodeData.onDelete?.(id),
+          },
+        ]
+      : []),
+  ];
+
+  const copyButton = (text: string, key: string) => (
+    <NodeHeaderIconButton
+      aria-label={t('canvasNodes.brandCore.copyPrompt')}
+      title={t('canvasNodes.brandCore.copyPrompt')}
+      onClick={(e) => {
+        e.stopPropagation();
+        handleCopyPrompt(text, key);
+      }}
+    >
+      {copiedPrompt === key ? <Check size={12} className="text-success" /> : <Copy size={12} />}
+    </NodeHeaderIconButton>
+  );
+
+  const promptBlock = (label: string, text: string, key: string, maxH = 'max-h-24') => (
+    <div>
+      <div className="mb-1 flex items-center justify-between">
+        <NodeLabel className="mb-0 text-2xs">{label}</NodeLabel>
+        {copyButton(text, key)}
+      </div>
+      <div
+        className={cn(
+          'nowheel overflow-y-auto rounded-md border-node border-neutral-700/30 bg-neutral-900/50 p-2 text-2xs text-neutral-400 whitespace-pre-wrap',
+          maxH
+        )}
+      >
+        {text}
+      </div>
+    </div>
+  );
 
   return (
-    <NodeContainer selected={selected} dragging={dragging} className="min-w-[360px] max-w-[450px]">
+    <NodeShell
+      type="brandCore"
+      selected={selected}
+      dragging={dragging}
+      width={width}
+      icon={Palette}
+      title={t('canvasNodes.brandCore.title')}
+      menu={menu}
+      onResize={(w) => resizeNode(id, w, 'auto', nodeData.onResize)}
+      footer={
+        !brandIdentity && !isAnalyzing ? (
+          <RunButton
+            label={t('canvasNodes.brandCore.analyze')}
+            icon={Palette}
+            onClick={handleAnalyze}
+            disabled={!canAnalyze}
+            disabledReason={analyzeBlockedReason}
+          />
+        ) : undefined
+      }
+    >
       {/* Input Handles */}
       <LabeledHandle
         type="target"
@@ -354,567 +422,331 @@ export const BrandCore = memo(({ data, selected, id, dragging }: NodeProps<any>)
         style={{ top: '50px' }}
       />
 
-      {/* Header */}
-      <NodeHeader icon={Palette} title={t('canvasNodes.brandCore.title')} selected={selected} />
-
-      <div className="p-4 flex flex-col gap-[var(--node-gap)]">
-        {/* Inputs Section */}
-        <div className="space-y-4">
-          {/* Logo Input */}
-          <div
-            className={cn(
-              'p-3 rounded-md border-node transition-colors duration-300',
-              hasLogo
-                ? 'bg-neutral-900/60 border-neutral-700'
-                : 'bg-neutral-900/40 border-neutral-700/30'
-            )}
-          >
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <div
-                  className={cn(
-                    'w-1.5 h-1.5 rounded-full',
-                    hasLogo ? 'bg-success' : 'bg-neutral-600'
-                  )}
-                />
-                <span className="text-2xs font-medium text-neutral-400">
-                  {t('canvasNodes.brandCore.logo')}
-                </span>
-              </div>
-              {hasLogo && uploadedLogo && !connectedLogo && (
-                <NodeButton
-                  variant="ghost"
-                  size="xs"
-                  onClick={handleRemoveLogo}
-                  aria-label={t('canvasNodes.brandCore.removeLogo')}
-                  className="h-6 w-6 text-neutral-500 hover:text-destructive p-0"
-                >
-                  <X size={12} />
-                </NodeButton>
-              )}
-            </div>
-
-            {hasLogo ? (
-              <div className="flex items-center gap-4">
-                <div className="w-16 h-16 rounded-md overflow-hidden bg-neutral-950/40 border-node border-neutral-700/50 p-1 flex items-center justify-center shadow-inner">
-                  <Thumb
-                    src={
-                      logoBase64.startsWith('data:')
-                        ? logoBase64
-                        : `data:image/png;base64,${logoBase64}`
-                    }
-                    alt={t('canvasNodes.brandCore.logo')}
-                    className="max-w-full max-h-full object-contain"
-                    fallbackClassName="w-full h-full"
-                  />
-                </div>
-                <div className="flex-1">
-                  <div className="text-2xs font-medium text-neutral-400">
-                    {t('canvasNodes.brandCore.connected')}
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <Input
-                  ref={logoInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handleLogoFileChange}
-                  className="hidden"
-                />
-                <NodeButton
-                  variant="primary"
-                  size="full"
-                  onClick={handleLogoUploadClick}
-                  className="shadow-sm"
-                >
-                  <UploadCloud size={14} className="mr-2" />
-                  {t('canvasNodes.brandCore.uploadLogo')}
-                </NodeButton>
-                <div className="text-2xs text-neutral-600 text-center">
-                  {t('canvasNodes.brandCore.orConnectLogoOrImageNode')}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Identity Input (PDF or Image) */}
-          <div
-            className={cn(
-              'p-3 rounded-md border-node transition-colors duration-300',
-              hasIdentity
-                ? 'bg-neutral-900/60 border-neutral-700'
-                : 'bg-neutral-900/40 border-neutral-700/30'
-            )}
-          >
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-2">
-                <div
-                  className={cn(
-                    'w-1.5 h-1.5 rounded-full',
-                    hasIdentity ? 'bg-success' : 'bg-neutral-600'
-                  )}
-                />
-                <span className="text-2xs font-medium text-neutral-400">
-                  {t('canvasNodes.brandCore.identityGuide')}
-                </span>
-              </div>
-              {(uploadedIdentity || uploadedIdentityUrl) && !connectedPdf && !connectedImage && (
-                <NodeButton
-                  variant="ghost"
-                  size="xs"
-                  onClick={handleRemoveIdentity}
-                  aria-label={t('canvasNodes.brandCore.removeIdentityGuide')}
-                  className="h-6 w-6 text-neutral-500 hover:text-destructive p-0"
-                >
-                  <X size={12} />
-                </NodeButton>
-              )}
-            </div>
-
-            {hasIdentity ? (
-              <div className="flex items-center gap-3">
-                <div className="p-3 rounded-md bg-neutral-950/40 border-node border-neutral-700/50 shadow-inner">
-                  <FileText size={20} className="text-neutral-400" />
-                </div>
-                <div className="flex-1 overflow-hidden">
-                  <div className="text-2xs font-medium text-neutral-400">
-                    {t('canvasNodes.brandCore.fileConnected', {
-                      type: identityType?.toUpperCase() || 'PDF',
-                    })}
-                  </div>
-                  <div className="text-2xs text-neutral-400 line-clamp-1 opacity-60">
-                    {connectedPdf
-                      ? t('common.referenceDocument')
-                      : connectedImage
-                        ? t('canvasNodes.brandCore.styleReference')
-                        : t('common.localUpload')}
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <Input
-                  ref={identityInputRef}
-                  type="file"
-                  accept="application/pdf,image/png,image/jpeg,image/jpg"
-                  onChange={handleIdentityFileChange}
-                  className="hidden"
-                />
-                <NodeButton
-                  variant="primary"
-                  size="full"
-                  onClick={handleIdentityUploadClick}
-                  className="shadow-sm"
-                >
-                  <FileText size={14} className="mr-2" />
-                  {t('canvasNodes.brandCore.uploadIdentity')}
-                </NodeButton>
-                <div className="text-2xs text-neutral-600 text-center">
-                  {t('canvasNodes.brandCore.orConnectPdfOrImageNode')}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Strategy Input */}
-          <div
-            className={cn(
-              'p-3 rounded-md border-node transition-colors duration-300',
-              hasStrategies
-                ? 'bg-neutral-900/60 border-neutral-700'
-                : 'bg-neutral-900/40 border-neutral-700/30'
-            )}
-          >
-            <div className="flex items-center gap-2 mb-2">
-              <div
-                className={cn(
-                  'w-1.5 h-1.5 rounded-full',
-                  hasStrategies ? 'bg-success' : 'bg-neutral-600'
-                )}
-              />
-              <span className="text-2xs font-medium text-neutral-400">
-                {t('canvasNodes.brandCore.strategy')}
-              </span>
-            </div>
-            <div className="text-2xs text-neutral-500 pl-3.5">
-              {hasStrategies
-                ? t('canvasNodes.brandCore.strategiesConnected', {
-                    count: connectedStrategies.length,
-                  })
-                : t('canvasNodes.brandCore.connectStrategies')}
-            </div>
-          </div>
+      <div className="flex flex-col gap-[var(--node-gap)]">
+        {/* Logo: the mark itself */}
+        <div>
+          <NodeLabel className="mb-1 text-2xs">{t('canvasNodes.brandCore.logo')}</NodeLabel>
+          <p className="mb-2 text-2xs text-neutral-500">{t('canvasNodes.brandCore.logoHint')}</p>
+          <MediaSlot
+            value={logoPreview}
+            accept="image/*"
+            size="sm"
+            icon={UploadCloud}
+            label={t('canvasNodes.brandCore.uploadLogo')}
+            onFiles={(files) => handleLogoFile(files[0])}
+            onRemove={logoIsUploaded ? handleRemoveLogo : undefined}
+            disabled={!!connectedLogo}
+            previewClassName="h-20 p-2"
+            alt={t('canvasNodes.brandCore.logo')}
+          />
+          {!hasLogo && (
+            <p className="mt-1.5 text-2xs text-neutral-600">
+              {t('canvasNodes.brandCore.orConnectLogoOrImageNode')}
+            </p>
+          )}
         </div>
 
-        {/* Analyze Button */}
-        {canAnalyze && (
-          <NodeButton onClick={handleAnalyze} disabled={!canAnalyze} variant="primary" size="full">
-            {isAnalyzing ? (
-              <>
-                <GlitchLoader size={14} className="mr-2" color="currentColor" />
-                <span>{t('canvasNodes.brandCore.analyzing')}</span>
-              </>
-            ) : (
-              <>
-                <Palette size={14} className="mr-2" />
-                <span>{t('canvasNodes.brandCore.analyze')}</span>
-              </>
+        {/* Identity guide: the system around the mark */}
+        <div>
+          <NodeLabel className="mb-1 text-2xs">
+            {t('canvasNodes.brandCore.identityGuide')}
+          </NodeLabel>
+          <p className="mb-2 text-2xs text-neutral-500">
+            {t('canvasNodes.brandCore.identityHint')}
+          </p>
+          {hasIdentity && !identityPreview ? (
+            <div className="flex items-center gap-3 rounded-md border-node border-neutral-700/50 bg-neutral-900/40 p-2.5">
+              <FileText size={18} aria-hidden="true" className="shrink-0 text-neutral-400" />
+              <div className="min-w-0 flex-1">
+                <div className="text-2xs font-medium text-neutral-400">
+                  {t('canvasNodes.brandCore.fileConnected', {
+                    type: identityType?.toUpperCase() || 'PDF',
+                  })}
+                </div>
+                <div className="truncate text-2xs text-neutral-500">
+                  {connectedPdf
+                    ? t('common.referenceDocument')
+                    : connectedImage
+                      ? t('canvasNodes.brandCore.styleReference')
+                      : t('common.localUpload')}
+                </div>
+              </div>
+              {identityIsUploaded && (
+                <NodeHeaderIconButton
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleRemoveIdentity();
+                  }}
+                  aria-label={t('canvasNodes.brandCore.removeIdentityGuide')}
+                  title={t('canvasNodes.brandCore.removeIdentityGuide')}
+                >
+                  <X size={14} />
+                </NodeHeaderIconButton>
+              )}
+            </div>
+          ) : (
+            <MediaSlot
+              value={identityPreview}
+              accept="application/pdf,image/png,image/jpeg,image/jpg"
+              size="sm"
+              icon={FileText}
+              label={t('canvasNodes.brandCore.uploadIdentity')}
+              onFiles={(files) => handleIdentityFile(files[0])}
+              onRemove={identityIsUploaded ? handleRemoveIdentity : undefined}
+              disabled={!!(connectedPdf || connectedImage)}
+              previewClassName="h-24"
+              alt={t('canvasNodes.brandCore.identityGuide')}
+            />
+          )}
+          {!hasIdentity && (
+            <p className="mt-1.5 text-2xs text-neutral-600">
+              {t('canvasNodes.brandCore.orConnectPdfOrImageNode')}
+            </p>
+          )}
+        </div>
+
+        {/* Strategy (optional, connected only) */}
+        <div className="flex items-center gap-2 text-2xs">
+          <span
+            aria-hidden="true"
+            className={cn(
+              'h-1.5 w-1.5 shrink-0 rounded-full',
+              hasStrategies ? 'bg-success' : 'bg-neutral-600'
             )}
-          </NodeButton>
-        )}
+          />
+          <span className="font-medium text-neutral-400">
+            {t('canvasNodes.brandCore.strategy')}
+          </span>
+          <span className="truncate text-neutral-500">
+            {hasStrategies
+              ? t('canvasNodes.brandCore.strategiesConnected', {
+                  count: connectedStrategies.length,
+                })
+              : t('canvasNodes.brandCore.connectStrategies')}
+          </span>
+        </div>
 
         {/* Analysis Status */}
         {isAnalyzing && (
-          <div className="px-3 py-2.5 bg-muted border-node border-neutral-800 rounded-md flex items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-3 rounded-md border-node border-neutral-800 bg-muted px-3 py-2.5">
             <div className="flex items-center gap-3">
-              <div className="p-1.5 rounded-full bg-muted-foreground/15">
-                <GlitchLoader size={12} />
-              </div>
-              <span className="text-2xs text-foreground font-medium">
+              <GlitchLoader size={12} />
+              <span className="text-2xs font-medium text-foreground">
                 {t('canvasNodes.brandCore.analyzing')}
               </span>
             </div>
             {nodeData.onCancelAnalyze && (
-              <NodeButton
-                variant="ghost"
-                size="xs"
-                onClick={() => nodeData.onCancelAnalyze?.(id)}
+              <NodeHeaderIconButton
+                onClick={(e) => {
+                  e.stopPropagation();
+                  nodeData.onCancelAnalyze?.(id);
+                }}
                 aria-label={t('canvasNodes.brandCore.cancelAnalysis')}
-                className="h-6 w-6 text-foreground hover:bg-neutral-800"
+                title={t('canvasNodes.brandCore.cancelAnalysis')}
               >
                 <X size={14} />
-              </NodeButton>
+              </NodeHeaderIconButton>
             )}
           </div>
         )}
 
         {/* Brand Identity Display */}
         {brandIdentity && (
-          <div className="border-t border-neutral-700/30 pt-4">
-            <NodeButton
-              variant="ghost"
-              size="full"
-              onClick={() => setIsExpandedBrandIdentity(!isExpandedBrandIdentity)}
-              className="flex items-center justify-between group/expand px-1"
-            >
-              <span className="text-2xs font-medium text-neutral-500 group-hover/expand:text-neutral-300 transition-colors">
-                {t('canvasNodes.brandCore.identity')}
-              </span>
-              <div className="p-1 rounded-full bg-neutral-900/50 group-hover/expand:bg-neutral-800 transition-colors">
-                {isExpandedBrandIdentity ? (
-                  <ChevronUp size={12} className="text-neutral-400" />
-                ) : (
-                  <ChevronDown size={12} className="text-neutral-400" />
-                )}
-              </div>
-            </NodeButton>
-
-            {isExpandedBrandIdentity && (
-              <div className="mt-4 space-y-4 text-2xs animate-in fade-in slide-in-from-top-1 duration-300">
-                {/* Logo Details */}
-                {(brandIdentity.logo.colors.length > 0 ||
-                  brandIdentity.logo.style ||
-                  brandIdentity.logo.elements.length > 0) && (
-                  <div className="p-2.5 rounded-md bg-neutral-900/40 border-node border-neutral-700/20">
-                    <div className="text-2xs font-medium text-neutral-500 mb-2">
-                      {t('canvasNodes.brandCore.logoDna')}
-                    </div>
-                    <div className="space-y-3">
-                      {brandIdentity.logo.colors.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5">
-                          {brandIdentity.logo.colors.map((color, idx) => (
+          <NodeSection
+            title={t('canvasNodes.brandCore.identity')}
+            open={isExpandedBrandIdentity}
+            onOpenChange={setIsExpandedBrandIdentity}
+          >
+            <div className="space-y-4 text-2xs">
+              {(brandIdentity.logo.colors.length > 0 ||
+                brandIdentity.logo.style ||
+                brandIdentity.logo.elements.length > 0) && (
+                <div>
+                  <NodeLabel className="mb-2 text-2xs">
+                    {t('canvasNodes.brandCore.logoDna')}
+                  </NodeLabel>
+                  <div className="space-y-3">
+                    {brandIdentity.logo.colors.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {brandIdentity.logo.colors.map((color, idx) => (
+                          <div
+                            key={idx}
+                            className="flex items-center gap-1.5 rounded border-node border-neutral-700/30 bg-neutral-950/40 px-2 py-1"
+                          >
                             <div
-                              key={idx}
-                              className="flex items-center gap-1.5 px-2 py-1 bg-neutral-950/40 rounded border-node border-neutral-700/30 shadow-sm"
-                            >
-                              <div
-                                className="w-2.5 h-2.5 rounded border-node border-border shadow-sm"
-                                style={{ backgroundColor: color }}
-                              />
-                              <span className="text-neutral-400 font-mono text-2xs">{color}</span>
-                            </div>
-                          ))}
+                              className="h-2.5 w-2.5 rounded border-node border-border"
+                              style={{ backgroundColor: color }}
+                            />
+                            <span className="font-mono text-2xs text-neutral-400">{color}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <div className="space-y-1.5 leading-relaxed text-neutral-300">
+                      {brandIdentity.logo.style && (
+                        <div className="flex gap-2">
+                          <span className="shrink-0 text-2xs text-neutral-500">
+                            {t('canvasNodes.brandCore.style')}
+                          </span>
+                          <span>{brandIdentity.logo.style}</span>
                         </div>
                       )}
+                      {brandIdentity.logo.elements.length > 0 && (
+                        <div className="flex gap-2">
+                          <span className="shrink-0 text-2xs text-neutral-500">
+                            {t('canvasNodes.brandCore.traits')}
+                          </span>
+                          <span>{brandIdentity.logo.elements.join(', ')}</span>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
 
-                      <div className="space-y-1.5 border-t border-neutral-700/20 pt-2 text-neutral-300 leading-relaxed">
-                        {brandIdentity.logo.style && (
-                          <div className="flex gap-2">
-                            <span className="text-neutral-500 text-2xs shrink-0">
-                              {t('canvasNodes.brandCore.style')}
-                            </span>
-                            <span>{brandIdentity.logo.style}</span>
-                          </div>
-                        )}
-                        {brandIdentity.logo.elements.length > 0 && (
-                          <div className="flex gap-2">
-                            <span className="text-neutral-500 text-2xs shrink-0">
-                              {t('canvasNodes.brandCore.traits')}
-                            </span>
-                            <div className="flex flex-wrap gap-1">
-                              {brandIdentity.logo.elements.map((element, idx) => (
-                                <span
+              {(brandIdentity.colors.primary.length > 0 ||
+                brandIdentity.colors.secondary.length > 0 ||
+                brandIdentity.colors.accent.length > 0) && (
+                <div>
+                  <NodeLabel className="mb-2 text-2xs">
+                    {t('canvasNodes.brandCore.palettes')}
+                  </NodeLabel>
+                  <div className="space-y-3">
+                    {[
+                      {
+                        label: t('canvasNodes.brandCore.primary'),
+                        palette: brandIdentity.colors.primary,
+                      },
+                      {
+                        label: t('canvasNodes.brandCore.secondary'),
+                        palette: brandIdentity.colors.secondary,
+                      },
+                      {
+                        label: t('canvasNodes.brandCore.accent'),
+                        palette: brandIdentity.colors.accent,
+                      },
+                    ].map(
+                      ({ label, palette }) =>
+                        palette.length > 0 && (
+                          <div key={label} className="space-y-1.5">
+                            <div className="text-2xs text-neutral-600">{label}</div>
+                            <div className="flex flex-wrap gap-1.5">
+                              {palette.map((color, idx) => (
+                                <div
                                   key={idx}
-                                  className="after:content-[','] last:after:content-[''] mr-0.5"
-                                >
-                                  {element}
-                                </span>
+                                  className="h-6 w-6 rounded border-node border-border"
+                                  title={color}
+                                  style={{ backgroundColor: color }}
+                                />
                               ))}
                             </div>
                           </div>
-                        )}
-                      </div>
-                    </div>
+                        )
+                    )}
                   </div>
-                )}
+                </div>
+              )}
 
-                {/* Brand Colors - Simplified but elegant */}
-                {(brandIdentity.colors.primary.length > 0 ||
-                  brandIdentity.colors.secondary.length > 0 ||
-                  brandIdentity.colors.accent.length > 0) && (
-                  <div className="p-2.5 rounded-md bg-neutral-900/40 border-node border-neutral-700/20">
-                    <div className="text-2xs font-medium text-neutral-500 mb-2">
-                      {t('canvasNodes.brandCore.palettes')}
-                    </div>
-                    <div className="space-y-3">
-                      {[
-                        {
-                          label: t('canvasNodes.brandCore.primary'),
-                          palette: brandIdentity.colors.primary,
-                        },
-                        {
-                          label: t('canvasNodes.brandCore.secondary'),
-                          palette: brandIdentity.colors.secondary,
-                        },
-                        {
-                          label: t('canvasNodes.brandCore.accent'),
-                          palette: brandIdentity.colors.accent,
-                        },
-                      ].map(
-                        ({ label, palette }) =>
-                          palette.length > 0 && (
-                            <div key={label} className="space-y-1.5">
-                              <div className="text-2xs text-neutral-600">{label}</div>
-                              <div className="flex flex-wrap gap-1.5">
-                                {palette.map((color, idx) => (
-                                  <div key={idx} className="group/color relative">
-                                    <div
-                                      className="w-6 h-6 rounded border-node border-border"
-                                      title={color}
-                                      style={{ backgroundColor: color }}
-                                    />
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          )
+              {(brandIdentity.personality.tone ||
+                brandIdentity.personality.feeling ||
+                brandIdentity.personality.values?.length > 0) && (
+                <div>
+                  <NodeLabel className="mb-2 text-2xs">
+                    {t('canvasNodes.brandCore.personality')}
+                  </NodeLabel>
+                  <div className="space-y-2.5 text-neutral-400">
+                    <div className="grid grid-cols-2 gap-3">
+                      {brandIdentity.personality.tone && (
+                        <div className="space-y-0.5">
+                          <span className="text-2xs text-neutral-600">
+                            {t('canvasNodes.brandCore.tone')}
+                          </span>
+                          <div className="line-clamp-2 text-neutral-300">
+                            {brandIdentity.personality.tone}
+                          </div>
+                        </div>
+                      )}
+                      {brandIdentity.personality.feeling && (
+                        <div className="space-y-0.5">
+                          <span className="text-2xs text-neutral-600">
+                            {t('canvasNodes.brandCore.vibe')}
+                          </span>
+                          <div className="line-clamp-2 text-neutral-300">
+                            {brandIdentity.personality.feeling}
+                          </div>
+                        </div>
                       )}
                     </div>
-                  </div>
-                )}
-
-                {/* Personality & Tone */}
-                {(brandIdentity.personality.tone ||
-                  brandIdentity.personality.feeling ||
-                  brandIdentity.personality.values?.length > 0) && (
-                  <div className="p-2.5 rounded-md bg-neutral-900/40 border-node border-neutral-700/20">
-                    <div className="text-2xs font-medium text-neutral-500 mb-2">
-                      {t('canvasNodes.brandCore.personality')}
-                    </div>
-                    <div className="space-y-2.5 text-neutral-400">
-                      <div className="grid grid-cols-2 gap-3">
-                        {brandIdentity.personality.tone && (
-                          <div className="space-y-0.5">
-                            <span className="text-neutral-600 text-2xs">
-                              {t('canvasNodes.brandCore.tone')}
+                    {brandIdentity.personality.values &&
+                      brandIdentity.personality.values.length > 0 && (
+                        <div className="flex flex-wrap gap-1 pt-1.5">
+                          {brandIdentity.personality.values.map((value, idx) => (
+                            <span
+                              key={idx}
+                              className="rounded border-node border-neutral-800 bg-neutral-950/40 px-2 py-0.5 text-2xs text-neutral-400"
+                            >
+                              {value}
                             </span>
-                            <div className="text-neutral-300 line-clamp-2">
-                              {brandIdentity.personality.tone}
-                            </div>
-                          </div>
-                        )}
-                        {brandIdentity.personality.feeling && (
-                          <div className="space-y-0.5">
-                            <span className="text-neutral-600 text-2xs">
-                              {t('canvasNodes.brandCore.vibe')}
-                            </span>
-                            <div className="text-neutral-300 line-clamp-2">
-                              {brandIdentity.personality.feeling}
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      {brandIdentity.personality.values &&
-                        brandIdentity.personality.values.length > 0 && (
-                          <div className="flex flex-wrap gap-1 pt-1.5 border-t border-neutral-700/10">
-                            {brandIdentity.personality.values.map((value, idx) => (
-                              <span
-                                key={idx}
-                                className="px-2 py-0.5 bg-neutral-950/40 rounded text-2xs text-neutral-400 border-node border-neutral-800"
-                              >
-                                {value}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                    </div>
+                          ))}
+                        </div>
+                      )}
                   </div>
-                )}
-              </div>
-            )}
-          </div>
+                </div>
+              )}
+            </div>
+          </NodeSection>
         )}
 
         {/* Visual Prompts Section */}
         {visualPrompts && (
-          <div className="border-t border-neutral-700/30 pt-4 mb-4">
-            <NodeButton
-              variant="ghost"
-              size="full"
-              onClick={() => setIsExpandedVisual(!isExpandedVisual)}
-              className="flex items-center justify-between text-xs text-neutral-400 hover:text-neutral-300 mb-2 px-3"
-            >
-              <span>{t('canvasNodes.brandCore.visualPrompts')}</span>
-              {isExpandedVisual ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-            </NodeButton>
-
-            {isExpandedVisual && (
-              <div className="space-y-3">
-                {visualPrompts.mockupPrompt && (
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <div className="text-xs text-neutral-500">
-                        {t('canvasNodes.brandCore.mockupPrompt')}
-                      </div>
-                      <NodeButton
-                        variant="ghost"
-                        size="xs"
-                        onClick={() => handleCopyPrompt(visualPrompts.mockupPrompt!, 'mockup')}
-                        aria-label={t('canvasNodes.brandCore.copyPrompt')}
-                        className="p-1 hover:bg-neutral-800 rounded"
-                      >
-                        {copiedPrompt === 'mockup' ? (
-                          <Check size={12} className="text-success" />
-                        ) : (
-                          <Copy size={12} className="text-neutral-400" />
-                        )}
-                      </NodeButton>
-                    </div>
-                    <div className="text-2xs text-neutral-400 bg-neutral-900/50 p-2 rounded border-node border-neutral-700/30 max-h-32 overflow-y-auto">
-                      {visualPrompts.mockupPrompt}
-                    </div>
-                  </div>
+          <NodeSection
+            title={t('canvasNodes.brandCore.visualPrompts')}
+            open={isExpandedVisual}
+            onOpenChange={setIsExpandedVisual}
+          >
+            <div className="space-y-3">
+              {visualPrompts.mockupPrompt &&
+                promptBlock(
+                  t('canvasNodes.brandCore.mockupPrompt'),
+                  visualPrompts.mockupPrompt,
+                  'mockup',
+                  'max-h-32'
                 )}
-
-                {visualPrompts.compositionPrompt && (
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <div className="text-xs text-neutral-500">
-                        {t('canvasNodes.brandCore.compositionPrompt')}
-                      </div>
-                      <NodeButton
-                        variant="ghost"
-                        size="xs"
-                        onClick={() =>
-                          handleCopyPrompt(visualPrompts.compositionPrompt!, 'composition')
-                        }
-                        className="p-1 hover:bg-neutral-800 rounded"
-                      >
-                        {copiedPrompt === 'composition' ? (
-                          <Check size={12} className="text-success" />
-                        ) : (
-                          <Copy size={12} className="text-neutral-400" />
-                        )}
-                      </NodeButton>
-                    </div>
-                    <div className="text-2xs text-neutral-400 bg-neutral-900/50 p-2 rounded border-node border-neutral-700/30 max-h-24 overflow-y-auto">
-                      {visualPrompts.compositionPrompt}
-                    </div>
-                  </div>
+              {visualPrompts.compositionPrompt &&
+                promptBlock(
+                  t('canvasNodes.brandCore.compositionPrompt'),
+                  visualPrompts.compositionPrompt,
+                  'composition'
                 )}
-
-                {visualPrompts.stylePrompt && (
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <div className="text-xs text-neutral-500">
-                        {t('canvasNodes.brandCore.stylePrompt')}
-                      </div>
-                      <NodeButton
-                        variant="ghost"
-                        size="xs"
-                        onClick={() => handleCopyPrompt(visualPrompts.stylePrompt!, 'style')}
-                        aria-label={t('canvasNodes.brandCore.copyPrompt')}
-                        className="p-1 hover:bg-neutral-800 rounded"
-                      >
-                        {copiedPrompt === 'style' ? (
-                          <Check size={12} className="text-success" />
-                        ) : (
-                          <Copy size={12} className="text-neutral-400" />
-                        )}
-                      </NodeButton>
-                    </div>
-                    <div className="text-2xs text-neutral-400 bg-neutral-900/50 p-2 rounded border-node border-neutral-700/30 max-h-24 overflow-y-auto">
-                      {visualPrompts.stylePrompt}
-                    </div>
-                  </div>
+              {visualPrompts.stylePrompt &&
+                promptBlock(
+                  t('canvasNodes.brandCore.stylePrompt'),
+                  visualPrompts.stylePrompt,
+                  'style'
                 )}
-              </div>
-            )}
-          </div>
+            </div>
+          </NodeSection>
         )}
 
         {/* Strategic Prompts Section */}
         {strategicPrompts?.consolidated && (
-          <div className="border-t border-neutral-700/30 pt-3">
-            <button
-              type="button"
-              onClick={() => setIsExpandedStrategic(!isExpandedStrategic)}
-              aria-expanded={isExpandedStrategic}
-              className="w-full flex items-center justify-between text-xs text-neutral-400 hover:text-neutral-300 mb-2"
-            >
-              <span>{t('canvasNodes.brandCore.strategicPrompts')}</span>
-              {isExpandedStrategic ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-            </button>
-
-            {isExpandedStrategic && (
-              <div className="space-y-3 text-xs">
-                <div className="flex items-center justify-between mb-1">
-                  <div className="text-xs text-neutral-500">
-                    {t('canvasNodes.brandCore.consolidatedStrategy')}
-                  </div>
-                  <NodeButton
-                    variant="ghost"
-                    size="xs"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      const consolidatedText = consolidateStrategiesToText(
-                        strategicPrompts.consolidated
-                      );
-                      handleCopyPrompt(consolidatedText, 'strategic');
-                    }}
-                    className="p-1 hover:bg-neutral-800 rounded"
-                  >
-                    {copiedPrompt === 'strategic' ? (
-                      <Check size={12} className="text-success" />
-                    ) : (
-                      <Copy size={12} className="text-neutral-400" />
-                    )}
-                  </NodeButton>
-                </div>
-                <div className="text-2xs text-neutral-400 bg-neutral-900/50 p-2 rounded border-node border-neutral-700/30 max-h-64 overflow-y-auto whitespace-pre-wrap">
-                  {consolidateStrategiesToText(strategicPrompts.consolidated)}
-                </div>
-              </div>
+          <NodeSection
+            title={t('canvasNodes.brandCore.strategicPrompts')}
+            open={isExpandedStrategic}
+            onOpenChange={setIsExpandedStrategic}
+          >
+            {promptBlock(
+              t('canvasNodes.brandCore.consolidatedStrategy'),
+              consolidateStrategiesToText(strategicPrompts.consolidated),
+              'strategic',
+              'max-h-64'
             )}
-          </div>
+          </NodeSection>
         )}
 
         {/* Generating Prompts Status */}
         {isGeneratingPrompts && (
-          <div className="mt-4 px-3 py-2 bg-muted border-node border-neutral-800 rounded flex items-center gap-3">
+          <div className="flex items-center gap-3 rounded-md border-node border-neutral-800 bg-muted px-3 py-2">
             <GlitchLoader size={14} />
             <span className="text-xs text-foreground">
               {t('canvasNodes.brandCore.generatingPrompts')}
@@ -922,7 +754,7 @@ export const BrandCore = memo(({ data, selected, id, dragging }: NodeProps<any>)
           </div>
         )}
       </div>
-    </NodeContainer>
+    </NodeShell>
   );
 });
 

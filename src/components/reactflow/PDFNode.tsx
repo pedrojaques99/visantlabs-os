@@ -1,4 +1,4 @@
-import React, { useRef, memo, useState, useEffect, useCallback } from 'react';
+import React, { memo, useState, useEffect, useCallback } from 'react';
 import { Handle, Position, NodeResizer, type NodeProps } from '@xyflow/react';
 import { FileText, UploadCloud } from '@/lib/ui/icons';
 import type { PDFNodeData } from '@/types/reactFlow';
@@ -6,10 +6,9 @@ import { pdfToBase64 } from '@/utils/pdfUtils';
 import { toast } from 'sonner';
 import { NodeContainer } from './shared/NodeContainer';
 import { NodeHeader } from './shared/node-header';
-import { NodeButton } from './shared/node-button';
+import { MediaSlot } from './shared/MediaSlot';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useNodeResize } from '@/hooks/canvas/useNodeResize';
-import { Input } from '@/components/ui/input';
 import { validateFile } from '@/utils/fileUtils';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -17,7 +16,6 @@ export const PDFNode = memo(({ data, selected, id, dragging }: NodeProps<any>) =
   const { t } = useTranslation();
   const { handleResize: handleResizeWithDebounce, fitToContent } = useNodeResize();
   const nodeData = data as PDFNodeData;
-  const pdfInputRef = useRef<HTMLInputElement>(null);
   const [PdfThumbnailComponent, setPdfThumbnailComponent] = useState<React.ComponentType<{
     pdfBase64?: string;
     pdfUrl?: string;
@@ -40,26 +38,13 @@ export const PDFNode = memo(({ data, selected, id, dragging }: NodeProps<any>) =
       });
   }, []);
 
-  const handlePdfUploadClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    pdfInputRef.current?.click();
-  };
-
-  const handlePdfFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const handlePdfFile = async (file: File | undefined) => {
     if (!file || !nodeData.onUploadPdf) return;
 
     const error = validateFile(file, 'pdf');
     if (error) {
       toast.error(error, { duration: 5000 });
-      if (pdfInputRef.current) {
-        pdfInputRef.current.value = '';
-      }
       return;
-    }
-
-    if (pdfInputRef.current) {
-      pdfInputRef.current.value = '';
     }
 
     try {
@@ -82,9 +67,6 @@ export const PDFNode = memo(({ data, selected, id, dragging }: NodeProps<any>) =
     if (nodeData.onUpdateData) {
       nodeData.onUpdateData(id, { pdfBase64: undefined, pdfUrl: undefined, fileName: undefined });
     }
-    if (pdfInputRef.current) {
-      pdfInputRef.current.value = '';
-    }
   };
 
   const handleResize = useCallback(
@@ -103,7 +85,7 @@ export const PDFNode = memo(({ data, selected, id, dragging }: NodeProps<any>) =
       selected={selected}
       dragging={dragging}
       onFitToContent={handleFitToContent}
-      className="min-w-[240px]"
+      minWidth={240}
     >
       {selected && !dragging && (
         <NodeResizer
@@ -150,24 +132,12 @@ export const PDFNode = memo(({ data, selected, id, dragging }: NodeProps<any>) =
             )}
           </div>
         ) : (
-          <div className="flex flex-col gap-3">
-            <Input
-              ref={pdfInputRef}
-              type="file"
-              accept="application/pdf"
-              onChange={handlePdfFileChange}
-              className="hidden"
-            />
-            <NodeButton
-              variant="primary"
-              size="full"
-              onClick={handlePdfUploadClick}
-              className="nodrag shadow-sm"
-            >
-              <UploadCloud size={14} className="mr-2" />
-              {t('canvasNodes.pdfNode.uploadPdf')}
-            </NodeButton>
-          </div>
+          <MediaSlot
+            accept="application/pdf"
+            icon={UploadCloud}
+            label={t('canvasNodes.pdfNode.uploadPdf')}
+            onFiles={(files) => handlePdfFile(files[0])}
+          />
         )}
       </div>
     </NodeContainer>

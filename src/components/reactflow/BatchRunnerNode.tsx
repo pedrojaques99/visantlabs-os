@@ -43,7 +43,7 @@ export const BatchRunnerNode = memo(({ data, selected, id, dragging }: NodeProps
   }, [id, nodeData]);
 
   return (
-    <NodeContainer selected={selected} dragging={dragging} className="min-w-[280px] max-w-[340px]">
+    <NodeContainer selected={selected} dragging={dragging} minWidth={280} className="max-w-[340px]">
       {/* Input handles */}
       <Handle
         type="target"

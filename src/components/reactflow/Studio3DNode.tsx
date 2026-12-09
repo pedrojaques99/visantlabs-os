@@ -10,7 +10,7 @@ import { NodePlaceholder } from './shared/NodePlaceholder';
 import { useNodeDownload } from './shared/useNodeDownload';
 import { useNodeResize } from '@/hooks/canvas/useNodeResize';
 import { NodeButton } from './shared/node-button';
-import { NodeSlider } from './shared/node-slider';
+import { NodeSlider } from '@/components/ui/NodeSlider';
 import { useStudio3DStore } from '@/stores/studio3dStore';
 import type { SceneHandle } from '@/components/3d-studio/engine/useSceneRef';
 import { toast } from 'sonner';
@@ -182,7 +182,8 @@ const Studio3DNodeComponent: React.FC<NodeProps<Node<Studio3DNodeData>>> = ({
         dragging={dragging}
         warning={data.oversizedWarning}
         onFitToContent={handleFitToContent}
-        className="min-w-[320px] w-full h-full"
+        minWidth={320}
+        className="w-full h-full"
       >
         {selected && !dragging && (
           <NodeResizer
@@ -343,7 +344,7 @@ const Studio3DNodeComponent: React.FC<NodeProps<Node<Studio3DNodeData>>> = ({
             <Suspense
               fallback={
                 <div className="w-full h-full flex items-center justify-center">
-                  <span className="text-2xs text-neutral-600 animate-pulse">
+                  <span className="text-2xs text-neutral-600">
                     {t('canvasNodes.studio3dNode.loadingEngine')}
                   </span>
                 </div>

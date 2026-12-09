@@ -111,7 +111,8 @@ export const NodeBuilderNode = memo(({ data, selected, id, dragging }: NodeProps
     <NodeContainer
       selected={selected}
       dragging={dragging}
-      className="min-w-[400px] max-w-[440px] !bg-neutral-950/90 border-neutral-800"
+      minWidth={400}
+      className="max-w-[440px] !bg-neutral-950/90 border-neutral-800"
     >
       {/* Header */}
       <div className="flex items-center justify-between node-margin-lg border-b border-neutral-800 pb-3">
@@ -154,7 +155,7 @@ export const NodeBuilderNode = memo(({ data, selected, id, dragging }: NodeProps
                   <div
                     key={i}
                     className={cn(
-                      'flex items-center gap-3 px-3 py-2 rounded-md border-node transition-[color,background-color,border-color,box-shadow,opacity] duration-500',
+                      'flex items-center gap-3 px-3 py-2 rounded-md border-node transition-[color,background-color,border-color,box-shadow,opacity] duration-300',
                       isActive
                         ? 'bg-muted border-neutral-700'
                         : isPast

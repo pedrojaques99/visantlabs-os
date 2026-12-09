@@ -1,30 +1,45 @@
-import React, { useState, useEffect, memo, useRef, useCallback } from 'react';
-import { Handle, Position, NodeResizer, type NodeProps, useReactFlow } from '@xyflow/react';
-import { Video, Upload, X } from '@/lib/ui/icons';
+import React, { useState, useEffect, memo, useCallback } from 'react';
+import { Handle, Position, type NodeProps } from '@xyflow/react';
+import { Video, Copy, Trash2 } from '@/lib/ui/icons';
 import type { VideoInputNodeData } from '@/types/reactFlow';
-import { cn } from '@/lib/utils';
-import { NodeContainer } from './shared/NodeContainer';
-import { NodeLabel } from './shared/node-label';
-import { NodeHeader } from './shared/node-header';
-import { NodeActionBar } from './shared/NodeActionBar';
+import { NodeShell, type NodeMenuItem } from './shared/NodeShell';
+import { MediaSlot } from './shared/MediaSlot';
 import { useTranslation } from '@/hooks/useTranslation';
 import { toast } from 'sonner';
 import { useNodeResize } from '@/hooks/canvas/useNodeResize';
-import { NodeButton } from './shared/node-button';
-import { Input } from '@/components/ui/input';
 import { validateFile } from '@/utils/fileUtils';
+
+/** Reads a local video file's pixel size without uploading it. */
+const readVideoSize = (file: File): Promise<{ width: number; height: number } | null> =>
+  new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const video = document.createElement('video');
+    video.preload = 'metadata';
+    video.onloadedmetadata = () => {
+      const size =
+        video.videoWidth > 0 && video.videoHeight > 0
+          ? { width: video.videoWidth, height: video.videoHeight }
+          : null;
+      URL.revokeObjectURL(url);
+      resolve(size);
+    };
+    video.onerror = () => {
+      URL.revokeObjectURL(url);
+      resolve(null);
+    };
+    video.src = url;
+  });
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const VideoInputNode = memo(
-  ({ data, selected, id, dragging }: NodeProps<any>) => {
+  ({ data, selected, id, dragging, width }: NodeProps<any>) => {
     const { t } = useTranslation();
-    const { getZoom } = useReactFlow();
     const { handleResize: handleResizeWithDebounce, fitToContent } = useNodeResize();
     const nodeData = data as VideoInputNodeData;
     const [uploadedVideo, setUploadedVideo] = useState<string | undefined>(
       nodeData.uploadedVideo || nodeData.uploadedVideoUrl
     );
-    const fileInputRef = useRef<HTMLInputElement>(null);
+    const [isUploading, setIsUploading] = useState(false);
 
     const hasUploadedVideo = !!uploadedVideo;
 
@@ -39,13 +54,8 @@ export const VideoInputNode = memo(
       setUploadedVideo(undefined);
     };
 
-    const handleUploadClick = (e: React.MouseEvent) => {
-      e.stopPropagation();
-      fileInputRef.current?.click();
-    };
-
-    const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
+    const handleFiles = async (files: File[]) => {
+      const file = files[0];
       if (!file || !nodeData.onUploadVideo) return;
 
       const error = validateFile(file, 'video', 50);
@@ -54,31 +64,28 @@ export const VideoInputNode = memo(
         return;
       }
 
-      if (fileInputRef.current) {
-        fileInputRef.current.value = '';
-      }
-
+      setIsUploading(true);
       try {
-        if (nodeData.onUploadVideo) {
-          await nodeData.onUploadVideo(id, file);
+        const size = await readVideoSize(file);
+        await nodeData.onUploadVideo(id, file);
+        if (size && nodeData.onUpdateData) {
+          nodeData.onUpdateData(id, { imageWidth: size.width, imageHeight: size.height });
         }
       } catch (error: any) {
         toast.error(error?.message || t('common.failedToProcessVideo'), { duration: 5000 });
         console.error('Failed to process uploaded video:', error);
+      } finally {
+        setIsUploading(false);
       }
     };
 
-    const getVideoDisplayUrl = (video: string): string => {
-      return video;
-    };
-
     const handleFitToContent = useCallback(() => {
-      const width = nodeData.imageWidth;
-      const height = nodeData.imageHeight;
+      const w = nodeData.imageWidth;
+      const h = nodeData.imageHeight;
 
-      if (width && height) {
-        let targetWidth = width;
-        let targetHeight = height;
+      if (w && h) {
+        let targetWidth = w;
+        let targetHeight = h;
         const MAX_FIT_WIDTH = 1200;
 
         if (targetWidth > MAX_FIT_WIDTH) {
@@ -91,109 +98,62 @@ export const VideoInputNode = memo(
       }
     }, [id, nodeData.imageWidth, nodeData.imageHeight, nodeData.onResize, fitToContent]);
 
-    // Resize handler (com debounce - aplica apenas quando soltar o mouse)
     const handleResize = useCallback(
-      (_: any, params: { width: number }) => {
+      (_: unknown, params: { width: number }) => {
         handleResizeWithDebounce(id, params.width, 'auto', data.onResize);
       },
       [id, data.onResize, handleResizeWithDebounce]
     );
 
+    const menu: NodeMenuItem[] = [
+      ...((nodeData as any).onDuplicate
+        ? [
+            {
+              label: t('canvasNodes.shared.duplicate'),
+              icon: Copy,
+              onSelect: () => (nodeData as any).onDuplicate(id),
+            },
+          ]
+        : []),
+      ...((nodeData as any).onDelete
+        ? [
+            {
+              label: t('canvasNodes.shared.delete'),
+              icon: Trash2,
+              destructive: true,
+              separated: true,
+              onSelect: () => (nodeData as any).onDelete(id),
+            },
+          ]
+        : []),
+    ];
+
     return (
-      <NodeContainer
+      <NodeShell
+        type="videoInput"
         selected={selected}
         dragging={dragging}
+        width={width}
+        icon={Video}
+        title={t('canvasNodes.videoInputNode.title')}
         onFitToContent={handleFitToContent}
-        className="min-w-[320px] overflow-visible"
+        className="overflow-visible"
+        resizer={{ keepAspectRatio: hasUploadedVideo, onResize: handleResize }}
+        menu={menu}
       >
-        {selected && !dragging && (
-          <NodeResizer
-            color="var(--brand-cyan)"
-            isVisible={selected}
-            minWidth={320}
-            minHeight={200}
-            maxWidth={2000}
-            maxHeight={2000}
-            keepAspectRatio={hasUploadedVideo}
-            onResize={handleResize}
-          />
-        )}
         <Handle type="source" position={Position.Right} className="node-handle handle-video" />
 
-        <NodeHeader
-          icon={Video}
-          title={t('canvasNodes.videoInputNode.title')}
-          selected={selected}
+        <MediaSlot
+          kind="video"
+          accept="video/*"
+          value={uploadedVideo}
+          onFiles={handleFiles}
+          onRemove={handleVideoRemove}
+          isLoading={isUploading}
+          label={t('canvasNodes.videoInputNode.uploadVideo')}
+          alt={t('canvasNodes.videoInputNode.uploadedVideo')}
         />
-
-        <div className="mb-4">
-          <Input
-            ref={fileInputRef}
-            type="file"
-            accept="video/*"
-            onChange={handleFileChange}
-            className="hidden"
-            aria-label={t('common.uploadVideo')}
-          />
-          <NodeButton
-            onClick={handleUploadClick}
-            onMouseDown={(e) => e.stopPropagation()}
-            className="w-full"
-          >
-            <Upload size={14} />
-            {t('canvasNodes.videoInputNode.uploadVideo')}
-          </NodeButton>
-        </div>
-
-        {hasUploadedVideo && (
-          <div className="mb-4">
-            <NodeLabel>{t('canvasNodes.videoInputNode.uploadedVideo')}</NodeLabel>
-            <div className="relative">
-              <video
-                src={getVideoDisplayUrl(uploadedVideo)}
-                controls
-                autoPlay
-                muted
-                loop
-                className="w-full h-auto min-h-[1210px] object-contain rounded border-node border-neutral-800"
-                onLoadedMetadata={(e) => {
-                  const video = e.target as HTMLVideoElement;
-                  if (video.videoWidth > 0 && video.videoHeight > 0) {
-                    if (nodeData.onUpdateData) {
-                      nodeData.onUpdateData(id, {
-                        imageWidth: video.videoWidth,
-                        imageHeight: video.videoHeight,
-                      });
-                    }
-                  }
-                }}
-                onError={(e) => {
-                  const target = e.target as HTMLVideoElement;
-                  target.style.display = 'none';
-                }}
-              />
-            </div>
-          </div>
-        )}
-
-        {!dragging && hasUploadedVideo && (
-          <NodeActionBar selected={selected} getZoom={getZoom}>
-            <NodeButton
-              variant="ghost"
-              size="xs"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleVideoRemove();
-              }}
-              onMouseDown={(e) => e.stopPropagation()}
-              className="bg-destructive/20 hover:bg-destructive/30 text-destructive border-node border-destructive/20 hover:border-destructive/30"
-              title={t('canvasNodes.videoInputNode.removeVideo')}
-            >
-              <X size={12} strokeWidth={2} />
-            </NodeButton>
-          </NodeActionBar>
-        )}
-      </NodeContainer>
+      </NodeShell>
     );
   },
   (prevProps, nextProps) => {
@@ -203,8 +163,11 @@ export const VideoInputNode = memo(
     return (
       prevData.uploadedVideo === nextData.uploadedVideo &&
       prevData.uploadedVideoUrl === nextData.uploadedVideoUrl &&
+      prevData.imageWidth === nextData.imageWidth &&
+      prevData.imageHeight === nextData.imageHeight &&
       prevProps.selected === nextProps.selected &&
-      prevProps.dragging === nextProps.dragging
+      prevProps.dragging === nextProps.dragging &&
+      prevProps.width === nextProps.width
     );
   }
 );

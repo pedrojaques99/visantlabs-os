@@ -5,6 +5,7 @@ import { AmbiencePresetModal } from '../AmbiencePresetModal';
 import { createUniversalPresetNode } from './shared/UniversalPresetNode';
 
 export const AmbienceNode = createUniversalPresetNode<AmbienceNodeData>({
+  nodeType: 'ambience',
   icon: Sunset,
   title: 'Ambience',
   defaultPresetId: 'studio',

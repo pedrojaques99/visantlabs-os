@@ -96,7 +96,6 @@ export const useCanvasNodeCreation = (
     addStrategyNode?: (pos?: { x: number; y: number }) => string | undefined;
     addTextNode?: (pos?: { x: number; y: number }, text?: string) => string | undefined;
     addMergeNode?: (pos?: { x: number; y: number }) => string | undefined;
-    addEditNode?: (pos?: { x: number; y: number }) => string | undefined;
     addImageNode?: (pos?: { x: number; y: number }) => string | undefined;
   }>({});
 
@@ -415,67 +414,6 @@ export const useCanvasNodeCreation = (
       return newNode.id;
     },
     [reactFlowInstance, nodes, edges, addToHistory, setNodes, handlersRef]
-  );
-
-  const addEditNode = useCallback(
-    (customPosition?: { x: number; y: number }): string | undefined => {
-      if (!reactFlowInstance) return;
-
-      const screenPos = customPosition || {
-        x: window.innerWidth / 2,
-        y: window.innerHeight / 2,
-      };
-
-      let position;
-      try {
-        position = reactFlowInstance.screenToFlowPosition(screenPos);
-        // Validate position
-        if (!position || isNaN(position.x) || isNaN(position.y)) {
-          position = { x: 0, y: 0 };
-        }
-      } catch (error) {
-        console.error('Error converting screen position to flow position:', error);
-        position = { x: 0, y: 0 };
-      }
-
-      addToHistory(nodes, edges);
-
-      const newNode: Node<FlowNodeData> = {
-        id: generateNodeId('edit'),
-        type: 'edit',
-        position,
-        draggable: true,
-        connectable: true,
-        selectable: true,
-        data: {
-          type: 'edit',
-          model: DEFAULT_MODEL,
-          resolution: '1K',
-          aspectRatio: DEFAULT_ASPECT_RATIO,
-          onApply: handlersRef.current?.handleEditApply || (() => Promise.resolve()),
-          onUpdateData: handlersRef.current?.handleEditNodeDataUpdate || (() => {}),
-          onGenerateSmartPrompt:
-            handlersRef.current?.handleEditNodeGenerateSmartPrompt || (() => Promise.resolve()),
-          onSuggestPrompts:
-            handlersRef.current?.handleEditNodeSuggestPrompts || (() => Promise.resolve()),
-          subscriptionStatus: subscriptionStatus,
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
-        } as EditNodeData,
-      };
-
-      setNodes((nds: Node<FlowNodeData>[]) => {
-        const newNodes = [...nds, newNode];
-        setTimeout(() => {
-          addToHistory(newNodes, edges);
-        }, 0);
-        return newNodes;
-      });
-
-      trackCanvasEvent('node_created', newNode.type, canvasId);
-      return newNode.id;
-    },
-    [reactFlowInstance, nodes, edges, addToHistory, setNodes, handlersRef, subscriptionStatus]
   );
 
   const addUpscaleNode = useCallback(
@@ -2434,7 +2372,6 @@ export const useCanvasNodeCreation = (
       addStrategyNode,
       addTextNode,
       addMergeNode,
-      addEditNode,
       addImageNode,
     };
   }, [
@@ -2443,7 +2380,6 @@ export const useCanvasNodeCreation = (
     addStrategyNode,
     addTextNode,
     addMergeNode,
-    addEditNode,
     addImageNode,
   ]);
 
@@ -2452,7 +2388,6 @@ export const useCanvasNodeCreation = (
     addPromptNode,
     addVideoNode,
     addBrandNode,
-    addEditNode,
     addUpscaleNode,
     addMockupNode,
     addAngleNode,

@@ -49,7 +49,7 @@ export const VariablesNode = memo(({ data, selected, id, dragging }: NodeProps<a
   );
 
   return (
-    <NodeContainer selected={selected} dragging={dragging} className="min-w-[260px]">
+    <NodeContainer selected={selected} dragging={dragging} minWidth={260}>
       {/* Header */}
       <div className="flex items-center gap-2 px-3 py-2 border-b border-border">
         <Braces size={13} className="text-foreground" />

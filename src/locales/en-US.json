@@ -2359,7 +2359,9 @@
       "before": "Right-click or press",
       "after": "to add nodes",
       "secondary": "Drag images here or use the bar on the left"
-    }
+    },
+    "exportSaved": "{count} files exported",
+    "exportSomeFailed": "{count} files could not be exported"
   },
   "canvasBottomToolbar": {
     "color": "Color",
@@ -2419,12 +2421,12 @@
       "strategy": "Strategy",
       "title": "Brand Core",
       "uploadHandlerNotReady": "Upload handler not ready. Please try again.",
-      "uploadLogo": "Upload Logo",
+      "uploadLogo": "Upload logo",
       "uploaded": "uploaded",
       "connected": "Connected",
       "fileConnected": "{type} connected",
       "styleReference": "Style reference",
-      "uploadIdentity": "Upload PDF or PNG",
+      "uploadIdentity": "Upload identity guide",
       "orConnectPdfOrImageNode": "Or connect a PDF or Image node (PNG)",
       "strategiesConnected": "{count} strategy node(s) connected",
       "connectStrategies": "Connect strategy nodes (optional)",
@@ -2449,7 +2451,12 @@
       "consolidatedStrategy": "Consolidated strategy",
       "generatingPrompts": "Generating prompts",
       "copyPrompt": "Copy prompt",
-      "fileUploadedSuccessfully": "{type} uploaded successfully"
+      "fileUploadedSuccessfully": "{type} uploaded successfully",
+      "logoHint": "The mark itself. The AI uses it as the visual reference for the symbol.",
+      "identityHint": "A brand manual or piece (PDF or image): colors, typography and tone around the logo.",
+      "analyzeNeedsLogo": "Add the logo to analyze",
+      "analyzeNeedsIdentity": "Add the identity guide to analyze",
+      "analyzeNeedsBoth": "Add the logo and the identity guide to analyze"
     },
     "brandNode": {
       "analysisFailed": "Analysis failed",
@@ -2474,7 +2481,9 @@
       "title": "Brand",
       "tone": "Tone:",
       "typography": "Typography",
-      "visualLanguage": "Visual Language"
+      "visualLanguage": "Visual Language",
+      "pickColor": "Pick color",
+      "removeColor": "Remove color"
     },
     "brandingProjectSelectModal": {
       "createNewProject": "Create New Project",
@@ -2565,7 +2574,10 @@
       "tagsSelected": "tags selected",
       "title": "Director",
       "analyze": "Analyze",
-      "generateMockup": "Generate Mockup"
+      "generateMockup": "Generate Mockup",
+      "needsImage": "Connect an image to start",
+      "needsSelection": "Pick at least one tag in the Director panel",
+      "activeMockups": "{count} in progress"
     },
     "drawingNode": {
       "drawing": "Drawing",
@@ -2591,8 +2603,8 @@
       "clearDescription": "Clear description",
       "collapse": "Collapse",
       "copyDescription": "Copy description",
-      "deleteMockup": "Delete Mockup",
-      "deleteMockupMessage": "Are you sure you want to delete this mockup? This action cannot be undone.",
+      "deleteMockup": "Remove from canvas",
+      "deleteMockupMessage": "Remove this image from the canvas? The saved mockup stays in your library, and Ctrl+Z brings the node back.",
       "describeImageWithAI": "Describe the image",
       "description": "Description",
       "descriptionCleared": "Description cleared",
@@ -2616,7 +2628,8 @@
       "failedToSaveImage": "Could not save the image. Try again.",
       "failedToFindCurrentNode": "Current node not found. Reload the canvas.",
       "invalidNodePosition": "Invalid node position",
-      "failedToCreateTextNode": "Could not create the text node. Try again."
+      "failedToCreateTextNode": "Could not create the text node. Try again.",
+      "uploadHint": "Drag or click · PNG, JPG or WebP up to 10 MB"
     },
     "logoNode": {
       "failedToProcessLogo": "Failed to process logo image",
@@ -2648,7 +2661,10 @@
       "inputImages": "Input Images",
       "promptPlaceholder": "Describe how to merge the images...",
       "result": "Merge result",
-      "title": "Merge"
+      "title": "Merge",
+      "needsPrompt": "Write a prompt first",
+      "imageInput": "Image",
+      "connectTwoHint": "Connect at least 2 images to merge them"
     },
     "mockupNode": {
       "add": "Add",
@@ -2687,7 +2703,8 @@
       "strategyDataFromBrandCore": "Strategy Data (from BrandCore)",
       "textDirectionFromBrandCore": "Text Direction (from BrandCore)",
       "title": "Mockup Preset",
-      "resultAlt": "Generation result"
+      "resultAlt": "Generation result",
+      "customTag": "(custom)"
     },
     "nodeContextMenu": {
       "duplicate": "Duplicate",
@@ -2707,7 +2724,10 @@
       "removeFromFavorites": "Remove from favorites",
       "saveToCollection": "Save to collection",
       "title": "Output",
-      "viewFullScreen": "View Full Screen"
+      "viewFullScreen": "View Full Screen",
+      "defaultPrompt": "Canvas output image",
+      "defaultLabel": "Canvas output",
+      "videoNotSupported": "Your browser can't play this video."
     },
     "pdfNode": {
       "pdfUploadedSuccessfully": "PDF uploaded successfully!",
@@ -2769,7 +2789,15 @@
       "title": "Prompt",
       "creditsRequired": "Credits required",
       "brandConnected": "Brand connected",
-      "selectModel": "Select Model"
+      "selectModel": "Select Model",
+      "moreRatios": "More ratios",
+      "brandLogoLabel": "Brand logo",
+      "brandAssetLabel": "Brand asset",
+      "brandAssetsActive": "Brand assets will be used in this generation",
+      "brandAssetsInactive": "Brand assets connected but turned off",
+      "brandLogoTag": "Logo",
+      "brandIdentityTag": "Identity",
+      "writePromptFirst": "Write a prompt to generate"
     },
     "shaderNode": {
       "connectImage": "Connect an image or video",
@@ -2780,7 +2808,34 @@
       "imageConnected": "Image connected",
       "title": "Shader effect",
       "readyToProcess": "Ready to process",
-      "openControls": "Open controls in side panel"
+      "openControls": "Open controls in side panel",
+      "sliders": {
+        "dotSize": "Dot size",
+        "angle": "Angle",
+        "contrast": "Contrast",
+        "spacing": "Spacing",
+        "ditherSize": "Dither size",
+        "offset": "Offset",
+        "bitDepth": "Bit depth",
+        "palette": "Palette",
+        "matrixSize": "Matrix size",
+        "bias": "Bias",
+        "charSize": "Character size",
+        "brightness": "Brightness",
+        "intensity": "Intensity",
+        "tapeWave": "Tape wave",
+        "tapeCrease": "Tape crease",
+        "switchingNoise": "Switching noise",
+        "bloom": "Bloom",
+        "acBeat": "AC beat"
+      },
+      "palettes": {
+        "monochrome": "Monochrome",
+        "gameboy": "Game Boy",
+        "crtAmber": "Amber CRT",
+        "crtGreen": "Green CRT",
+        "sepia": "Sepia"
+      }
     },
     "shared": {
       "imageDownloaded": "Image downloaded!",
@@ -2806,7 +2861,14 @@
       "typeValue": "Type a value",
       "dragToAdjust": "Drag to adjust",
       "selectResolution": "Select resolution",
-      "creditsCount": "{count} credits"
+      "creditsCount": "{count} credits",
+      "moreActions": "More actions",
+      "replaceMedia": "Replace",
+      "removeMedia": "Remove",
+      "duplicate": "Duplicate",
+      "delete": "Delete",
+      "brandLogoLabel": "Brand logo",
+      "brandAssetLabel": "Brand asset"
     },
     "strategyNode": {
       "analyze": "Analyze",
@@ -2856,7 +2918,8 @@
       "failedToGeneratePdf": "Failed to generate PDF",
       "failedToSaveStrategy": "Failed to save strategy",
       "failedToOpenProject": "Failed to open project",
-      "failedToAnalyze": "Failed to analyze"
+      "failedToAnalyze": "Failed to analyze",
+      "blockedRequires": "Needs first: {sections}"
     },
     "textNode": {
       "aiHint": "Click the diamond to rewrite the prompt",
@@ -2869,7 +2932,8 @@
       "improvingPrompt": "Improving prompt...",
       "placeholder": "Enter text here...",
       "promptImproved": "Prompt improved!",
-      "title": "Text"
+      "title": "Text",
+      "output": "Text"
     },
     "textureNode": {
       "title": "Texture Preset",
@@ -2934,7 +2998,11 @@
       "generateAudio": "Generate audio",
       "outputResolution": "Output: {value}",
       "free": "Free",
-      "strict": "Strict"
+      "strict": "Strict",
+      "needsPromptOrImage": "Write a prompt or connect an image first",
+      "hideOlderModels": "Hide older models",
+      "showOlderModels": "Show older models",
+      "cfgScale": "Prompt adherence (CFG)"
     },
     "savePromptModal": {
       "add": "Add",
@@ -3012,7 +3080,10 @@
         "angleSeries": "Subject for the angle variations",
         "mockupSeries": "Product for the mockup series",
         "imageChain": "What should come out of the visual analysis?",
-        "default": "Describe the effect"
+        "default": "Describe the effect",
+        "mergeCreative": "How should the images be combined?",
+        "paletteGenerate": "What should the extracted palette be used to create?",
+        "conditionalBranch": "What transformation are you after?"
       },
       "saveFailed": "Failed to save node",
       "savedToLibrary": "\"{name}\" saved to library",
@@ -3021,7 +3092,13 @@
       "saveToLibrary": "Save to library",
       "image": "Image",
       "imageN": "Image {n}",
-      "output": "Output"
+      "output": "Output",
+      "imageExpected": "Expects 1 image",
+      "imagesExpected": "Expects {n} images",
+      "prompt": "Prompt",
+      "promptsCount": "Prompts ({n})",
+      "promptPlaceholder": "Prompt…",
+      "promptNPlaceholder": "Prompt {n}…"
     },
     "studio3dNode": {
       "snapshotCaptured": "3D snapshot captured",
@@ -3138,7 +3215,16 @@
       "scale": "Scale",
       "rotation": "Rotation",
       "tileOn": "Tile: on",
-      "tileOff": "Tile: off"
+      "tileOff": "Tile: off",
+      "blend": {
+        "multiply": "Multiply",
+        "screen": "Screen",
+        "overlay": "Overlay",
+        "softLight": "Soft light",
+        "hardLight": "Hard light",
+        "burn": "Burn",
+        "dodge": "Dodge"
+      }
     },
     "feedback": {
       "remove": "Remove feedback",

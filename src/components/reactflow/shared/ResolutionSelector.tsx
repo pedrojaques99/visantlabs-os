@@ -6,7 +6,6 @@ import { cn } from '@/lib/utils';
 import { useTranslation } from '@/hooks/useTranslation';
 import { getCreditsRequired } from '@/utils/creditCalculator';
 import { Select } from '@/components/ui/select';
-import { NodeButton } from './node-button';
 
 const VIDEO_RESOLUTIONS: Resolution[] = ['720p', '1080p'];
 const IMAGE_RESOLUTIONS: Resolution[] = ['512px', '1K', '2K', '4K'];
@@ -22,6 +21,7 @@ interface ResolutionSelectorProps {
 }
 
 function renderResolutionButton(
+  t: (key: string, params?: Record<string, unknown>) => string,
   res: Resolution,
   value: Resolution,
   model: GeminiModel,
@@ -50,26 +50,28 @@ function renderResolutionButton(
   };
 
   return (
-    <NodeButton
-      variant="ghost"
+    <button
+      type="button"
       key={res}
+      aria-pressed={isSelected}
       onClick={handleClick}
       disabled={disabled}
       className={cn(
         compact
-          ? 'flex-1 flex items-center justify-center gap-1 h-11 px-2 text-xs font-mono transition-colors min-w-0'
-          : 'flex flex-col items-center justify-center gap-1 py-2 px-3 text-xs font-mono rounded-md transition-colors duration-200 border-node cursor-pointer',
+          ? 'nodrag nopan flex-1 flex items-center justify-center gap-1 h-9 min-w-[3rem] px-2 rounded-md border-node text-xs font-mono cursor-pointer transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)]'
+          : 'flex flex-col items-center justify-center gap-1 py-2 px-3 text-xs font-mono rounded-md transition-colors duration-[var(--dur-fast)] ease-[var(--ease-out)] border-node cursor-pointer',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
         isSelected
           ? 'bg-accent text-foreground border-neutral-600'
           : 'bg-neutral-800/30 text-neutral-500 border-neutral-700/30 hover:border-neutral-700 hover:text-neutral-200',
         disabled && 'opacity-50 cursor-not-allowed'
       )}
-      title={`${res} (${credits} credits)`}
+      title={`${res} (${t('canvasNodes.shared.creditsCount', { count: credits })})`}
       onMouseDown={onMouseDown}
     >
       <span className={compact ? 'text-2xs' : 'font-medium'}>{res}</span>
       {!compact && <span className="text-2xs text-neutral-500">{credits}c</span>}
-    </NodeButton>
+    </button>
   );
 }
 
@@ -94,9 +96,9 @@ export const ResolutionSelector: React.FC<ResolutionSelectorProps> = ({
 
   if (compact) {
     return (
-      <div className="flex flex-wrap gap-[var(--node-gap-sm)]">
+      <div className="flex min-w-0 flex-wrap gap-2">
         {resolutions.map((res) =>
-          renderResolutionButton(res, value, model, disabled, onChange, onModelChange, true)
+          renderResolutionButton(t, res, value, model, disabled, onChange, onModelChange, true)
         )}
       </div>
     );
@@ -118,7 +120,7 @@ export const ResolutionSelector: React.FC<ResolutionSelectorProps> = ({
       </div>
       <div className="hidden md:grid grid-cols-4 gap-2">
         {resolutions.map((res) =>
-          renderResolutionButton(res, value, model, disabled, onChange, onModelChange, false)
+          renderResolutionButton(t, res, value, model, disabled, onChange, onModelChange, false)
         )}
       </div>
     </>

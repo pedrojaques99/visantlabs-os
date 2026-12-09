@@ -99,7 +99,7 @@ export const CustomNode = memo(({ data, selected, id, dragging }: NodeProps<any>
   const handleTops = HANDLE_TOPS[inputHandleCount] ?? [];
 
   return (
-    <NodeContainer selected={selected} dragging={dragging} className="min-w-[360px]">
+    <NodeContainer selected={selected} dragging={dragging} minWidth={360}>
       <NodeHeader icon={IconComponent} title={definition.name} selected={selected} />
 
       {handleTops.map((top, i) => (
