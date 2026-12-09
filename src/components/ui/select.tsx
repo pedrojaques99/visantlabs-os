@@ -216,15 +216,13 @@ const Select = React.forwardRef<HTMLButtonElement, SelectProps>(
                 className={cn(
                   'px-2 py-1.5 cursor-pointer',
                   'text-2xs font-medium relative',
-                  'transition-[color,background-color,border-color,box-shadow,opacity,transform] duration-150',
-                  'flex items-center justify-start gap-2',
-                  'border-l-2 border-transparent',
+                  'transition-colors duration-150',
+                  'flex items-center justify-start gap-2 rounded-sm',
                   'text-muted-foreground',
-                  isFocused && 'bg-muted/60 border-ring text-foreground',
-                  isSelected && 'bg-accent text-foreground border-l border-ring',
-                  !isSelected &&
-                    !isFocused &&
-                    'hover:bg-accent hover:text-foreground hover:border-border-hover'
+                  // Selected = foreground text + the check at the end (two cues); focus = a quiet fill. No side stripe.
+                  isFocused && 'bg-muted/60 text-foreground',
+                  isSelected && 'text-foreground',
+                  !isSelected && !isFocused && 'hover:bg-muted/60 hover:text-foreground'
                 )}
               >
                 <div className="flex items-center gap-2 flex-1 min-w-0 pointer-events-none">
