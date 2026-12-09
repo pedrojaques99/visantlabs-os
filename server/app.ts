@@ -300,7 +300,13 @@ export function createApp() {
     legacyHeaders: false,
     skip: (req) => {
       // Skip rate limit for internal health checks if needed
-      return req.path.includes('/health');
+      if (req.path.includes('/health')) return true;
+      // Local dev from the same machine (screen sweeps, Playwright): one run opens 150 screens and
+      // used to lock the dev server out for 15 min. Never applies in production.
+      return (
+        process.env.NODE_ENV !== 'production' &&
+        ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.ip ?? '')
+      );
     },
   });
 
