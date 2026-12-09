@@ -308,7 +308,9 @@ export function createStableActions(getImpls: () => CanvasActionImpls): CanvasAc
       {
         get(_target, fn) {
           if (typeof fn !== 'string') return undefined;
-          const impl = (getImpls()[ns as keyof CanvasActionImpls] as Record<string, unknown> | undefined)?.[fn];
+          const impl = (
+            getImpls()[ns as keyof CanvasActionImpls] as Record<string, unknown> | undefined
+          )?.[fn];
           if (typeof impl !== 'function') return undefined;
           let delegate = delegates.get(fn);
           if (!delegate) {
@@ -330,7 +332,9 @@ export function createStableActions(getImpls: () => CanvasActionImpls): CanvasAc
         },
         has(_target, fn) {
           if (typeof fn !== 'string') return false;
-          const impl = (getImpls()[ns as keyof CanvasActionImpls] as Record<string, unknown> | undefined)?.[fn];
+          const impl = (
+            getImpls()[ns as keyof CanvasActionImpls] as Record<string, unknown> | undefined
+          )?.[fn];
           return typeof impl === 'function';
         },
       }
@@ -388,6 +392,8 @@ export const CanvasActionsProvider: React.FC<CanvasActionsProviderProps> = ({
   children,
 }) => (
   <CanvasActionsContext.Provider value={actions}>
-    <CanvasUserMockupsContext.Provider value={userMockups}>{children}</CanvasUserMockupsContext.Provider>
+    <CanvasUserMockupsContext.Provider value={userMockups}>
+      {children}
+    </CanvasUserMockupsContext.Provider>
   </CanvasActionsContext.Provider>
 );

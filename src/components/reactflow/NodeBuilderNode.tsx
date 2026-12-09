@@ -69,7 +69,8 @@ export const NodeBuilderNode = memo(({ data, selected, id, dragging }: NodeProps
 
   const handleSend = useCallback(async () => {
     const trimmedInput = input.trim();
-    if (!trimmedInput || isLoading || !!pendingDefinition || !actions.nodeBuilder.sendMessage) return;
+    if (!trimmedInput || isLoading || !!pendingDefinition || !actions.nodeBuilder.sendMessage)
+      return;
 
     setInput('');
     // Auto-reset height

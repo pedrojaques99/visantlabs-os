@@ -42,9 +42,28 @@ describe('canvas node registry', () => {
   it('keeps every node type found in saved projects renderable', () => {
     // Real usage (101 projects): legacy types must still render.
     const inSavedProjects = [
-      'output', 'prompt', 'image', 'mockup', 'video', 'text', 'chat', 'strategy', 'brand',
-      'brandCore', 'merge', 'luminance', 'director', 'ambience', 'angle', 'shader',
-      'brandBatch', 'texture', 'logo', 'videoInput', 'nodeBuilder', 'upscaleBicubic',
+      'output',
+      'prompt',
+      'image',
+      'mockup',
+      'video',
+      'text',
+      'chat',
+      'strategy',
+      'brand',
+      'brandCore',
+      'merge',
+      'luminance',
+      'director',
+      'ambience',
+      'angle',
+      'shader',
+      'brandBatch',
+      'texture',
+      'logo',
+      'videoInput',
+      'nodeBuilder',
+      'upscaleBicubic',
     ];
     const nodeTypeKeys = readNodeTypesKeys();
     for (const type of inSavedProjects) expect(nodeTypeKeys).toContain(type);
@@ -61,7 +80,9 @@ describe('canvas node registry', () => {
     const hidden = REGISTRY_ITEMS.filter(
       (i) => i.visibility === 'legacy' || i.visibility === 'system'
     ).map((i) => i.type);
-    expect(hidden).toEqual(expect.arrayContaining(['angle', 'texture', 'ambience', 'luminance', 'brand', 'output']));
+    expect(hidden).toEqual(
+      expect.arrayContaining(['angle', 'texture', 'ambience', 'luminance', 'brand', 'output'])
+    );
     const menuTypes = getMenuItems(true).map((i) => i.type);
     const railTypes = getRailItems(true).map((i) => i.type);
     for (const type of hidden) {
@@ -94,7 +115,9 @@ describe('canvas node registry', () => {
   });
 
   it('export-all reads image and video results of exportable types only', () => {
-    expect(getExportableMedia({ type: 'video', data: { resultVideoUrl: 'https://x/v.mp4' } })).toEqual({
+    expect(
+      getExportableMedia({ type: 'video', data: { resultVideoUrl: 'https://x/v.mp4' } })
+    ).toEqual({
       url: 'https://x/v.mp4',
       kind: 'video',
     });
@@ -103,7 +126,9 @@ describe('canvas node registry', () => {
       kind: 'image',
     });
     // Inputs are not results.
-    expect(getExportableMedia({ type: 'image', data: { resultImageUrl: 'https://x/i.png' } })).toBeNull();
+    expect(
+      getExportableMedia({ type: 'image', data: { resultImageUrl: 'https://x/i.png' } })
+    ).toBeNull();
     expect(getExportableMedia({ type: 'mockup', data: {} })).toBeNull();
   });
 

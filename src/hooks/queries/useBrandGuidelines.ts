@@ -201,9 +201,9 @@ export function useBrandGuidelineView({ id, slug }: { id?: string; slug?: string
     staleTime: 30_000,
   });
 
-  const error = (id ? detailQuery.error : publicQuery.error || detailQuery.error) as
-    | HttpError
-    | null;
+  const error = (
+    id ? detailQuery.error : publicQuery.error || detailQuery.error
+  ) as HttpError | null;
   return {
     guideline: detailQuery.data ?? null,
     canEdit: id ? !!detailQuery.data : !!publicQuery.data?.canEdit,

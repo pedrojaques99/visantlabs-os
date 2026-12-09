@@ -1,8 +1,5 @@
 import React, { useRef, useState, useCallback, memo, useEffect, useMemo } from 'react';
-import {
-  useCanvasActions,
-  useCanvasUserMockups,
-} from '@/components/canvas/CanvasActionsContext';
+import { useCanvasActions, useCanvasUserMockups } from '@/components/canvas/CanvasActionsContext';
 import { type NodeProps, useReactFlow, useStore, useNodesData } from '@xyflow/react';
 import { Maximize2 } from '@/lib/ui/icons';
 import type { OutputNodeData, FlowNodeData } from '@/types/reactFlow';

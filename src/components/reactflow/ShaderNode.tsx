@@ -2,14 +2,7 @@ import React, { useEffect, memo, useRef, useCallback, useState } from 'react';
 import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
 import { type NodeProps, type Node } from '@xyflow/react';
 import { useParams } from 'react-router-dom';
-import {
-  Download,
-  Maximize2,
-  Image as ImageIcon,
-  PanelRight,
-  Copy,
-  Trash2,
-} from '@/lib/ui/icons';
+import { Download, Maximize2, Image as ImageIcon, PanelRight, Copy, Trash2 } from '@/lib/ui/icons';
 import { openCanvasSidePanel } from '@/components/canvas/sidePanelEvents';
 import { GlitchLoader } from '@/components/ui/GlitchLoader';
 import { NodeHeaderIconButton } from './shared/node-header';
@@ -206,7 +199,6 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
   // Handle file upload (image or video)
   const handleFileUpload = useCallback(
     async (file: File) => {
-
       const isImage = file.type.startsWith('image/');
       const isVideo = file.type.startsWith('video/');
 
@@ -483,7 +475,13 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
 
   const menu: NodeMenuItem[] = [
     ...(actions.node.duplicate
-      ? [{ label: t('canvasNodes.shared.duplicate'), icon: Copy, onSelect: () => actions.node.duplicate?.(id) }]
+      ? [
+          {
+            label: t('canvasNodes.shared.duplicate'),
+            icon: Copy,
+            onSelect: () => actions.node.duplicate?.(id),
+          },
+        ]
       : []),
     ...(actions.node.remove
       ? [
@@ -925,7 +923,9 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                                     step: 0.01,
                                     onChange: (value: number) => {
                                       if (actions.shader.updateData) {
-                                        actions.shader.updateData(id, { tapeCreaseIntensity: value });
+                                        actions.shader.updateData(id, {
+                                          tapeCreaseIntensity: value,
+                                        });
                                       }
                                     },
                                     formatValue: (value: number) => value.toFixed(2),
@@ -938,7 +938,9 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                                     step: 0.01,
                                     onChange: (value: number) => {
                                       if (actions.shader.updateData) {
-                                        actions.shader.updateData(id, { switchingNoiseIntensity: value });
+                                        actions.shader.updateData(id, {
+                                          switchingNoiseIntensity: value,
+                                        });
                                       }
                                     },
                                     formatValue: (value: number) => value.toFixed(2),

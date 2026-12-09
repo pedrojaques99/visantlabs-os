@@ -316,7 +316,10 @@ export const CanvasHeader: React.FC<CanvasHeaderProps> = ({ onBack, onSettingsCl
               </DropdownMenuTrigger>
             </Tooltip>
             <DropdownMenuContent align="end" className="w-52 z-[60]">
-              <DropdownMenuItem onSelect={() => onExportImagesRequest?.()} className="gap-2 text-xs">
+              <DropdownMenuItem
+                onSelect={() => onExportImagesRequest?.()}
+                className="gap-2 text-xs"
+              >
                 <Download size={12} className="text-muted-foreground" />
                 {t('canvas.downloadMenu.exportImages')}
               </DropdownMenuItem>

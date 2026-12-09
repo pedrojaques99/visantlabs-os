@@ -63,7 +63,8 @@ export const FitText: React.FC<FitTextProps> = ({
   // OUTSIDE the line box, and `overflow: hidden` sliced them off ("bright
   // ideas." lost its g/d tails). Reserve the overhang as bottom padding — in
   // em, so the binary search above measures it (scrollHeight includes padding).
-  const descenderPad = lineHeight < 1.2 ? `${((1.2 - lineHeight) / 2 + 0.06).toFixed(2)}em` : undefined;
+  const descenderPad =
+    lineHeight < 1.2 ? `${((1.2 - lineHeight) / 2 + 0.06).toFixed(2)}em` : undefined;
 
   return (
     <div

@@ -94,7 +94,13 @@ export const UpscaleNode: React.FC<NodeProps<Node<UpscaleNodeData>>> = memo(
 
     const menu: NodeMenuItem[] = [
       ...(actions.node.duplicate
-        ? [{ label: t('canvasNodes.shared.duplicate'), icon: Copy, onSelect: () => actions.node.duplicate?.(id) }]
+        ? [
+            {
+              label: t('canvasNodes.shared.duplicate'),
+              icon: Copy,
+              onSelect: () => actions.node.duplicate?.(id),
+            },
+          ]
         : []),
       ...(actions.node.remove
         ? [
@@ -153,7 +159,9 @@ export const UpscaleNode: React.FC<NodeProps<Node<UpscaleNodeData>>> = memo(
         />
 
         {!hasConnectedImage && (
-          <p className="text-xs text-neutral-500">{t('canvasNodes.upscaleNode.connectImageNode')}</p>
+          <p className="text-xs text-neutral-500">
+            {t('canvasNodes.upscaleNode.connectImageNode')}
+          </p>
         )}
 
         {/* Resolution Selector */}
@@ -165,7 +173,9 @@ export const UpscaleNode: React.FC<NodeProps<Node<UpscaleNodeData>>> = memo(
           <NodeLabel>{t('canvasNodes.upscaleNode.targetResolution')}</NodeLabel>
           <Select
             value={targetResolution}
-            onChange={(value) => actions.upscale.updateData?.(id, { targetResolution: value as Resolution })}
+            onChange={(value) =>
+              actions.upscale.updateData?.(id, { targetResolution: value as Resolution })
+            }
             options={[
               { value: '2K', label: '2K' },
               { value: '4K', label: '4K' },

@@ -2,8 +2,10 @@ import React, { useLayoutEffect, useRef } from 'react';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 
-export interface PromptFieldProps
-  extends Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'onChange' | 'onSubmit'> {
+export interface PromptFieldProps extends Omit<
+  React.TextareaHTMLAttributes<HTMLTextAreaElement>,
+  'onChange' | 'onSubmit'
+> {
   value: string;
   onChange: (value: string) => void;
   /** Enter submits (Shift+Enter = new line). Omit to keep Enter as a plain new line. */

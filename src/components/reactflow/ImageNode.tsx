@@ -1,8 +1,5 @@
 import React, { useRef, useState, useCallback, memo, useEffect } from 'react';
-import {
-  useCanvasActions,
-  useCanvasUserMockups,
-} from '@/components/canvas/CanvasActionsContext';
+import { useCanvasActions, useCanvasUserMockups } from '@/components/canvas/CanvasActionsContext';
 import { type NodeProps, useReactFlow, useStore } from '@xyflow/react';
 import { Upload, Copy, X } from '@/lib/ui/icons';
 import type { ImageNodeData } from '@/types/reactFlow';
@@ -140,7 +137,10 @@ export const ImageNode = memo(({ data, selected, id, dragging, width }: NodeProp
 
     const { naturalWidth, naturalHeight } = img;
     if (naturalWidth > 0 && naturalHeight > 0) {
-      actions.image.updateData?.(String(id), { imageWidth: naturalWidth, imageHeight: naturalHeight });
+      actions.image.updateData?.(String(id), {
+        imageWidth: naturalWidth,
+        imageHeight: naturalHeight,
+      });
     }
   }, [imageUrl, id, nodeData]);
 

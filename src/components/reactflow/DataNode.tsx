@@ -164,7 +164,6 @@ export const DataNode = memo(({ data, selected, id, dragging }: NodeProps<any>) 
         </>
       )}
 
-
       {/* Output handle */}
       <Handle
         type="source"

@@ -624,12 +624,7 @@ export const BrandGuidelinesPage: React.FC = () => {
   // as the public page, with owner advanced edit). Replaces the old duplicated admin
   // editor shell. Wizard still mounts here for creation; the unified view handles edit.
   if (selectedId && !isWizardOpen) {
-    return (
-      <PublicBrandGuideline
-        idOverride={selectedId}
-        onBack={() => setSearchParams({})}
-      />
-    );
+    return <PublicBrandGuideline idOverride={selectedId} onBack={() => setSearchParams({})} />;
   }
 
   return (

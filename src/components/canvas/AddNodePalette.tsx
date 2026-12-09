@@ -215,9 +215,7 @@ export const AddNodePalette: React.FC<AddNodePaletteProps> = ({
                     <Icon size={14} className="shrink-0" />
                     <span className="flex min-w-0 flex-col">
                       <span className="truncate font-medium text-foreground">{label}</span>
-                      <span className="truncate text-2xs text-muted-foreground">
-                        {description}
-                      </span>
+                      <span className="truncate text-2xs text-muted-foreground">{description}</span>
                     </span>
                     <Hint shortcut={item.shortcut} />
                   </Command.Item>

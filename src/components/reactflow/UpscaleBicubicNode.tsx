@@ -1,17 +1,7 @@
 import React, { useEffect, memo, useRef, useCallback, useState } from 'react';
-import {
-  useCanvasActions,
-  useCanvasUserMockups,
-} from '@/components/canvas/CanvasActionsContext';
+import { useCanvasActions, useCanvasUserMockups } from '@/components/canvas/CanvasActionsContext';
 import { type NodeProps, type Node, NodeResizer, useReactFlow } from '@xyflow/react';
-import {
-  Maximize2,
-  Download,
-  Trash2,
-  Palette,
-  FileText,
-  Heart,
-} from '@/lib/ui/icons';
+import { Maximize2, Download, Trash2, Palette, FileText, Heart } from '@/lib/ui/icons';
 import { NodeHeader } from './shared/node-header';
 import { GlitchLoader } from '@/components/ui/GlitchLoader';
 import type { UpscaleBicubicNodeData } from '@/types/reactFlow';
@@ -142,7 +132,15 @@ export const UpscaleBicubicNode: React.FC<NodeProps<Node<UpscaleBicubicNodeData>
       } finally {
         setIsSaving(false);
       }
-    }, [resultImageUrl, isSaving, savedMockupId, handleToggleLike, actions.upscaleBicubic.updateData, id, t]);
+    }, [
+      resultImageUrl,
+      isSaving,
+      savedMockupId,
+      handleToggleLike,
+      actions.upscaleBicubic.updateData,
+      id,
+      t,
+    ]);
 
     const handleView = useCallback(() => {
       if (resultImageUrl && actions.output.view) {
@@ -219,9 +217,12 @@ export const UpscaleBicubicNode: React.FC<NodeProps<Node<UpscaleBicubicNodeData>
     // Sharpening: the row moves at once; the node data (which re-renders the result)
     // gets the LAST value once the slider rests for 250ms.
     const sharpeningCommitRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-    useEffect(() => () => {
-      if (sharpeningCommitRef.current) clearTimeout(sharpeningCommitRef.current);
-    }, []);
+    useEffect(
+      () => () => {
+        if (sharpeningCommitRef.current) clearTimeout(sharpeningCommitRef.current);
+      },
+      []
+    );
     const handleSharpeningChange = useCallback(
       (value: number) => {
         setLocalSharpening(value);
@@ -329,7 +330,6 @@ export const UpscaleBicubicNode: React.FC<NodeProps<Node<UpscaleBicubicNodeData>
     // Handle image upload
     const handleImageUpload = useCallback(
       async (file: File) => {
-
         const error = validateFile(file, 'image');
         if (error) {
           toast.error(error);

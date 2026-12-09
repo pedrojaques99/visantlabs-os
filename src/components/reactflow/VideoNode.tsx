@@ -434,9 +434,10 @@ export const VideoNode = memo(
     const isGenerateDisabled =
       isLoading || (!prompt && !connectedText && !nodeData.connectedImage1);
 
-    const generateDisabledReason = !prompt && !connectedText && !nodeData.connectedImage1
-      ? t('canvasNodes.videoNode.needsPromptOrImage')
-      : undefined;
+    const generateDisabledReason =
+      !prompt && !connectedText && !nodeData.connectedImage1
+        ? t('canvasNodes.videoNode.needsPromptOrImage')
+        : undefined;
 
     const menu: NodeMenuItem[] = [
       ...(actions.node.duplicate

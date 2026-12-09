@@ -319,7 +319,6 @@ export const ChatNode = memo(({ data, selected, id, dragging, width }: NodeProps
           )}
         </div>
       </div>
-
     </NodeShell>
   );
 });

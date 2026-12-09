@@ -150,7 +150,6 @@ describe('contrast utilities', () => {
 
 // ── Hero ink on an all-near-black palette + readableInk (audit §4) ──────────────
 
-
 /** `fg` at `alpha` over `bg` — what `text-[var(--brand-text)]/60` paints. */
 function mix(fg: string, bg: string, alpha: number): string {
   const p = (h: string) => {
@@ -160,7 +159,13 @@ function mix(fg: string, bg: string, alpha: number): string {
   const [a, b] = [p(fg), p(bg)];
   return (
     '#' +
-    a.map((v, i) => Math.round(v * alpha + b[i] * (1 - alpha)).toString(16).padStart(2, '0')).join('')
+    a
+      .map((v, i) =>
+        Math.round(v * alpha + b[i] * (1 - alpha))
+          .toString(16)
+          .padStart(2, '0')
+      )
+      .join('')
   );
 }
 

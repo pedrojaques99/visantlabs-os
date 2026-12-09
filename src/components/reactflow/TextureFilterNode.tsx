@@ -151,7 +151,9 @@ const TextureFilterNodeComponent: React.FC<NodeProps<Node<TextureFilterNodeData>
         title={t('canvasNodes.textureFilterNode.title')}
         selected={selected}
         isBrandActive={data.isBrandActive}
-        onToggleBrand={(active) => actions.textureFilter.updateData?.(id, { isBrandActive: active })}
+        onToggleBrand={(active) =>
+          actions.textureFilter.updateData?.(id, { isBrandActive: active })
+        }
       />
 
       {/* Empty state */}
@@ -234,7 +236,7 @@ const TextureFilterNodeComponent: React.FC<NodeProps<Node<TextureFilterNodeData>
           {/* Blend mode chips */}
           <div className="flex flex-wrap gap-1">
             <button
-                type="button"
+              type="button"
               onClick={() => updateSetting('maskMode', !maskMode)}
               className={cn(
                 'nodrag cursor-pointer px-2 py-0.5 rounded text-2xs border-node transition-colors duration-[var(--dur-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
@@ -248,7 +250,7 @@ const TextureFilterNodeComponent: React.FC<NodeProps<Node<TextureFilterNodeData>
             {!maskMode &&
               BLEND_MODES.map((m) => (
                 <button
-                type="button"
+                  type="button"
                   key={m.id}
                   onClick={() => updateSetting('blendMode', m.id)}
                   className={cn(
@@ -291,7 +293,7 @@ const TextureFilterNodeComponent: React.FC<NodeProps<Node<TextureFilterNodeData>
 
           {/* Tile toggle */}
           <button
-                type="button"
+            type="button"
             onClick={() => updateSetting('tileMode', !tileMode)}
             className={cn(
               'nodrag cursor-pointer w-full px-2 py-1 rounded text-2xs border-node transition-colors duration-[var(--dur-fast)] text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',

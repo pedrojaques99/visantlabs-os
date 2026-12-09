@@ -513,9 +513,9 @@ export type DroppableNodeType = {
 
 export type RegistryItem = NodeRegistryEntry & { type: RegistryKey };
 
-export const REGISTRY_ITEMS: RegistryItem[] = (
-  Object.keys(NODE_REGISTRY) as RegistryKey[]
-).map((type) => ({ type, ...(NODE_REGISTRY[type] as NodeRegistryEntry) }));
+export const REGISTRY_ITEMS: RegistryItem[] = (Object.keys(NODE_REGISTRY) as RegistryKey[]).map(
+  (type) => ({ type, ...(NODE_REGISTRY[type] as NodeRegistryEntry) })
+);
 
 export const CATEGORY_ORDER: NodeCategory[] = [
   'generate',
@@ -533,16 +533,13 @@ export const isInMenus = (item: NodeRegistryEntry) =>
 export const getMenuItems = (hasPremium: boolean): RegistryItem[] =>
   CATEGORY_ORDER.flatMap((category) =>
     REGISTRY_ITEMS.filter(
-      (item) =>
-        item.category === category && isInMenus(item) && (hasPremium || !item.premium)
+      (item) => item.category === category && isInMenus(item) && (hasPremium || !item.premium)
     )
   );
 
 /** Entries pinned to the left rail. */
 export const getRailItems = (hasPremium: boolean): RegistryItem[] =>
-  REGISTRY_ITEMS.filter(
-    (item) => item.visibility === 'primary' && (hasPremium || !item.premium)
-  );
+  REGISTRY_ITEMS.filter((item) => item.visibility === 'primary' && (hasPremium || !item.premium));
 
 export const DROPPABLE_TYPES = REGISTRY_ITEMS.filter((item) => item.droppable).map(
   (item) => item.type

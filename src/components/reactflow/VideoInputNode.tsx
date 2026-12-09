@@ -51,7 +51,10 @@ export const VideoInputNode = memo(
 
     const handleVideoRemove = () => {
       if (actions.videoInput.updateData) {
-        actions.videoInput.updateData(id, { uploadedVideo: undefined, uploadedVideoUrl: undefined });
+        actions.videoInput.updateData(id, {
+          uploadedVideo: undefined,
+          uploadedVideoUrl: undefined,
+        });
       }
       setUploadedVideo(undefined);
     };

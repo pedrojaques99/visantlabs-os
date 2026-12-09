@@ -172,7 +172,9 @@ describe('PUT /api/brand-guidelines/:id', () => {
     const { user: editor, token } = await seedUser();
     const { guideline } = await createBrandGuideline({ userId: owner.id, canEdit: [editor.id] });
 
-    const res = await (await request())
+    const res = await (
+      await request()
+    )
       .put(`${BASE}/${guideline._id}`)
       .set('Authorization', bearer(token))
       .send({ identity: { name: 'Edited by collaborator' } });
@@ -186,7 +188,9 @@ describe('PUT /api/brand-guidelines/:id', () => {
     const { user: editor, token } = await seedUser();
     const { guideline } = await createBrandGuideline({ userId: owner.id, canEdit: [editor.id] });
 
-    const res = await (await request())
+    const res = await (
+      await request()
+    )
       .put(`${BASE}/${guideline._id}`)
       .set('Authorization', bearer(token))
       .send({ isPublic: true, canEdit: [], identity: { name: 'X' } });
@@ -201,7 +205,9 @@ describe('PUT /api/brand-guidelines/:id', () => {
     const { user: viewer, token } = await seedUser();
     const { guideline } = await createBrandGuideline({ userId: owner.id, canView: [viewer.id] });
 
-    const res = await (await request())
+    const res = await (
+      await request()
+    )
       .put(`${BASE}/${guideline._id}`)
       .set('Authorization', bearer(token))
       .send({ identity: { name: 'Nope' } });
@@ -237,7 +243,9 @@ describe('PUT /api/brand-guidelines/:id', () => {
       1
     );
 
-    await (await request())
+    await (
+      await request()
+    )
       .put(`${BASE}/${guideline._id}`)
       .set('Authorization', bearer(token))
       .send({ identity: { name: 'Final' }, changeNote: 'Manual save' });

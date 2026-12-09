@@ -216,9 +216,7 @@ export function chapterHasData(id: ChapterId, g: BrandGuideline): boolean {
     }
     case 'imagery':
       return (
-        sectionHasData('media', g) ||
-        !!g.guidelines?.imagery ||
-        sectionHasData('graphicSystem', g)
+        sectionHasData('media', g) || !!g.guidelines?.imagery || sectionHasData('graphicSystem', g)
       );
     case 'applications':
       return !!(g.colors?.length || (g.logos || []).some((l) => l.url) || g.identity?.name);
