@@ -18,7 +18,7 @@ interface SeedControlProps {
 
 /**
  * Compact seed control for generation nodes.
- * Shows a numeric input + randomize (🎲) + lock (🔒) + copy.
+ * Shows a numeric input + randomize + lock + copy.
  * Clean, inline, follows node design system.
  */
 export const SeedControl: React.FC<SeedControlProps> = ({
@@ -80,7 +80,7 @@ export const SeedControl: React.FC<SeedControlProps> = ({
   }, [seedLocked, seed, onSeedLockedChange, onSeedChange]);
 
   return (
-    <div className={cn('space-y-1.5', className)}>
+    <div className={cn('min-w-0 space-y-1.5', className)}>
       <NodeLabel className="mb-1 text-2xs">{t('canvasNodes.seed.label')}</NodeLabel>
       <div className="flex items-center gap-1.5">
         {/* Seed Input */}
@@ -94,7 +94,7 @@ export const SeedControl: React.FC<SeedControlProps> = ({
           disabled={disabled}
           className={cn(
             'flex-1 min-w-0 h-7 px-2 rounded-md text-xs font-mono bg-neutral-900/60 border-node border-neutral-700/40 text-neutral-300',
-            'placeholder:text-neutral-600 focus:border-neutral-600 focus:outline-none transition-colors',
+            'placeholder:font-sans placeholder:text-neutral-600 focus:border-neutral-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors',
             'nodrag nopan',
             disabled && 'opacity-50 cursor-not-allowed'
           )}
@@ -108,7 +108,7 @@ export const SeedControl: React.FC<SeedControlProps> = ({
             aria-label={t('canvasNodes.seed.randomize')}
             disabled={disabled}
             className={cn(
-              'shrink-0 h-7 w-7 flex items-center justify-center rounded-md',
+              'shrink-0 h-7 w-7 flex cursor-pointer items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               'bg-neutral-900/60 border-node border-neutral-700/40 text-neutral-500',
               'hover:text-neutral-300 hover:border-neutral-600 transition-colors',
               'nodrag nopan',
@@ -128,7 +128,7 @@ export const SeedControl: React.FC<SeedControlProps> = ({
             aria-pressed={seedLocked}
             disabled={disabled}
             className={cn(
-              'shrink-0 h-7 w-7 flex items-center justify-center rounded-md transition-colors nodrag nopan',
+              'shrink-0 h-7 w-7 flex cursor-pointer items-center justify-center rounded-md transition-colors nodrag nopan focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               seedLocked
                 ? 'bg-accent border-node border-neutral-800 text-foreground'
                 : 'bg-neutral-900/60 border-node border-neutral-700/40 text-neutral-500 hover:text-neutral-300 hover:border-neutral-600',
@@ -148,7 +148,7 @@ export const SeedControl: React.FC<SeedControlProps> = ({
               aria-label={t('canvasNodes.seed.copy')}
               disabled={disabled}
               className={cn(
-                'shrink-0 h-7 w-7 flex items-center justify-center rounded-md',
+                'shrink-0 h-7 w-7 flex cursor-pointer items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 'bg-neutral-900/60 border-node border-neutral-700/40 text-neutral-500',
                 'hover:text-neutral-300 hover:border-neutral-600 transition-colors',
                 'nodrag nopan',

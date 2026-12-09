@@ -2130,7 +2130,10 @@
     "shared": {
       "project_not_found": "Project not found",
       "shared_canvas": "Shared Canvas",
-      "failed_to_load_shared_project": "Could not load the shared project."
+      "failed_to_load_shared_project": "Could not load the shared project.",
+      "home": "Home",
+      "not_found_description": "This project does not exist or is no longer shared.",
+      "go_home": "Go home"
     },
     "brand_asset_added_to_canvas": "Brand asset added to the canvas",
     "import_failed": "Import failed: {error}",
@@ -2344,7 +2347,21 @@
       "curatedReferences": "Curated references",
       "clearFilters": "Clear",
       "closeFilter": "Close filter"
-    }
+    },
+    "saveSkipped": "Not saved yet: the canvas is still loading or another save is running. It will save automatically.",
+    "downloadMenu": {
+      "exportImages": "Export images…",
+      "exportAllPng": "Export all (PNG)",
+      "exportJson": "Export as JSON",
+      "importJson": "Import from JSON"
+    },
+    "emptyHint": {
+      "before": "Right-click or press",
+      "after": "to add nodes",
+      "secondary": "Drag images here or use the bar on the left"
+    },
+    "exportSaved": "{count} files exported",
+    "exportSomeFailed": "{count} files could not be exported"
   },
   "canvasBottomToolbar": {
     "color": "Color",
@@ -2404,12 +2421,12 @@
       "strategy": "Strategy",
       "title": "Brand Core",
       "uploadHandlerNotReady": "Upload handler not ready. Please try again.",
-      "uploadLogo": "Upload Logo",
+      "uploadLogo": "Upload logo",
       "uploaded": "uploaded",
       "connected": "Connected",
       "fileConnected": "{type} connected",
       "styleReference": "Style reference",
-      "uploadIdentity": "Upload PDF or PNG",
+      "uploadIdentity": "Upload identity guide",
       "orConnectPdfOrImageNode": "Or connect a PDF or Image node (PNG)",
       "strategiesConnected": "{count} strategy node(s) connected",
       "connectStrategies": "Connect strategy nodes (optional)",
@@ -2434,7 +2451,12 @@
       "consolidatedStrategy": "Consolidated strategy",
       "generatingPrompts": "Generating prompts",
       "copyPrompt": "Copy prompt",
-      "fileUploadedSuccessfully": "{type} uploaded successfully"
+      "fileUploadedSuccessfully": "{type} uploaded successfully",
+      "logoHint": "The mark itself. The AI uses it as the visual reference for the symbol.",
+      "identityHint": "A brand manual or piece (PDF or image): colors, typography and tone around the logo.",
+      "analyzeNeedsLogo": "Add the logo to analyze",
+      "analyzeNeedsIdentity": "Add the identity guide to analyze",
+      "analyzeNeedsBoth": "Add the logo and the identity guide to analyze"
     },
     "brandNode": {
       "analysisFailed": "Analysis failed",
@@ -2459,7 +2481,9 @@
       "title": "Brand",
       "tone": "Tone:",
       "typography": "Typography",
-      "visualLanguage": "Visual Language"
+      "visualLanguage": "Visual Language",
+      "pickColor": "Pick color",
+      "removeColor": "Remove color"
     },
     "brandingProjectSelectModal": {
       "createNewProject": "Create New Project",
@@ -2550,7 +2574,10 @@
       "tagsSelected": "tags selected",
       "title": "Director",
       "analyze": "Analyze",
-      "generateMockup": "Generate Mockup"
+      "generateMockup": "Generate Mockup",
+      "needsImage": "Connect an image to start",
+      "needsSelection": "Pick at least one tag in the Director panel",
+      "activeMockups": "{count} in progress"
     },
     "drawingNode": {
       "drawing": "Drawing",
@@ -2576,8 +2603,8 @@
       "clearDescription": "Clear description",
       "collapse": "Collapse",
       "copyDescription": "Copy description",
-      "deleteMockup": "Delete Mockup",
-      "deleteMockupMessage": "Are you sure you want to delete this mockup? This action cannot be undone.",
+      "deleteMockup": "Remove from canvas",
+      "deleteMockupMessage": "Remove this image from the canvas? The saved mockup stays in your library, and Ctrl+Z brings the node back.",
       "describeImageWithAI": "Describe the image",
       "description": "Description",
       "descriptionCleared": "Description cleared",
@@ -2601,7 +2628,8 @@
       "failedToSaveImage": "Could not save the image. Try again.",
       "failedToFindCurrentNode": "Current node not found. Reload the canvas.",
       "invalidNodePosition": "Invalid node position",
-      "failedToCreateTextNode": "Could not create the text node. Try again."
+      "failedToCreateTextNode": "Could not create the text node. Try again.",
+      "uploadHint": "Drag or click · PNG, JPG or WebP up to 10 MB"
     },
     "logoNode": {
       "failedToProcessLogo": "Failed to process logo image",
@@ -2633,7 +2661,10 @@
       "inputImages": "Input Images",
       "promptPlaceholder": "Describe how to merge the images...",
       "result": "Merge result",
-      "title": "Merge"
+      "title": "Merge",
+      "needsPrompt": "Write a prompt first",
+      "imageInput": "Image",
+      "connectTwoHint": "Connect at least 2 images to merge them"
     },
     "mockupNode": {
       "add": "Add",
@@ -2672,7 +2703,8 @@
       "strategyDataFromBrandCore": "Strategy Data (from BrandCore)",
       "textDirectionFromBrandCore": "Text Direction (from BrandCore)",
       "title": "Mockup Preset",
-      "resultAlt": "Generation result"
+      "resultAlt": "Generation result",
+      "customTag": "(custom)"
     },
     "nodeContextMenu": {
       "duplicate": "Duplicate",
@@ -2692,7 +2724,10 @@
       "removeFromFavorites": "Remove from favorites",
       "saveToCollection": "Save to collection",
       "title": "Output",
-      "viewFullScreen": "View Full Screen"
+      "viewFullScreen": "View Full Screen",
+      "defaultPrompt": "Canvas output image",
+      "defaultLabel": "Canvas output",
+      "videoNotSupported": "Your browser can't play this video."
     },
     "pdfNode": {
       "pdfUploadedSuccessfully": "PDF uploaded successfully!",
@@ -2754,7 +2789,15 @@
       "title": "Prompt",
       "creditsRequired": "Credits required",
       "brandConnected": "Brand connected",
-      "selectModel": "Select Model"
+      "selectModel": "Select Model",
+      "moreRatios": "More ratios",
+      "brandLogoLabel": "Brand logo",
+      "brandAssetLabel": "Brand asset",
+      "brandAssetsActive": "Brand assets will be used in this generation",
+      "brandAssetsInactive": "Brand assets connected but turned off",
+      "brandLogoTag": "Logo",
+      "brandIdentityTag": "Identity",
+      "writePromptFirst": "Write a prompt to generate"
     },
     "shaderNode": {
       "connectImage": "Connect an image or video",
@@ -2764,7 +2807,35 @@
       "applyingShader": "Applying shader…",
       "imageConnected": "Image connected",
       "title": "Shader effect",
-      "readyToProcess": "Ready to process"
+      "readyToProcess": "Ready to process",
+      "openControls": "Open controls in side panel",
+      "sliders": {
+        "dotSize": "Dot size",
+        "angle": "Angle",
+        "contrast": "Contrast",
+        "spacing": "Spacing",
+        "ditherSize": "Dither size",
+        "offset": "Offset",
+        "bitDepth": "Bit depth",
+        "palette": "Palette",
+        "matrixSize": "Matrix size",
+        "bias": "Bias",
+        "charSize": "Character size",
+        "brightness": "Brightness",
+        "intensity": "Intensity",
+        "tapeWave": "Tape wave",
+        "tapeCrease": "Tape crease",
+        "switchingNoise": "Switching noise",
+        "bloom": "Bloom",
+        "acBeat": "AC beat"
+      },
+      "palettes": {
+        "monochrome": "Monochrome",
+        "gameboy": "Game Boy",
+        "crtAmber": "Amber CRT",
+        "crtGreen": "Green CRT",
+        "sepia": "Sepia"
+      }
     },
     "shared": {
       "imageDownloaded": "Image downloaded!",
@@ -2790,7 +2861,14 @@
       "typeValue": "Type a value",
       "dragToAdjust": "Drag to adjust",
       "selectResolution": "Select resolution",
-      "creditsCount": "{count} credits"
+      "creditsCount": "{count} credits",
+      "moreActions": "More actions",
+      "replaceMedia": "Replace",
+      "removeMedia": "Remove",
+      "duplicate": "Duplicate",
+      "delete": "Delete",
+      "brandLogoLabel": "Brand logo",
+      "brandAssetLabel": "Brand asset"
     },
     "strategyNode": {
       "analyze": "Analyze",
@@ -2840,7 +2918,8 @@
       "failedToGeneratePdf": "Failed to generate PDF",
       "failedToSaveStrategy": "Failed to save strategy",
       "failedToOpenProject": "Failed to open project",
-      "failedToAnalyze": "Failed to analyze"
+      "failedToAnalyze": "Failed to analyze",
+      "blockedRequires": "Needs first: {sections}"
     },
     "textNode": {
       "aiHint": "Click the diamond to rewrite the prompt",
@@ -2853,7 +2932,8 @@
       "improvingPrompt": "Improving prompt...",
       "placeholder": "Enter text here...",
       "promptImproved": "Prompt improved!",
-      "title": "Text"
+      "title": "Text",
+      "output": "Text"
     },
     "textureNode": {
       "title": "Texture Preset",
@@ -2918,7 +2998,11 @@
       "generateAudio": "Generate audio",
       "outputResolution": "Output: {value}",
       "free": "Free",
-      "strict": "Strict"
+      "strict": "Strict",
+      "needsPromptOrImage": "Write a prompt or connect an image first",
+      "hideOlderModels": "Hide older models",
+      "showOlderModels": "Show older models",
+      "cfgScale": "Prompt adherence (CFG)"
     },
     "savePromptModal": {
       "add": "Add",
@@ -2996,7 +3080,10 @@
         "angleSeries": "Subject for the angle variations",
         "mockupSeries": "Product for the mockup series",
         "imageChain": "What should come out of the visual analysis?",
-        "default": "Describe the effect"
+        "default": "Describe the effect",
+        "mergeCreative": "How should the images be combined?",
+        "paletteGenerate": "What should the extracted palette be used to create?",
+        "conditionalBranch": "What transformation are you after?"
       },
       "saveFailed": "Failed to save node",
       "savedToLibrary": "\"{name}\" saved to library",
@@ -3005,7 +3092,13 @@
       "saveToLibrary": "Save to library",
       "image": "Image",
       "imageN": "Image {n}",
-      "output": "Output"
+      "output": "Output",
+      "imageExpected": "Expects 1 image",
+      "imagesExpected": "Expects {n} images",
+      "prompt": "Prompt",
+      "promptsCount": "Prompts ({n})",
+      "promptPlaceholder": "Prompt…",
+      "promptNPlaceholder": "Prompt {n}…"
     },
     "studio3dNode": {
       "snapshotCaptured": "3D snapshot captured",
@@ -3122,7 +3215,22 @@
       "scale": "Scale",
       "rotation": "Rotation",
       "tileOn": "Tile: on",
-      "tileOff": "Tile: off"
+      "tileOff": "Tile: off",
+      "blend": {
+        "multiply": "Multiply",
+        "screen": "Screen",
+        "overlay": "Overlay",
+        "softLight": "Soft light",
+        "hardLight": "Hard light",
+        "burn": "Burn",
+        "dodge": "Dodge"
+      }
+    },
+    "feedback": {
+      "remove": "Remove feedback",
+      "good": "Good result (helps the model)",
+      "bad": "Bad result (report)",
+      "unavailable": "Feedback unavailable for this result"
     }
   },
   "canvasToolbar": {
@@ -3175,7 +3283,8 @@
       "upscale": "Upscale"
     },
     "title": "Tools",
-    "toggleDrawingMode": "Toggle Drawing Mode"
+    "toggleDrawingMode": "Toggle Drawing Mode",
+    "more": "More nodes"
   },
   "command": {
     "placeholder": "Search apps, brands, actions…",
@@ -4550,7 +4659,12 @@
       "nearDuplicate": "Looks similar to \"{label}\", added anyway",
       "anExistingAsset": "an existing asset",
       "selectedCount": "{count} selected",
-      "rename": "Rename"
+      "rename": "Rename",
+      "renamed": "Asset renamed",
+      "renameFailed": "Couldn't rename the asset",
+      "renamePrompt": "New name for the asset:",
+      "categoryFailed": "Couldn't change the category",
+      "tag": "Tag"
     },
     "modelSelection": "0. Model_selection_",
     "modelSelectionDescription": "Choose your AI model for generation.",
@@ -5573,7 +5687,9 @@
     "shareRemoved": "Share removed!",
     "userEmailPlaceholder": "User email",
     "usersWhoCanEdit": "Users who can Edit",
-    "usersWhoCanView": "Users who can View"
+    "usersWhoCanView": "Users who can View",
+    "editorEmailPlaceholder": "Collaborator email",
+    "viewerEmailPlaceholder": "Viewer email"
   },
   "storage": {
     "of": "of",
@@ -7631,26 +7747,12 @@
   "public": {
     "brand": {
       "guideline": {
-        "visant_labs": "Visant // Labs®",
-        "version": "Version",
-        "connect_to_your_ai": "Connect your AI",
         "connecting": "Connecting…",
-        "assets": "Assets",
-        "search_assets_colors_or_spe": "Search assets, colors or specs…",
         "download_brand_variables_as": "Download brand variables as CSS",
         "download_brand_guidelines_a": "Download brand guidelines as JSON",
-        "brand_sections": "Brand sections",
-        "downloaded_as_css": "Downloaded as CSS",
-        "downloaded_as_json": "Downloaded as JSON",
-        "edit_mode": "Edit",
-        "viewing_mode": "View",
-        "edit_section": "Edit section",
-        "editing_section": "Editing",
-        "connect": "Connect",
         "connect_brand_aria": "Connect brand to Claude, Cursor or other AI tools",
         "download": "Download",
-        "download_brand_aria": "Download brand guidelines",
-        "css_variables": "CSS Variables"
+        "download_brand_aria": "Download brand guidelines"
       }
     }
   },
@@ -8513,7 +8615,6 @@
   "brandView": {
     "identity": "Identity",
     "tagline": "Tagline",
-    "descriptionPlaceholder": "What the brand is, in one or two lines…",
     "taglinePlaceholder": "Tagline…",
     "coreMessage": "Core message",
     "product": "Product",
@@ -8525,26 +8626,16 @@
     "tension": "Tension",
     "promise": "Promise",
     "archetypes": "Archetypes",
-    "details": "Details",
-    "hideDetails": "Hide",
     "personas": "Personas",
-    "persona": "Persona",
-    "theBrand": "the brand",
-    "photo": "Photo:",
     "desires": "What they want",
-    "desiresQuestion": "How does it feel to be served by {brand}?",
     "painPoints": "Pains and friction",
     "voice": "Tone of voice",
     "copyExamples": "Copy examples",
     "copyHex": "Copy {hex}",
-    "usagePct": "{pct}% usage",
     "untitled": "Untitled",
     "copied": "Copied {hex}",
     "colors": "Colors",
     "typography": "Typography",
-    "pangram": "The quick brown fox jumps over the lazy dog.",
-    "fontStyle": "Style",
-    "baseSize": "Base size",
     "copiedPng": "Copied as PNG",
     "copyImageFailed": "Couldn't copy the image",
     "copiedSvg": "SVG code copied",
@@ -8568,7 +8659,24 @@
     "tabStrategy": "Strategy",
     "tabAssets": "Assets",
     "tabLibrary": "Library",
-    "tabPreview": "Preview"
+    "tabPreview": "Preview",
+    "emptySection": {
+      "body": "Nothing here yet.",
+      "add": {
+        "pillars": "Add pillars",
+        "archetypes": "Add archetypes",
+        "personas": "Add personas",
+        "voiceValues": "Add tone of voice",
+        "colors": "Add colors",
+        "typography": "Add fonts",
+        "logos": "Add logo",
+        "media": "Add images",
+        "guidelines": "Add guidelines",
+        "identity": "Add identity",
+        "coreMessage": "Add core message",
+        "manifesto": "Add manifesto"
+      }
+    }
   },
   "brandHealth": {
     "title": "Brand audit",
@@ -8594,7 +8702,27 @@
     "replace": "Replace",
     "discard": "Discard",
     "applying": "Applying…",
-    "apply": "Apply ({count})"
+    "apply": "Apply ({count})",
+    "missingId": "This brand hasn't been saved yet",
+    "applied": "Brand tokens applied",
+    "applyFailed": "Couldn't apply",
+    "section": {
+      "colors": "Colors",
+      "typography": "Typography",
+      "borders": "Borders",
+      "radii": "Corner radius",
+      "shadows": "Shadows",
+      "gradients": "Gradients",
+      "strategy": "Brand copy",
+      "components": "Components",
+      "images": "Assets"
+    },
+    "field": {
+      "tagline": "Tagline",
+      "manifesto": "Manifesto",
+      "description": "Description",
+      "claim": "Claim"
+    }
   },
   "brandRender": {
     "needTemplate": "Pick a template and write the headline",
@@ -8621,8 +8749,6 @@
       "approved": "Approved",
       "needsWork": "Needs work"
     },
-    "approve": "Looks good",
-    "needsWork": "Needs work",
     "section": {
       "colors": "Color palette",
       "typography": "Typography",
@@ -8636,33 +8762,18 @@
       "editorial": "Editorial voice",
       "strategy": "Strategy"
     },
-    "sub": {
-      "colors": "{count} colors",
-      "logos": "{count} variants",
-      "gradients": "{count} gradients",
-      "shadows": "{count} shadows"
-    },
-    "empty": {
-      "title": "Nothing to review yet",
-      "hint": "Drop a PDF, .fig, image, .txt or .md to extract brand tokens. Pasting with Ctrl+V works too."
-    },
-    "title": "Design system review",
-    "progress": "{approved}/{total} approved",
-    "allDone": "All approved",
-    "description": "Each component is rendered with your brand tokens. Approve or ask for changes, you can review again later.",
-    "needsAttention": "{count} sections need work",
-    "complete": "Complete review",
-    "skip": "Go to detail view"
+    "sub": {},
+    "empty": {}
   },
   "guidelineExport": {
     "exported": "Exported as {format}",
     "saved": "Saved",
-    "review": "Review",
     "group": {
       "Devs": "For devs",
       "Docs": "For docs",
       "AI": "For AI"
-    }
+    },
+    "saveFailed": "Not saved"
   },
   "publicBrand": {
     "loading": "Loading the brand…",
@@ -8670,32 +8781,27 @@
     "networkBody": "Something failed reaching the server. Check your connection and try again.",
     "notFoundTitle": "Brand not found",
     "notFoundBody": "This brand is private or doesn't exist.",
-    "generate": "Generate",
     "share": "Share",
     "menu": {
       "create": "Import and create",
       "ingest": "Import files",
-      "export": "Export and connect",
       "copied": "Copied",
-      "useInFigma": "Use in Figma",
-      "quality": "Quality",
-      "display": "Display"
+      "useInFigma": "Use in Figma"
     },
-    "advancedEditor": "Advanced editor",
     "theme": {
       "label": "Theme",
       "brand": "Brand theme",
       "light": "Light",
-      "dark": "Dark"
+      "dark": "Dark",
+      "saveDefault": "Use as the public default",
+      "defaultSaved": "Public theme updated"
     },
     "namePlaceholder": "Brand name",
-    "createWith": "Create with this brand",
-    "createWithName": "Create with {name}"
+    "saveFailed": "Couldn't save your change",
+    "signInTitle": "Sign in to open this brand",
+    "signInBody": "This link opens a brand in your account. Sign in and it loads right here."
   },
-  "brandPreview": {
-    "title": "Brand preview",
-    "count": "{count} designs"
-  },
+  "brandPreview": {},
   "shareGuideline": {
     "linkCreated": "Public link created",
     "linkRemoved": "Public access removed",
@@ -8953,7 +9059,13 @@
     "exportSelected": "Export selected"
   },
   "canvasPanel": {
-    "brandMedia": "Brand media"
+    "brandMedia": "Brand media",
+    "shaderControls": "Shader controls",
+    "chatAssistant": "Chat assistant",
+    "noNodeSelected": "No node selected",
+    "selectSupportedNode": "Select a shader or chat node to see its controls",
+    "resize": "Resize panel",
+    "node": "Node"
   },
   "quickActions": {
     "saved": "{size} saved"
@@ -9463,8 +9575,6 @@
     "shadowName": "Shadow name",
     "blur": "Blur",
     "spread": "Spread",
-    "brandStrategy": "Brand strategy",
-    "noArchetypes": "No archetypes",
     "tags": "Tags",
     "addCategory": "Add category",
     "noTagsAdd": "No tags yet. Click + to add a category.",
@@ -9501,7 +9611,11 @@
     "addCopyExample": "Add copy example",
     "copyExamplesHint": "Real copy the brand has shipped. The AI matches its register when writing new copy.",
     "copyExamplePlaceholder": "\"The city paints. We frame it.\"",
-    "removeCopyExample": "Remove copy example"
+    "removeCopyExample": "Remove copy example",
+    "reingestConfirmTitle": "Import from the website again?",
+    "reingestConfirmBody": "We'll read {site} again and overwrite what was extracted from it. Edits you made by hand to those fields may be replaced.",
+    "reingestDone": "Import finished",
+    "reingestFailed": "Couldn't import from the website. Try again."
   },
   "inkBleed": {
     "tabs": {
@@ -9644,5 +9758,385 @@
     "saveBlocked": "The browser is out of space. Your artwork won't be kept if you reload: export it before leaving.",
     "minimapHint": "Ctrl or ⌘ + click the artwork to position",
     "varyPreset": "Vary this style"
+  },
+  "brandDelete": {
+    "title": "Delete {name}?",
+    "body": "This removes the brand for good: logos, media, colors, fonts, version history and knowledge files. It can't be undone.",
+    "typeToConfirm": "Type {name} to confirm",
+    "fallbackWord": "delete",
+    "deleted": "{name} was deleted",
+    "failed": "Couldn't delete the brand. Try again."
+  },
+  "canvasNodeRegistry": {
+    "prompt": {
+      "label": "Prompt",
+      "description": "Generate an image from text"
+    },
+    "image": {
+      "label": "Image",
+      "description": "Upload an image to use as input"
+    },
+    "mockup": {
+      "label": "Mockup",
+      "description": "Place art on a product, angle, texture or light preset"
+    },
+    "video": {
+      "label": "Video",
+      "description": "Generate video from a prompt or image"
+    },
+    "text": {
+      "label": "Text",
+      "description": "A note or text block"
+    },
+    "merge": {
+      "label": "Merge",
+      "description": "Combine several images into one"
+    },
+    "chat": {
+      "label": "Chat",
+      "description": "Talk to an assistant that reads the canvas"
+    },
+    "brandCore": {
+      "label": "Brand",
+      "description": "Logo, identity and strategy feeding generation"
+    },
+    "strategy": {
+      "label": "Strategy",
+      "description": "Brand strategy sections"
+    },
+    "brandBatch": {
+      "label": "Brand batch",
+      "description": "Generate a batch with the brand applied"
+    },
+    "brandkit": {
+      "label": "Brand kit",
+      "description": "Five mockups of the brand at once"
+    },
+    "shader": {
+      "label": "Shader",
+      "description": "Halftone, VHS, dither and other effects"
+    },
+    "upscale": {
+      "label": "Upscale",
+      "description": "Increase resolution with AI"
+    },
+    "director": {
+      "label": "Director",
+      "description": "Analyze an image and write the prompt"
+    },
+    "videoInput": {
+      "label": "Video input",
+      "description": "Upload a video to use as input"
+    },
+    "angle": {
+      "label": "Angle",
+      "description": "Camera angle preset"
+    },
+    "texture": {
+      "label": "Texture",
+      "description": "Texture preset"
+    },
+    "ambience": {
+      "label": "Ambience",
+      "description": "Environment preset"
+    },
+    "luminance": {
+      "label": "Luminance",
+      "description": "Lighting preset"
+    },
+    "brand": {
+      "label": "Brand (legacy)",
+      "description": "Older brand node"
+    },
+    "logo": {
+      "label": "Logo",
+      "description": "Logo image"
+    },
+    "upscaleBicubic": {
+      "label": "Bicubic upscale",
+      "description": "Fast local resize"
+    },
+    "textureFilter": {
+      "label": "Texture filter",
+      "description": "Texture overlay filter"
+    },
+    "studio3d": {
+      "label": "3D Studio",
+      "description": "3D scene render"
+    },
+    "colorExtractor": {
+      "label": "Color extractor",
+      "description": "Pull a palette from an image"
+    },
+    "pdf": {
+      "label": "PDF",
+      "description": "PDF document input"
+    },
+    "nodeBuilder": {
+      "label": "Node builder",
+      "description": "Build a custom AI node"
+    },
+    "custom": {
+      "label": "Custom node",
+      "description": "Node built with the node builder"
+    },
+    "variables": {
+      "label": "Variables",
+      "description": "Variables for prompts"
+    },
+    "data": {
+      "label": "Data",
+      "description": "CSV or JSON rows"
+    },
+    "batchRunner": {
+      "label": "Batch runner",
+      "description": "Run a prompt per data row"
+    },
+    "output": {
+      "label": "Output",
+      "description": "Generated result"
+    }
+  },
+  "canvasPalette": {
+    "title": "Add node",
+    "searchPlaceholder": "Search nodes…",
+    "empty": "No node found",
+    "categories": {
+      "generate": "Generate",
+      "input": "Input",
+      "edit": "Edit",
+      "brand": "Brand",
+      "assistant": "Assistant",
+      "advanced": "Advanced",
+      "actions": "Actions"
+    },
+    "actions": {
+      "paste": "Paste",
+      "toggleUI": "Show/hide interface",
+      "export": "Export"
+    },
+    "footer": {
+      "navigate": "navigate",
+      "insert": "insert"
+    }
+  },
+  "canvasHeader": {
+    "communityPresets": "Community presets",
+    "moreActions": "More actions",
+    "saveAsWorkflow": "Save as workflow",
+    "noBrand": "No brand",
+    "newBrand": "New brand…",
+    "brandLoading": "Loading…",
+    "saveStatus": {
+      "saving": "Saving…",
+      "saved": "Saved",
+      "savedAt": "Saved at",
+      "unsaved": "Unsaved",
+      "error": "Not saved"
+    }
+  },
+  "brandbook": {
+    "index": "Contents",
+    "openIndex": "Open contents",
+    "emptyChapter": "Nothing here yet",
+    "edit": "Edit",
+    "doneEditing": "Done",
+    "add": "Add",
+    "downloadMenu": "Download",
+    "copied": "Copied",
+    "copyValue": "Copy {value}",
+    "seoTitle": "{name} · Brand book",
+    "section": {
+      "figma": "Figma"
+    },
+    "menu": {
+      "aiPopulate": "Fill in with AI",
+      "mockup": "Create mockup",
+      "moreSettings": "More settings"
+    },
+    "chapter": {
+      "brand": "Brand",
+      "logo": "Logo",
+      "colors": "Color",
+      "typography": "Typography",
+      "voice": "Voice",
+      "imagery": "Imagery and files",
+      "applications": "Applications"
+    },
+    "logo": {
+      "rule": "Use the logo on its own plate, with room to breathe. Never redraw, stretch or recolor it.",
+      "download": "Download {ext}",
+      "clearSpace": "Clear space",
+      "minSize": "Minimum size",
+      "screen": "Screen",
+      "print": "Print",
+      "backgrounds": "Backgrounds",
+      "verdictOk": "Works",
+      "verdictCaution": "Use with care",
+      "verdictFail": "Avoid",
+      "variations": "Variations"
+    },
+    "colors": {
+      "rule": "Lead with the primary color. The others support it, in the proportions below.",
+      "usage": "Proportion",
+      "contrast": "Contrast pairs",
+      "sample": "Readable text",
+      "pair": "{fg} on {bg}",
+      "gradeAAA": "AAA · any text size",
+      "gradeAA": "AA · body text",
+      "gradeLarge": "AA · large text only",
+      "gradeFail": "Below AA · decorative only",
+      "cmykApprox": "CMYK (approx.)",
+      "black": "Black",
+      "white": "White",
+      "ruleNoUsage": "Lead with the primary color. The others support it.",
+      "role": {
+        "primary": "Primary",
+        "secondary": "Secondary",
+        "tertiary": "Tertiary",
+        "accent": "Accent",
+        "background": "Background",
+        "surface": "Surface",
+        "text": "Text",
+        "neutral": "Neutral",
+        "muted": "Muted",
+        "border": "Border",
+        "success": "Success",
+        "warning": "Warning",
+        "error": "Error",
+        "info": "Info"
+      }
+    },
+    "type": {
+      "rule": "One face for headings, one for reading. Keep the hierarchy to the scale below.",
+      "sample": "The quick brown fox jumps over the lazy dog",
+      "scaleBrand": "Scale",
+      "scaleSuggested": "Suggested scale",
+      "scale": {
+        "display": "Display",
+        "h1": "Heading 1",
+        "h2": "Heading 2",
+        "lead": "Lead",
+        "body": "Body",
+        "caption": "Caption"
+      },
+      "weights": "Weights",
+      "role": {
+        "heading": "Heading",
+        "body": "Body",
+        "display": "Display",
+        "subheading": "Subheading",
+        "caption": "Caption",
+        "accent": "Accent",
+        "mono": "Monospace",
+        "ui": "Interface"
+      }
+    },
+    "voice": {
+      "rule": "How the brand talks: what it says, how it says it, and what it never says.",
+      "values": "Voice values",
+      "archetypeRole": {
+        "primary": "Primary",
+        "secondary": "Secondary"
+      },
+      "copyType": {
+        "headline": "Headline",
+        "tagline": "Tagline",
+        "cta": "Call to action",
+        "body": "Body copy"
+      }
+    },
+    "imagery": {
+      "rule": "The images that sound like the brand. Use them as a reference for light, framing and subject.",
+      "gs": {
+        "patterns": "Patterns",
+        "grafisms": "Graphic elements",
+        "imageRules": "Image rules"
+      },
+      "files": "Files",
+      "document": "Document"
+    },
+    "apps": {
+      "rule": "The brand in use. Every piece below is drawn live from this book.",
+      "showAll": "Show {count} more layouts",
+      "showLess": "Show fewer layouts",
+      "open": "Open {name}",
+      "shuffle": "Try another variation",
+      "expand": "Expand",
+      "exportFailed": "Couldn't export this piece",
+      "resetText": "Reset text",
+      "field": {
+        "name": "Name",
+        "tagline": "Tagline",
+        "headline": "Headline",
+        "headlinePh": "Write a headline",
+        "body": "Text",
+        "bodyPh": "Write a short paragraph"
+      },
+      "editorialHero": "Editorial cover",
+      "website": "Website",
+      "instagram": "Instagram feed",
+      "stories": "Stories",
+      "poster": "Poster",
+      "businessCard": "Business card",
+      "linkedin": "LinkedIn post",
+      "email": "Email header",
+      "editorialStory": "Editorial story",
+      "cardShowcase": "Card showcase",
+      "pattern": "Pattern",
+      "cardScatterFigma": "Card showcase (Figma)",
+      "editorialLayout": "Editorial layout"
+    },
+    "back": {
+      "connectBody": "Give your AI this brand. Claude, ChatGPT or Cursor will write and design with it.",
+      "connect": "Connect to your AI",
+      "shareBody": "Anyone with the link sees this book, always up to date.",
+      "share": "Share link",
+      "credit": "Made with Visant Labs"
+    }
+  },
+  "brandAi": {
+    "field": {
+      "generate": "Generate with AI",
+      "generated": "Content generated",
+      "empty": "Nothing was generated",
+      "failed": "Couldn't generate"
+    },
+    "populate": {
+      "allFilled": "Every field is already filled in.",
+      "generating": "Generating…",
+      "generateFailed": "Couldn't generate the content",
+      "applied": "Fields filled in",
+      "applyFailed": "Couldn't apply",
+      "selectAll": "Select all",
+      "deselectAll": "Clear selection"
+    },
+    "group": {
+      "strategy": "Strategy",
+      "guidelines": "Guidelines",
+      "identity": "Identity"
+    },
+    "section": {
+      "strategy": {
+        "coreMessage": "Core message",
+        "pillars": "Pillars",
+        "manifesto": "Manifesto",
+        "archetypes": "Archetypes",
+        "personas": "Personas",
+        "voiceValues": "Tone of voice",
+        "positioning": "Positioning"
+      },
+      "guidelines": {
+        "voice": "Brand voice",
+        "dos": "Do",
+        "donts": "Don't",
+        "imagery": "Imagery"
+      },
+      "tags": "Tags",
+      "identity": {
+        "description": "Description",
+        "tagline": "Tagline"
+      }
+    }
   }
 }

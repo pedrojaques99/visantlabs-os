@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
-import { useHotkeys } from 'react-hotkeys-hook';
+import { useHotkeys } from '@/lib/ui/hotkeys';
 import {
   Info,
   ChevronLeft,

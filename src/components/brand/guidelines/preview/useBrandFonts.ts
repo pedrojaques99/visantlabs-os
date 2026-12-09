@@ -4,7 +4,8 @@ import { useEffect } from 'react';
  * Dynamic Google-Fonts loading for the preview. `useBrandFonts` loads the brand's own
  * heading/body families; `useGoogleFonts` loads ANY families a synced template references
  * (Red Hat Mono, Almarai, Geist…) so imported Figma frames render in their real type, not
- * a system fallback. Both accumulate into ONE shared <link> (deduped, incremental).
+ * a system fallback. Each family gets its own <link> (deduped) so one bad family can't
+ * break the others.
  */
 
 const FONT_LINK_ID = 'preview-google-fonts';
@@ -36,33 +37,36 @@ function familyFromStack(stack?: string): string | undefined {
   return m?.[1]?.trim();
 }
 
-/** Merge families into the shared Google-Fonts <link> (idempotent, additive). */
+const fontLinkId = (family: string) =>
+  `${FONT_LINK_ID}-${family.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+const cssHref = (family: string, weights: boolean) =>
+  `https://fonts.googleapis.com/css2?family=${encodeURIComponent(family).replace(/%20/g, '+')}${
+    weights ? ':wght@300;400;500;600;700' : ''
+  }&display=swap`;
+
+/**
+ * One <link> PER family (idempotent). A single combined css2 URL fails whole
+ * (HTTP 400) when ONE family is unknown or lacks a requested weight — so one
+ * bad entry used to leave every brand font on the fallback. A family that
+ * rejects the weight range retries once as its default face (400 only).
+ */
 export function loadGoogleFonts(families: Array<string | undefined>): void {
   if (typeof document === 'undefined') return;
-  let changed = false;
   for (const raw of families) {
     const f = raw?.trim();
-    if (!f || SYSTEM.has(f.toLowerCase())) continue;
-    if (!loaded.has(f)) {
-      loaded.add(f);
-      changed = true;
-    }
-  }
-  if (!loaded.size) return;
-  if (!changed && document.getElementById(FONT_LINK_ID)) return;
-
-  const href = `https://fonts.googleapis.com/css2?${[...loaded]
-    .map((f) => `family=${f.replace(/ /g, '+')}:wght@300;400;500;600;700`)
-    .join('&')}&display=swap`;
-
-  let link = document.getElementById(FONT_LINK_ID) as HTMLLinkElement | null;
-  if (link) {
-    if (link.href !== href) link.href = href;
-  } else {
-    link = document.createElement('link');
-    link.id = FONT_LINK_ID;
+    if (!f || SYSTEM.has(f.toLowerCase()) || loaded.has(f)) continue;
+    loaded.add(f);
+    const id = fontLinkId(f);
+    if (document.getElementById(id)) continue;
+    const link = document.createElement('link');
+    link.id = id;
     link.rel = 'stylesheet';
-    link.href = href;
+    link.href = cssHref(f, true);
+    link.onerror = () => {
+      if (link.dataset.retried) return;
+      link.dataset.retried = '1';
+      link.href = cssHref(f, false);
+    };
     document.head.appendChild(link);
   }
 }

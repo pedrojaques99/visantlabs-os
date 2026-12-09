@@ -1,4 +1,4 @@
-import { useHotkeys } from 'react-hotkeys-hook';
+import { useHotkeys } from '@/lib/ui/hotkeys';
 
 export interface ToolEditorHotkeyConfig {
   onExport: () => void;
@@ -96,7 +96,7 @@ export function useToolEditorHotkeys(config: ToolEditorHotkeyConfig) {
   const e0 = config.extras?.[0];
   const e1 = config.extras?.[1];
   const e2 = config.extras?.[2];
-  useHotkeys(e0?.keys ?? 'F19', e0?.handler ?? noop, e0?.options ?? opts, { enabled: !!e0 });
-  useHotkeys(e1?.keys ?? 'F19', e1?.handler ?? noop, e1?.options ?? opts, { enabled: !!e1 });
-  useHotkeys(e2?.keys ?? 'F19', e2?.handler ?? noop, e2?.options ?? opts, { enabled: !!e2 });
+  useHotkeys(e0?.keys ?? 'F19', e0?.handler ?? noop, { ...(e0?.options ?? opts), enabled: !!e0 });
+  useHotkeys(e1?.keys ?? 'F19', e1?.handler ?? noop, { ...(e1?.options ?? opts), enabled: !!e1 });
+  useHotkeys(e2?.keys ?? 'F19', e2?.handler ?? noop, { ...(e2?.options ?? opts), enabled: !!e2 });
 }

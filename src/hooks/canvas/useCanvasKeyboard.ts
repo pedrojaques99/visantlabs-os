@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { useHotkeys } from 'react-hotkeys-hook';
+import { useHotkeys } from '@/lib/ui/hotkeys';
 import type { Node, Edge } from '@xyflow/react';
 import type { FlowNodeData } from '@/types/reactFlow';
 import type { DrawingStroke } from './useCanvasDrawing';
@@ -34,7 +34,8 @@ export const useCanvasKeyboard = (
   deleteSelectedDrawings?: () => void,
   selectedDrawingIds?: Set<string>,
   setSelectedDrawingIds?: (ids: Set<string>) => void,
-  saveImmediately?: () => Promise<void>,
+  /** Resolves true only when the canvas was actually written. */
+  saveImmediately?: () => Promise<boolean>,
   onShowShortcuts?: () => void
 ) => {
   // Keep refs for latest values to avoid stale closures in hotkeys
@@ -219,27 +220,10 @@ export const useCanvasKeyboard = (
     { preventDefault: true, enableOnFormTags: false }
   );
 
-  // Ctrl+K / Cmd+K — open context menu at center of screen
+  // Ctrl+K / Cmd+K — open the add-node palette at the center of the screen.
+  // (Ctrl+N was removed: Chrome reserves it for a new window.)
   useHotkeys(
     'ctrl+k,meta+k',
-    () => {
-      if (reactFlowInstance && reactFlowWrapper?.current) {
-        const pane = reactFlowWrapper.current.querySelector('.react-flow__pane');
-        if (pane) {
-          const rect = pane.getBoundingClientRect();
-          setContextMenu({
-            x: window.innerWidth / 2 - rect.left,
-            y: window.innerHeight / 2 - rect.top,
-          });
-        }
-      }
-    },
-    { preventDefault: true, enableOnFormTags: false }
-  );
-
-  // Ctrl+N / Cmd+N — open context menu at center of screen (same as K)
-  useHotkeys(
-    'ctrl+n,meta+n',
     () => {
       if (reactFlowInstance && reactFlowWrapper?.current) {
         const pane = reactFlowWrapper.current.querySelector('.react-flow__pane');
@@ -380,9 +364,17 @@ export const useCanvasKeyboard = (
     'ctrl+s,meta+s',
     () => {
       if (saveImmediately) {
-        saveImmediately().then(() => {
-          toast.success(translate('canvas.canvasSaved'), { duration: 1500 });
-        });
+        saveImmediately()
+          .then((saved) => {
+            if (saved) {
+              toast.success(translate('canvas.canvasSaved'), { duration: 1500 });
+            } else {
+              toast.info(translate('canvas.saveSkipped'), { duration: 2000 });
+            }
+          })
+          .catch(() => {
+            // saveImmediately already shows the error toast
+          });
       }
     },
     { preventDefault: true, enableOnFormTags: false }

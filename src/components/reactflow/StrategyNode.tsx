@@ -1,5 +1,6 @@
 import React, { useState, memo, useCallback, useRef, useEffect, useMemo } from 'react';
-import { Handle, Position, type NodeProps, NodeResizer } from '@xyflow/react';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
+import { Handle, Position, type NodeProps } from '@xyflow/react';
 import {
   Target,
   ChevronDown,
@@ -12,89 +13,30 @@ import {
   FolderOpen,
   Plus,
   Lock,
+  Check,
+  Copy,
+  Trash2,
 } from '@/lib/ui/icons';
 import { GlitchLoader } from '@/components/ui/GlitchLoader';
 import type { StrategyNodeData } from '@/types/reactFlow';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
-import { NodeContainer } from './shared/NodeContainer';
-import { NodeHeader } from './shared/node-header';
-import { Textarea } from '@/components/ui/textarea';
+import { NodeShell, type NodeMenuItem } from './shared/NodeShell';
+import { NodeHeaderIconButton } from './shared/node-header';
+import { PromptField } from './shared/PromptField';
+import { RunButton } from './shared/RunButton';
 import { NodeLabel } from './shared/node-label';
 import { NodeButton } from './shared/node-button';
 import { NodeInput } from './shared/node-input';
 import { cleanMarketResearchText } from '@/utils/brandingHelpers';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useNodeResize } from '@/hooks/canvas/useNodeResize';
-import { NODE_LAYOUT } from '@/constants/nodeLayout';
 import { useBaseNode } from '@/hooks/canvas/useBaseNode';
 import { hoverReveal } from '@/lib/ui/hoverReveal';
 
-const AutoResizeTextarea = React.forwardRef<
-  HTMLTextAreaElement,
-  React.TextareaHTMLAttributes<HTMLTextAreaElement> & {
-    minHeight?: number;
-    maxHeight?: number;
-    onWheel?: (e: React.WheelEvent<HTMLTextAreaElement>) => void;
-  }
->(({ onChange, minHeight = 40, maxHeight = 400, onWheel, ...props }, ref) => {
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-
-  const combinedRef = useCallback(
-    (node: HTMLTextAreaElement | null) => {
-      textareaRef.current = node;
-      if (typeof ref === 'function') {
-        ref(node);
-      } else if (ref) {
-        ref.current = node;
-      }
-    },
-    [ref]
-  );
-
-  const adjustHeight = useCallback(() => {
-    const textarea = textareaRef.current;
-    if (textarea) {
-      textarea.style.height = 'auto';
-      textarea.style.height = `${Math.min(
-        Math.max(textarea.scrollHeight, minHeight),
-        maxHeight
-      )}px`;
-    }
-  }, [minHeight, maxHeight]);
-
-  useEffect(() => {
-    adjustHeight();
-  }, [props.value, adjustHeight]);
-
-  const handleChange = useCallback(
-    (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-      adjustHeight();
-      onChange?.(e);
-    },
-    [adjustHeight, onChange]
-  );
-
-  return (
-    <Textarea
-      {...props}
-      ref={combinedRef}
-      onChange={handleChange}
-      onWheel={onWheel}
-      style={{
-        ...props.style,
-        minHeight: `${minHeight}px`,
-        maxHeight: `${maxHeight}px`,
-        overflowY: 'auto',
-      }}
-    />
-  );
-});
-
-AutoResizeTextarea.displayName = 'AutoResizeTextarea';
-
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<any>) => {
+export const StrategyNode = memo(({ data, selected, id, dragging, width }: NodeProps<any>) => {
+  const actions = useCanvasActions();
   const { t } = useTranslation();
   const nodeData = data as StrategyNodeData;
   const { handleResize: baseResize, handleFitToContent: baseFitToContent } = useBaseNode(
@@ -461,10 +403,10 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
       return;
     }
 
-    if (!nodeData.onGenerate) return;
+    if (!actions.strategy.generate) return;
 
     try {
-      await nodeData.onGenerate(id, strategyType, prompt);
+      await actions.strategy.generate(id, strategyType, prompt);
     } catch (error: any) {
       toast.error(error?.message || t('canvasNodes.strategyNode.failedToGenerateStrategy'), {
         duration: 5000,
@@ -489,7 +431,7 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
         return;
       }
 
-      if (!nodeData.onGenerateSection) {
+      if (!actions.strategy.generateSection) {
         devLog('onGenerateSection callback not available');
         return;
       }
@@ -502,7 +444,7 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
       });
 
       try {
-        await nodeData.onGenerateSection(id, sectionType);
+        await actions.strategy.generateSection(id, sectionType);
         devLog('Section generation initiated', { sectionType, sectionLabel });
       } catch (error: any) {
         devLog('Section generation failed', {
@@ -526,7 +468,7 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
       return;
     }
 
-    if (!nodeData.onGenerateAll) {
+    if (!actions.strategy.generateAll) {
       devLog('onGenerateAll callback not available');
       return;
     }
@@ -540,7 +482,7 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
     });
 
     try {
-      await nodeData.onGenerateAll(id);
+      await actions.strategy.generateAll(id);
       devLog('All sections generation initiated', {
         sectionsCount: sectionsToGenerate.length,
       });
@@ -555,9 +497,9 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
   }, [id, prompt, nodeData, sections, hasSectionData, devLog, t]);
 
   const handleGeneratePDF = useCallback(() => {
-    if (!nodeData.onGeneratePDF) return;
+    if (!actions.strategy.generatePDF) return;
     try {
-      nodeData.onGeneratePDF(id);
+      actions.strategy.generatePDF(id);
     } catch (error: any) {
       toast.error(error?.message || t('canvasNodes.strategyNode.failedToGeneratePdf'), {
         duration: 5000,
@@ -566,9 +508,9 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
   }, [id, nodeData]);
 
   const handleSave = useCallback(async (): Promise<string | undefined> => {
-    if (!nodeData.onSave) return undefined;
+    if (!actions.strategy.save) return undefined;
     try {
-      const projectId = await nodeData.onSave(id);
+      const projectId = await actions.strategy.save(id);
       toast.success(t('canvasNodes.strategyNode.strategySavedSuccessfully'));
       return projectId;
     } catch (error: any) {
@@ -584,7 +526,7 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
       let projectId = nodeData.projectId;
 
       // If no projectId, save first to get one
-      if (!projectId && nodeData.onSave) {
+      if (!projectId && actions.strategy.save) {
         projectId = await handleSave();
       }
 
@@ -604,7 +546,7 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
   const handleDeleteSection = useCallback(
     (sectionType: string, e: React.MouseEvent | React.KeyboardEvent) => {
       e.stopPropagation();
-      if (!nodeData.onUpdateData || !strategyData) return;
+      if (!actions.strategy.updateData || !strategyData) return;
 
       const currentData = { ...strategyData };
       delete currentData[sectionType as keyof typeof currentData];
@@ -621,7 +563,7 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
         return next;
       });
 
-      nodeData.onUpdateData(id, { strategyData: currentData });
+      actions.strategy.updateData(id, { strategyData: currentData });
       toast.success(
         t('canvasNodes.strategyNode.sectionDeleted', {
           section:
@@ -661,8 +603,8 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
         nodeData: latestNodeData,
         id: latestId,
       } = latestRefs.current;
-      if (latestNodeData.onUpdateData && latestStrategyData) {
-        latestNodeData.onUpdateData(latestId, {
+      if (actions.strategy.updateData && latestStrategyData) {
+        actions.strategy.updateData(latestId, {
           strategyData: {
             ...latestStrategyData,
             [`${sectionType}Edited`]: contentToSave,
@@ -781,6 +723,10 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
 
   const [originalPrompt, setOriginalPrompt] = useState(nodeData.prompt || '');
   const promptRef = useRef(nodeData.prompt || '');
+  // Last name seen in nodeData: only an EXTERNAL change re-syncs the input.
+  // Comparing against local state reset the field on every keystroke, since
+  // nodeData.name only catches up after the 500ms debounce.
+  const nameRef = useRef(nodeData.name || '');
   const promptHasChanged = prompt !== originalPrompt;
 
   // Sync local state when nodeData changes (e.g., after loading project)
@@ -794,8 +740,9 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
       }
     }
 
-    // Sync project name
-    if (nodeData.name !== undefined && nodeData.name !== projectName) {
+    // Sync project name (external changes only)
+    if (nodeData.name !== undefined && nodeData.name !== nameRef.current) {
+      nameRef.current = nodeData.name;
       setProjectName(nodeData.name);
     }
 
@@ -875,9 +822,9 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
       }
 
       promptUpdateTimeoutRef.current = setTimeout(() => {
-        if (nodeData.onUpdateData && newPrompt !== promptRef.current) {
+        if (actions.strategy.updateData && newPrompt !== promptRef.current) {
           promptRef.current = newPrompt;
-          nodeData.onUpdateData(id, { prompt: newPrompt });
+          actions.strategy.updateData(id, { prompt: newPrompt });
         }
       }, 500);
     },
@@ -896,13 +843,26 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
       }
 
       nameUpdateTimeoutRef.current = setTimeout(() => {
-        if (nodeData.onUpdateData) {
-          nodeData.onUpdateData(id, { name: newName });
+        nameUpdateTimeoutRef.current = undefined;
+        if (actions.strategy.updateData) {
+          nameRef.current = newName;
+          actions.strategy.updateData(id, { name: newName });
         }
       }, 500);
     },
     [id, nodeData]
   );
+
+  // Commit a pending name edit right away when the field loses focus.
+  const handleNameBlur = useCallback(() => {
+    if (!nameUpdateTimeoutRef.current) return;
+    clearTimeout(nameUpdateTimeoutRef.current);
+    nameUpdateTimeoutRef.current = undefined;
+    if (actions.strategy.updateData && projectName !== nameRef.current) {
+      nameRef.current = projectName;
+      actions.strategy.updateData(id, { name: projectName });
+    }
+  }, [id, nodeData, projectName]);
 
   const handleLoadProject = useCallback(
     async (projectId: string) => {
@@ -1019,8 +979,8 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
           convertedData: convertedStrategyData,
         });
 
-        if (nodeData.onUpdateData) {
-          nodeData.onUpdateData(id, {
+        if (actions.strategy.updateData) {
+          actions.strategy.updateData(id, {
             prompt: project.prompt || '',
             name: project.name || '',
             strategyData: convertedStrategyData,
@@ -1170,8 +1130,8 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
             hasChanges = true;
           }
         });
-        if (hasChanges && nodeData.onUpdateData) {
-          nodeData.onUpdateData(id, { expandedSections: newExpanded });
+        if (hasChanges && actions.strategy.updateData) {
+          actions.strategy.updateData(id, { expandedSections: newExpanded });
         }
         return hasChanges ? newExpanded : prev;
       });
@@ -1188,8 +1148,8 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
           [sectionType]: !prev[sectionType],
         };
         // Persist immediately
-        if (nodeData.onUpdateData) {
-          nodeData.onUpdateData(id, { expandedSections: newState });
+        if (actions.strategy.updateData) {
+          actions.strategy.updateData(id, { expandedSections: newState });
         }
         return newState;
       });
@@ -1214,8 +1174,8 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
     const finalState = { ...expandedSections, ...newState };
     setExpandedSections(finalState);
     // Persist immediately
-    if (nodeData.onUpdateData) {
-      nodeData.onUpdateData(id, { expandedSections: finalState });
+    if (actions.strategy.updateData) {
+      actions.strategy.updateData(id, { expandedSections: finalState });
     }
   }, [sections, expandedSections, hasSectionData, id, nodeData]);
 
@@ -1230,30 +1190,85 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
     baseFitToContent();
   }, [baseFitToContent]);
 
+  const menu: NodeMenuItem[] = [
+    ...(actions.node.duplicate
+      ? [
+          {
+            label: t('canvasNodes.shared.duplicate'),
+            icon: Copy,
+            onSelect: () => actions.node.duplicate?.(id),
+          },
+        ]
+      : []),
+    ...(actions.node.remove
+      ? [
+          {
+            label: t('canvasNodes.shared.delete'),
+            icon: Trash2,
+            destructive: true,
+            separated: true,
+            onSelect: () => actions.node.remove?.(id),
+          },
+        ]
+      : []),
+  ];
+
   return (
-    <NodeContainer
+    <NodeShell
+      type="strategy"
       selected={selected}
       dragging={dragging}
+      width={width}
+      icon={Target}
+      title={t('canvasNodes.strategyNode.title')}
+      menu={menu}
+      onResize={handleResize}
       onFitToContent={handleFitToContent}
-      className={cn(`min-w-[${NODE_LAYOUT.STRATEGY_NODE_WIDTH}px] flex flex-col`)}
-      onContextMenu={(e) => {
-        // Allow ReactFlow to handle the context menu event
-      }}
+      className="flex flex-col"
+      headerActions={
+        <>
+          {hasData && (
+            <NodeHeaderIconButton
+              onClick={(e) => {
+                e.stopPropagation();
+                handleOpenInNewTab();
+              }}
+              disabled={!hasData || isGenerating}
+              aria-label={t('canvasNodes.strategyNode.openInNewTab')}
+              title={t('canvasNodes.strategyNode.openInNewTab')}
+            >
+              <ExternalLink size={14} />
+            </NodeHeaderIconButton>
+          )}
+          {actions.strategy.generatePDF && (
+            <NodeHeaderIconButton
+              onClick={(e) => {
+                e.stopPropagation();
+                handleGeneratePDF();
+              }}
+              disabled={!hasData}
+              aria-label={t('canvasNodes.strategyNode.downloadPDF')}
+              title={t('canvasNodes.strategyNode.downloadPDF')}
+            >
+              <Download size={14} />
+            </NodeHeaderIconButton>
+          )}
+          {actions.strategy.save && (
+            <NodeHeaderIconButton
+              onClick={(e) => {
+                e.stopPropagation();
+                handleSave();
+              }}
+              disabled={!hasData || isGenerating}
+              aria-label={t('common.save')}
+              title={t('common.save')}
+            >
+              <Save size={14} />
+            </NodeHeaderIconButton>
+          )}
+        </>
+      }
     >
-      {selected && !dragging && (
-        <NodeResizer
-          color="var(--brand-cyan)"
-          isVisible={selected}
-          minWidth={NODE_LAYOUT.STRATEGY_NODE_WIDTH}
-          minHeight={NODE_LAYOUT.STRATEGY_NODE_MIN_HEIGHT}
-          maxWidth={NODE_LAYOUT.MAX_WIDTH}
-          maxHeight={NODE_LAYOUT.MAX_HEIGHT}
-          onResize={(_, { width, height }) => {
-            handleResize(width, height);
-          }}
-        />
-      )}
-
       {/* Output Handle */}
       <Handle
         type="source"
@@ -1265,57 +1280,9 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
       />
 
       <div className="flex flex-col h-full min-h-0">
-        {/* Header */}
-        <NodeHeader icon={Target} title={t('canvasNodes.strategyNode.title')} selected={selected}>
-          {hasData && (
-            <NodeButton
-              variant="ghost"
-              size="xs"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleOpenInNewTab();
-              }}
-              disabled={!hasData || isGenerating}
-              className="nodrag nopan"
-              title={t('canvasNodes.strategyNode.openInNewTab')}
-            >
-              <ExternalLink size={14} />
-            </NodeButton>
-          )}
-          {nodeData.onGeneratePDF && (
-            <NodeButton
-              variant="ghost"
-              size="xs"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleGeneratePDF();
-              }}
-              disabled={!hasData}
-              className="nodrag nopan"
-              title={t('canvasNodes.strategyNode.downloadPDF')}
-            >
-              <Download size={14} />
-            </NodeButton>
-          )}
-          {nodeData.onSave && (
-            <NodeButton
-              variant="ghost"
-              size="xs"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleSave();
-              }}
-              disabled={!hasData || isGenerating}
-              className="bg-brand-cyan/20 hover:bg-brand-cyan/30 text-foreground font-medium nodrag nopan"
-              title={t('common.save')}
-            >
-              <Save size={14} />
-            </NodeButton>
-          )}
-        </NodeHeader>
         {projectName && (
           <span
-            className="text-2xs text-neutral-400 -mt-2 node-margin truncate max-w-[200px]"
+            className="text-2xs text-neutral-400 -mt-2 node-margin truncate"
             title={projectName}
           >
             {projectName}
@@ -1335,12 +1302,12 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
-                  if (nodeData.onOpenProjectModal) {
-                    nodeData.onOpenProjectModal(id);
+                  if (actions.strategy.openProjectModal) {
+                    actions.strategy.openProjectModal(id);
                   }
                 }}
                 variant="default"
-                className="w-full px-3 py-2.5 gap-3 shadow-sm hover:shadow-md transition-[color,background-color,border-color,box-shadow,filter]"
+                className="w-full px-3 py-2.5 gap-3"
               >
                 <FolderOpen size={14} />
                 <span>{t('canvasNodes.strategyNode.selectExistingProject')}</span>
@@ -1355,7 +1322,7 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
                   setIsCreatingNew(true);
                 }}
                 variant="primary"
-                className="w-full px-3 py-2.5 gap-3 shadow-sm hover:shadow-md transition-[color,background-color,border-color,box-shadow,filter]"
+                className="w-full px-3 py-2.5 gap-3"
               >
                 <Plus size={14} />
                 <span>{t('canvasNodes.strategyNode.createNewProject')}</span>
@@ -1374,6 +1341,7 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
               type="text"
               value={projectName}
               onChange={handleNameChange}
+              onBlur={handleNameBlur}
               placeholder={t('canvasNodes.strategyNode.projectNamePlaceholder')}
               onMouseDown={(e) => e.stopPropagation()}
               onClick={(e) => e.stopPropagation()}
@@ -1388,34 +1356,39 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
             <NodeLabel className="text-neutral-300 font-medium">
               {t('canvasNodes.strategyNode.brandDescription')}
             </NodeLabel>
-            <Textarea
+            <PromptField
               value={prompt}
-              onChange={handlePromptChange}
+              onChange={(value) =>
+                handlePromptChange({
+                  target: { value },
+                } as React.ChangeEvent<HTMLTextAreaElement>)
+              }
               placeholder={t('canvasNodes.strategyNode.brandDescriptionPlaceholder')}
-              className="text-xs resize-none nodrag nopan bg-neutral-900/60 border-neutral-700/40 focus:border-neutral-600 "
-              rows={3}
+              className="text-xs"
+              minHeight={72}
+              maxHeight={240}
               disabled={isGenerating}
             />
           </div>
         )}
 
         {/* Analyze Button - Before Generate Sections */}
-        {nodeData.onInitialAnalysis && (isCreatingNew || !hasData || promptHasChanged) && (
+        {actions.strategy.initialAnalysis && (isCreatingNew || !hasData || promptHasChanged) && (
           <div className="mb-5">
             {isGenerating && generatingStep === 'marketResearch' ? (
               <div className="flex gap-3">
                 <NodeButton
                   onClick={(e) => {
                     e.stopPropagation();
-                    nodeData.onCancelGeneration?.(id);
+                    actions.strategy.cancelGeneration?.(id);
                   }}
                   variant="default"
-                  className="flex-1 px-3 py-2.5 gap-3 border-destructive/50 text-destructive hover:bg-destructive/20 shadow-sm hover:shadow-md transition-[color,background-color,border-color,box-shadow,filter] nodrag nopan"
+                  className="flex-1 px-3 py-2.5 gap-3 border-destructive/50 text-destructive hover:bg-destructive/20 nodrag nopan"
                 >
                   <XCircle size={14} />
                   <span>{t('common.cancel')}</span>
                 </NodeButton>
-                <div className="flex-1 px-3 py-2.5 bg-muted border-node border-neutral-800 rounded-md flex items-center justify-center gap-3 shadow-sm">
+                <div className="flex-1 px-3 py-2.5 bg-muted border-node border-neutral-800 rounded-md flex items-center justify-center gap-3">
                   <GlitchLoader size={14} />
                   <span className="text-xs text-foreground font-medium">
                     {t('canvasNodes.strategyNode.analyzing')}
@@ -1423,11 +1396,21 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
                 </div>
               </div>
             ) : (
-              <NodeButton
-                onClick={async (e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  if (!nodeData.onInitialAnalysis) {
+              <RunButton
+                icon={Target}
+                label={
+                  promptHasChanged && hasData
+                    ? t('canvasNodes.strategyNode.reAnalyze')
+                    : t('canvasNodes.strategyNode.analyze')
+                }
+                disabled={!prompt.trim() || isGenerating}
+                disabledReason={
+                  !prompt.trim()
+                    ? t('canvasNodes.strategyNode.pleaseEnterBrandDescription')
+                    : undefined
+                }
+                onClick={async () => {
+                  if (!actions.strategy.initialAnalysis) {
                     return;
                   }
 
@@ -1443,8 +1426,8 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
                   if (nameUpdateTimeoutRef.current) {
                     clearTimeout(nameUpdateTimeoutRef.current);
                     nameUpdateTimeoutRef.current = undefined;
-                    if (nodeData.onUpdateData) {
-                      nodeData.onUpdateData(id, { name: projectName });
+                    if (actions.strategy.updateData) {
+                      actions.strategy.updateData(id, { name: projectName });
                     }
                   }
 
@@ -1454,9 +1437,9 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
                   }
 
                   // Force update prompt immediately (don't wait for debounce)
-                  if (nodeData.onUpdateData) {
+                  if (actions.strategy.updateData) {
                     promptRef.current = prompt;
-                    nodeData.onUpdateData(id, { prompt });
+                    actions.strategy.updateData(id, { prompt });
                   }
 
                   devLog('Starting initial analysis', {
@@ -1468,7 +1451,7 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
                   });
                   try {
                     // Pass prompt directly to avoid race condition with nodesRef update
-                    await nodeData.onInitialAnalysis(id, prompt);
+                    await actions.strategy.initialAnalysis(id, prompt);
                     devLog('Initial analysis initiated');
                   } catch (error: any) {
                     devLog('Initial analysis failed', {
@@ -1479,17 +1462,7 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
                     });
                   }
                 }}
-                disabled={!prompt.trim() || isGenerating}
-                variant="primary"
-                className="w-full px-3 py-2.5 gap-3 shadow-sm hover:shadow-md transition-[color,background-color,border-color,box-shadow,filter]"
-              >
-                <Target size={14} />
-                <span>
-                  {promptHasChanged && hasData
-                    ? t('canvasNodes.strategyNode.reAnalyze')
-                    : t('canvasNodes.strategyNode.analyze')}
-                </span>
-              </NodeButton>
+              />
             )}
           </div>
         )}
@@ -1501,7 +1474,7 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
               <NodeLabel className="mb-0 text-neutral-300 font-medium">
                 {t('canvasNodes.strategyNode.generateSections')}
               </NodeLabel>
-              {nodeData.onGenerateAll && (
+              {actions.strategy.generateAll && (
                 <NodeButton
                   variant="ghost"
                   size="xs"
@@ -1560,14 +1533,21 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
                         'px-2.5 py-2 text-xs flex items-center gap-1.5 justify-center nodrag nopan relative',
                         isBlocked && 'opacity-60 grayscale'
                       )}
-                      title={isBlocked ? `Bloqueado: requer ${missingDepsLabels}` : section.label}
+                      title={
+                        isBlocked
+                          ? t('canvasNodes.strategyNode.blockedRequires', {
+                              sections: missingDepsLabels,
+                            })
+                          : section.label
+                      }
                     >
                       {isBlocked && (
-                        <Lock size={12} className="absolute top-1 right-1 text-destructive" />
+                        <Lock
+                          size={12}
+                          aria-hidden="true"
+                          className="absolute top-1 right-1 text-muted-foreground"
+                        />
                       )}
-                      <span className={cn('text-xs', isBlocked && 'opacity-50')}>
-                        {section.emoji}
-                      </span>
                       <span className={cn('truncate', isBlocked && 'opacity-50')}>
                         {section.label}
                       </span>
@@ -1580,7 +1560,7 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
 
         {/* Single Generation Status - Shows when any section is generating */}
         {isGenerating && (generatingStep || generatingSteps.length > 0) && (
-          <div className="mb-5 px-3 py-2.5 bg-muted border-node border-neutral-800 rounded-md flex items-center justify-between gap-3 shadow-sm">
+          <div className="mb-5 px-3 py-2.5 bg-muted border-node border-neutral-800 rounded-md flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <GlitchLoader size={12} />
               <span className="text-xs text-foreground font-medium">
@@ -1603,18 +1583,18 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
                         : t('canvasNodes.strategyNode.generating')}
               </span>
             </div>
-            {nodeData.onCancelGeneration && (
+            {actions.strategy.cancelGeneration && (
               <NodeButton
                 variant="ghost"
                 size="xs"
                 onClick={(e) => {
                   e.stopPropagation();
                   if (generatingStep === 'all') {
-                    nodeData.onCancelGeneration?.(id);
+                    actions.strategy.cancelGeneration?.(id);
                   } else if (generatingSteps.length > 0) {
-                    nodeData.onCancelGeneration?.(id, generatingSteps[0]);
+                    actions.strategy.cancelGeneration?.(id, generatingSteps[0]);
                   } else if (generatingStep) {
-                    nodeData.onCancelGeneration?.(id, generatingStep);
+                    actions.strategy.cancelGeneration?.(id, generatingStep);
                   }
                 }}
                 className="p-1 hover:bg-neutral-800 rounded"
@@ -1676,54 +1656,49 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
                 return (
                   <div
                     key={section.type}
-                    className="border-node border-neutral-700/40 rounded-md overflow-hidden group bg-neutral-900/30 shadow-sm hover:shadow-md transition-[color,background-color,border-color,box-shadow,filter]"
+                    className="border-node border-neutral-700/40 rounded-md overflow-hidden group bg-neutral-900/30"
                   >
-                    <NodeButton
-                      variant="ghost"
-                      size="full"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        toggleSection(section.type);
-                      }}
-                      className="flex items-center justify-between px-3.5 py-2.5 nodrag nopan"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        {sectionHasData && !isGeneratingSection && (
-                          <div
-                            onClick={(e) => handleDeleteSection(section.type, e)}
-                            className={cn(
-                              'p-1 hover:bg-destructive/20 rounded-md cursor-pointer transition-colors',
-                              hoverReveal
-                            )}
-                            title={t('canvasNodes.strategyNode.deleteSection', {
-                              section: section.label,
-                            })}
-                            role="button"
-                            tabIndex={0}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' || e.key === ' ') {
-                                e.preventDefault();
-                                handleDeleteSection(section.type, e as any);
-                              }
-                            }}
-                          >
-                            <X size={12} className="text-destructive hover:text-destructive" />
-                          </div>
-                        )}
-                        <span className="text-sm">{section.emoji}</span>
-                        <NodeLabel className="mb-0 text-neutral-200">
-                          {section.label}
+                    <div className="flex items-center gap-1 pr-2">
+                      <button
+                        type="button"
+                        aria-expanded={isSectionExpanded}
+                        onMouseDown={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleSection(section.type);
+                        }}
+                        className="nodrag nopan flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-2 px-3.5 py-2.5 text-left transition-colors duration-[var(--dur-fast)] hover:bg-neutral-900/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                      >
+                        <span className="flex min-w-0 items-center gap-2 text-xs font-medium text-neutral-200">
+                          <span className="truncate">{section.label}</span>
                           {sectionHasData && !isGeneratingSection && (
-                            <span className="ml-2 text-success text-2xs">✓</span>
+                            <Check size={12} aria-hidden="true" className="shrink-0 text-success" />
                           )}
-                        </NodeLabel>
-                      </div>
-                      {isSectionExpanded ? (
-                        <ChevronUp size={14} className="text-neutral-400" />
-                      ) : (
-                        <ChevronDown size={14} className="text-neutral-400" />
+                        </span>
+                        <ChevronDown
+                          size={14}
+                          aria-hidden="true"
+                          className={cn(
+                            'shrink-0 text-neutral-400 transition-transform duration-[var(--dur-fast)] ease-[var(--ease-out)]',
+                            isSectionExpanded && 'rotate-180'
+                          )}
+                        />
+                      </button>
+                      {sectionHasData && !isGeneratingSection && (
+                        <NodeHeaderIconButton
+                          onClick={(e) => handleDeleteSection(section.type, e)}
+                          className={cn('h-6 w-6 hover:text-destructive', hoverReveal)}
+                          aria-label={t('canvasNodes.strategyNode.deleteSection', {
+                            section: section.label,
+                          })}
+                          title={t('canvasNodes.strategyNode.deleteSection', {
+                            section: section.label,
+                          })}
+                        >
+                          <X size={12} />
+                        </NodeHeaderIconButton>
                       )}
-                    </NodeButton>
+                    </div>
 
                     {isSectionExpanded && (
                       <div
@@ -1731,22 +1706,12 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
                         onWheel={(e) => e.stopPropagation()}
                       >
                         {sectionHasData && content && (
-                          <AutoResizeTextarea
+                          <PromptField
                             value={content}
-                            onChange={(e) =>
-                              handleSectionContentChange(section.type, e.target.value)
-                            }
-                            className="text-xs resize-none nodrag nopan w-full bg-neutral-900/60 border-neutral-700/40 focus:border-neutral-600 "
+                            onChange={(value) => handleSectionContentChange(section.type, value)}
+                            className="text-xs"
                             minHeight={40}
                             maxHeight={400}
-                            onWheel={(e) => {
-                              const target = e.currentTarget;
-                              const isScrollable = target.scrollHeight > target.clientHeight;
-                              // Only prevent zoom if textarea is scrollable and we're scrolling within it
-                              if (isScrollable) {
-                                e.stopPropagation();
-                              }
-                            }}
                           />
                         )}
                       </div>
@@ -1758,7 +1723,7 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
           </div>
         )}
       </div>
-    </NodeContainer>
+    </NodeShell>
   );
 });
 

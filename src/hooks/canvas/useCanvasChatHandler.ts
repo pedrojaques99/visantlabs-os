@@ -32,7 +32,6 @@ type NodeCreationFunctions = {
     initialText?: string
   ) => string | undefined;
   addMergeNode?: (customPosition?: { x: number; y: number }) => string | undefined;
-  addEditNode?: (customPosition?: { x: number; y: number }) => string | undefined;
   addImageNode?: (customPosition?: { x: number; y: number }) => string | undefined;
   addImageNodeWithMedia?: (
     customPosition?: { x: number; y: number },
@@ -126,7 +125,7 @@ export const useCanvasChatHandler = ({
         strategy: 'Strategy',
         text: 'Text',
         merge: 'Merge',
-        edit: 'Edit',
+        edit: 'Prompt',
         image: 'Image',
       };
 
@@ -169,8 +168,13 @@ export const useCanvasChatHandler = ({
           }
           break;
         case 'edit':
-          if (creators.addEditNode) {
-            newNodeId = creators.addEditNode(undefined);
+          // The Edit node is gone: editing an image = a Prompt node with the
+          // image wired into its first input (connected below via input-1).
+          if (creators.addPromptNode) {
+            newNodeId = creators.addPromptNode(
+              undefined,
+              initialData as Partial<PromptNodeData> | undefined
+            );
           }
           break;
         case 'image':
@@ -199,7 +203,7 @@ export const useCanvasChatHandler = ({
               strategy: undefined, // StrategyNode doesn't need output connections
               text: undefined, // TextNode doesn't need output connections
               merge: 'input-1', // MergeNode has multiple inputs
-              edit: null, // EditNode has single input
+              edit: 'input-1', // 'edit' creates a Prompt node (image goes to input-1)
               image: undefined, // ImageNode doesn't need input connections from chat output
             };
 

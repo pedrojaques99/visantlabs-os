@@ -1,5 +1,6 @@
 import React, { useState, useEffect, memo, useRef, useCallback } from 'react';
-import { type NodeProps, type Node, useReactFlow, NodeResizer, Position } from '@xyflow/react';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
+import { type NodeProps, type Node, useReactFlow, Position } from '@xyflow/react';
 import {
   Image as ImageIcon,
   ChevronDown,
@@ -17,36 +18,31 @@ import {
   LayoutGrid,
   Diamond,
   Check,
+  Copy,
+  Trash2,
 } from '@/lib/ui/icons';
-import { GlitchLoader } from '@/components/ui/GlitchLoader';
-import { Tooltip } from '@/components/ui/Tooltip';
 import type { MockupNodeData } from '@/types/reactFlow';
 import type { MockupPresetType, MockupPreset } from '@/types/mockupPresets';
 import type { Mockup } from '@/services/mockupApi';
 import type { GeminiModel, SeedreamModel, AspectRatio, Resolution } from '@/types/types';
 import { cn } from '@/lib/utils';
-import {
-  getAllPresets,
-  getPreset,
-  getAllPresetsAsync,
-  clearPresetsCache,
-} from '@/services/mockupPresetsService';
+import { getAllPresets, getPreset, getAllPresetsAsync } from '@/services/mockupPresetsService';
 import { MockupPresetModal } from '../MockupPresetModal';
 import { getImageUrl, isSafeUrl } from '@/utils/imageUtils';
 import { ConnectedImagesDisplay } from './ConnectedImagesDisplay';
 import { CATEGORY_CONFIG } from '../PresetCard';
 import { NodeHandles } from './shared/NodeHandles';
 import { LabeledHandle } from './shared/LabeledHandle';
-import { NodeContainer } from './shared/NodeContainer';
+import { NodeShell, type NodeMenuItem } from './shared/NodeShell';
+import { RunButton } from './shared/RunButton';
+import { PromptField } from './shared/PromptField';
 import { NodeLabel } from './shared/node-label';
 import { getCreditsRequired } from '@/utils/creditCalculator';
 import { NodeMediaDisplay } from './shared/NodeMediaDisplay';
 import { GEMINI_MODELS, DEFAULT_MODEL, DEFAULT_ASPECT_RATIO } from '@/constants/geminiModels';
 import { supportsOutputConfig } from '@/utils/canvas/generationContext';
 import { isSeedreamModel } from '@/constants/seedreamModels';
-import { NodeHeader } from './shared/node-header';
 import { toast } from 'sonner';
-import { Textarea } from '@/components/ui/textarea';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useNodeResize } from '@/hooks/canvas/useNodeResize';
 import { applyPresetDataToNodes } from '@/lib/presetImportUtils';
@@ -55,7 +51,6 @@ import { ModelSelector } from '../shared/ModelSelector';
 import { AdvancedModelSettings } from './shared/AdvancedModelSettings';
 import { Input } from '@/components/ui/input';
 import { useBrandKit } from '@/contexts/BrandKitContext';
-import { useNodes } from '@xyflow/react';
 import { useOutputDefaults } from '@/hooks/canvas/useOutputDefaults';
 
 const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
@@ -63,11 +58,12 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
   selected,
   id,
   dragging,
+  width,
 }) => {
+  const actions = useCanvasActions();
   const { t, tOr } = useTranslation();
 
-  const { setNodes } = useReactFlow();
-  const nodes = useNodes();
+  const { setNodes, getNode } = useReactFlow();
   const { handleResize: handleResizeWithDebounce, fitToContent } = useNodeResize();
   const [selectedPresetId, setSelectedPresetId] = useState<MockupPresetType | string>(
     (data.selectedPreset as MockupPresetType | string) || 'cap'
@@ -131,23 +127,14 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
     loadPresets();
   }, []);
 
-  // Reload presets when modal closes (cache might have been updated)
+  // The modal may refresh the shared presets cache: re-read it (sync, no fetch) when it closes.
+  // Never clear the global cache from a node: every other mockup node would refetch.
+  const wasPresetModalOpen = useRef(false);
   useEffect(() => {
-    if (!isPresetModalOpen) {
-      // Clear cache to force reload that includes community presets
-      clearPresetsCache();
-      // Reload presets after modal closes to get any cache updates
-      const reloadPresets = async () => {
-        try {
-          const allPresets = await getAllPresetsAsync();
-          setLoadedPresets(allPresets);
-        } catch (error) {
-          console.error('Failed to reload presets:', error);
-          // Keep existing loaded presets if reload fails
-        }
-      };
-      reloadPresets();
+    if (wasPresetModalOpen.current && !isPresetModalOpen) {
+      setLoadedPresets(getAllPresets());
     }
+    wasPresetModalOpen.current = isPresetModalOpen;
   }, [isPresetModalOpen]);
 
   // Use loaded presets if available, otherwise fallback to sync presets
@@ -230,15 +217,15 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
       allNodes as any,
       { id: presetId as string },
       (nodeId, updates) => {
-        if (data.onUpdateData) {
-          data.onUpdateData(nodeId, updates);
+        if (actions.mockup.updateData) {
+          actions.mockup.updateData(nodeId, updates);
         }
       },
       id
     );
 
-    if (!updated && data.onUpdateData) {
-      data.onUpdateData(id, {
+    if (!updated && actions.mockup.updateData) {
+      actions.mockup.updateData(id, {
         selectedPreset: presetId as any,
         customPrompt: '',
       });
@@ -259,8 +246,8 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
     setColorInput(value);
     const valid = /^#([0-9A-F]{3}){1,2}$/i.test(value);
     setIsValidColor(valid);
-    if (data.onUpdateData) {
-      data.onUpdateData(id, { colorInput: value, isValidColor: valid });
+    if (actions.mockup.updateData) {
+      actions.mockup.updateData(id, { colorInput: value, isValidColor: valid });
     }
   };
 
@@ -271,8 +258,12 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
       setSelectedColors(newColors);
       setColorInput('');
       setIsValidColor(false);
-      if (data.onUpdateData) {
-        data.onUpdateData(id, { selectedColors: newColors, colorInput: '', isValidColor: false });
+      if (actions.mockup.updateData) {
+        actions.mockup.updateData(id, {
+          selectedColors: newColors,
+          colorInput: '',
+          isValidColor: false,
+        });
       }
     }
   };
@@ -280,42 +271,28 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
   const handleRemoveColor = (colorToRemove: string) => {
     const newColors = selectedColors.filter((color) => color !== colorToRemove);
     setSelectedColors(newColors);
-    if (data.onUpdateData) {
-      data.onUpdateData(id, { selectedColors: newColors });
+    if (actions.mockup.updateData) {
+      actions.mockup.updateData(id, { selectedColors: newColors });
     }
   };
 
   const handleWithHumanChange = (value: boolean) => {
     setWithHuman(value);
-    if (data.onUpdateData) {
-      data.onUpdateData(id, { withHuman: value });
+    if (actions.mockup.updateData) {
+      actions.mockup.updateData(id, { withHuman: value });
     }
   };
 
-  const handlePromptChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const value = e.target.value;
+  const handlePromptChange = (value: string) => {
     setCustomPrompt(value);
-    if (data.onUpdateData) {
-      data.onUpdateData(id, { customPrompt: value });
-    }
-    // Auto-resize textarea
-    if (textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
-      textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`;
+    if (actions.mockup.updateData) {
+      actions.mockup.updateData(id, { customPrompt: value });
     }
   };
-
-  // Auto-resize textarea on mount and when prompt opens
-  useEffect(() => {
-    if (isPromptOpen && textareaRef.current) {
-      textareaRef.current.style.height = 'auto';
-      textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`;
-    }
-  }, [isPromptOpen, customPrompt]);
 
   const handleAddToBoard = (url: string, type: 'image' | 'logo') => {
     const newNodeId = `image-${Date.now()}`;
-    const currentNode = nodes.find((n) => n.id === id);
+    const currentNode = getNode(id);
     const x = currentNode ? currentNode.position.x + 450 : 0;
     const y = currentNode ? currentNode.position.y : 0;
 
@@ -334,27 +311,27 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
             brandingTags: [],
             aspectRatio: '1:1',
           },
-          label: type === 'logo' ? 'Brand Logo' : 'Brand Asset',
-          onUpdateData: data.onUpdateData,
-          onDelete: data.onDelete,
-          onResize: data.onResize,
+          label:
+            type === 'logo'
+              ? t('canvasNodes.shared.brandLogoLabel')
+              : t('canvasNodes.shared.brandAssetLabel'),
         } as any,
       })
     );
   };
 
   const handleSelectAsset = (url: string, type: 'image' | 'logo') => {
-    if (data.onUpdateData) {
+    if (actions.mockup.updateData) {
       if (type === 'logo') {
-        data.onUpdateData(id, { connectedLogo: url });
+        actions.mockup.updateData(id, { connectedLogo: url });
       } else {
-        data.onUpdateData(id, { connectedImage: url });
+        actions.mockup.updateData(id, { connectedImage: url });
       }
     }
   };
 
   const handleGenerate = async () => {
-    if (!data.onGenerate) {
+    if (!actions.mockup.generate) {
       return;
     }
 
@@ -380,7 +357,7 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
     const finalResolution = hasConfig ? resolution : undefined;
     const finalAspectRatio = hasConfig ? aspectRatio : undefined;
 
-    await data.onGenerate(
+    await actions.mockup.generate(
       id,
       imageToUse,
       selectedPresetId,
@@ -396,44 +373,84 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
   // Handle resize from NodeResizer (com debounce - aplica apenas quando soltar o mouse)
   const handleResize = useCallback(
     (width: number, height: number) => {
-      handleResizeWithDebounce(id, width, 'auto', data.onResize);
+      handleResizeWithDebounce(id, width, 'auto');
     },
-    [id, data.onResize, handleResizeWithDebounce]
+    [id, handleResizeWithDebounce]
   );
 
   const handleFitToContent = useCallback(() => {
     // For mockup nodes, we set height to auto
-    fitToContent(id, 'auto', 'auto', data.onResize);
-  }, [id, data.onResize, fitToContent]);
+    fitToContent(id, 'auto', 'auto');
+  }, [id, fitToContent]);
+
+  const creditsRequired = getCreditsRequired(model, resolution);
+  const menu: NodeMenuItem[] = [
+    ...(actions.mockup.addMockupNode
+      ? [
+          {
+            label: t('canvasNodes.mockupNode.addAnotherMockupNode'),
+            icon: Plus,
+            onSelect: () => actions.mockup.addMockupNode?.(id),
+          },
+        ]
+      : []),
+    ...(actions.node.duplicate
+      ? [
+          {
+            label: t('canvasNodes.shared.duplicate'),
+            icon: Copy,
+            onSelect: () => actions.node.duplicate(id),
+          },
+        ]
+      : []),
+    ...(actions.node.remove
+      ? [
+          {
+            label: t('canvasNodes.shared.delete'),
+            icon: Trash2,
+            destructive: true,
+            separated: true,
+            onSelect: () => actions.node.remove?.(id),
+          },
+        ]
+      : []),
+  ];
 
   return (
-    <NodeContainer
+    <NodeShell
+      type="mockup"
       selected={selected}
       dragging={dragging}
+      width={width}
+      icon={categoryConfig.icon}
+      title={categoryTitle}
       warning={data.oversizedWarning}
       onFitToContent={handleFitToContent}
-      className="min-w-[320px]"
-      style={{
-        height: 'auto',
+      onResize={handleResize}
+      style={{ height: 'auto' }}
+      isBrandActive={isBrandActive}
+      onToggleBrand={(active) => {
+        setIsBrandActive(active);
+        if (actions.mockup.updateData) actions.mockup.updateData(id, { isBrandActive: active });
       }}
-      onContextMenu={(e) => {
-        // Allow ReactFlow to handle the context menu event
-      }}
-    >
-      {selected && !dragging && (
-        <NodeResizer
-          color="var(--brand-cyan)"
-          isVisible={selected}
-          minWidth={280}
-          minHeight={200}
-          maxWidth={2000}
-          maxHeight={2000}
-          onResize={(_, { width, height }) => {
-            handleResize(width, height);
-          }}
+      onOpenMediaLibrary={() =>
+        openLibrary({ onSelectAsset: handleSelectAsset, onAddToBoard: handleAddToBoard })
+      }
+      menu={menu}
+      footer={
+        <RunButton
+          label={t('canvasNodes.mockupNode.generateMockup')}
+          loadingLabel={t('canvasNodes.mockupNode.generating')}
+          icon={Diamond}
+          isLoading={isLoading}
+          disabled={!hasConnectedImage}
+          disabledReason={t('canvasNodes.mockupNode.logoRequired')}
+          credits={creditsRequired}
+          hint={`${t('canvasNodes.promptNode.creditsRequired')} ${creditsRequired} ${t('canvasNodes.promptNode.credits')}`}
+          onClick={handleGenerate}
         />
-      )}
-
+      }
+    >
       <LabeledHandle
         type="target"
         position={Position.Left}
@@ -443,21 +460,6 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
         type="source"
         position={Position.Right}
         label={t('canvasNodes.mockupNode.output')}
-      />
-
-      {/* Header */}
-      <NodeHeader
-        icon={categoryConfig.icon}
-        title={categoryTitle}
-        selected={selected}
-        isBrandActive={isBrandActive}
-        onToggleBrand={(active) => {
-          setIsBrandActive(active);
-          if (data.onUpdateData) data.onUpdateData(id, { isBrandActive: active });
-        }}
-        onOpenMediaLibrary={() =>
-          openLibrary({ onSelectAsset: handleSelectAsset, onAddToBoard: handleAddToBoard })
-        }
       />
 
       {/* Preset Selector - Button to open modal */}
@@ -533,7 +535,7 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
       {/* HIERARCHY: Logo (priority 1) as primary focus, Identity (priority 2) as context/colors/vibe */}
       <div
         className={cn(
-          'node-margin space-y-[var(--node-gap)] transition-[color,background-color,border-color,opacity] duration-300',
+          'node-margin space-y-[var(--node-gap)] transition-[color,background-color,border-color,opacity] duration-[var(--dur-fast)]',
           !isBrandActive && 'opacity-30 grayscale pointer-events-none'
         )}
       >
@@ -543,8 +545,8 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
             label={t('canvasNodes.mockupNode.logoFromBrandCore')}
             showLabel={true}
             onImageRemove={() => {
-              if (data.onUpdateData) {
-                data.onUpdateData(id, { connectedLogo: undefined });
+              if (actions.mockup.updateData) {
+                actions.mockup.updateData(id, { connectedLogo: undefined });
               }
             }}
           />
@@ -561,8 +563,8 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
             }`}
             showLabel={true}
             onImageRemove={() => {
-              if (data.onUpdateData) {
-                data.onUpdateData(id, { connectedIdentity: undefined });
+              if (actions.mockup.updateData) {
+                actions.mockup.updateData(id, { connectedIdentity: undefined });
               }
             }}
           />
@@ -583,8 +585,8 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
           label={t('canvasNodes.mockupNode.inputImage')}
           showLabel={true}
           onImageRemove={() => {
-            if (data.onUpdateData) {
-              data.onUpdateData(id, { connectedImage: undefined });
+            if (actions.mockup.updateData) {
+              actions.mockup.updateData(id, { connectedImage: undefined });
             }
           }}
         />
@@ -603,8 +605,8 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
               const initialPrompt = connectedTextDirection || basePrompt;
               if (initialPrompt) {
                 setCustomPrompt(initialPrompt);
-                if (data.onUpdateData) {
-                  data.onUpdateData(id, { customPrompt: initialPrompt });
+                if (actions.mockup.updateData) {
+                  actions.mockup.updateData(id, { customPrompt: initialPrompt });
                 }
               }
             }
@@ -622,12 +624,17 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
             <FileText size={12} />
             <span className="text-xs">{t('canvasNodes.mockupNode.editPrompt')}</span>
             {customPrompt && customPrompt.trim() && (
-              <span className="text-2xs text-muted-foreground">(custom)</span>
+              <span className="text-2xs text-muted-foreground">
+                {t('canvasNodes.mockupNode.customTag')}
+              </span>
             )}
           </div>
           <ChevronRight
             size={12}
-            className={cn('transition-transform duration-200', isPromptOpen && 'rotate-90')}
+            className={cn(
+              'transition-transform duration-[var(--dur-fast)] ease-[var(--ease-out)]',
+              isPromptOpen && 'rotate-90'
+            )}
           />
         </NodeButton>
       </div>
@@ -635,16 +642,16 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
       {/* Prompt Editor Textarea */}
       {isPromptOpen && (
         <div className="mb-2">
-          <Textarea
-            ref={textareaRef}
+          <PromptField
+            textareaRef={textareaRef}
             value={customPrompt}
             onChange={handlePromptChange}
             onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
             placeholder={basePrompt || t('canvasNodes.mockupNode.enterCustomPrompt')}
             disabled={isLoading}
-            className="text-xs nodrag nopan"
-            rows={1}
+            minHeight={64}
+            className="text-xs"
           />
           <p className="text-2xs text-neutral-500 mt-1">
             {customPrompt && customPrompt.trim()
@@ -686,7 +693,10 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
           </div>
           <ChevronRight
             size={12}
-            className={cn('transition-transform duration-200', isColorSectionOpen && 'rotate-90')}
+            className={cn(
+              'transition-transform duration-[var(--dur-fast)] ease-[var(--ease-out)]',
+              isColorSectionOpen && 'rotate-90'
+            )}
           />
         </NodeButton>
 
@@ -696,11 +706,13 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
               type="image"
               variant="node"
               selectedModel={model}
-              onModelChange={(newModel, provider) => {
+              onModelChange={(newModel, provider, meta) => {
                 setModel(newModel as GeminiModel | SeedreamModel);
+                // Auto-swap of an unavailable model: shown, saved only on generate.
+                if (meta?.auto) return;
                 persistDefaults({ model: newModel });
-                if (data.onUpdateData) {
-                  data.onUpdateData(id, {
+                if (actions.mockup.updateData) {
+                  actions.mockup.updateData(id, {
                     model: newModel as GeminiModel | SeedreamModel,
                     provider,
                   });
@@ -711,11 +723,11 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
               onSyncResolution={(res) => {
                 setResolution(res);
                 persistDefaults({ resolution: res });
-                if (data.onUpdateData) data.onUpdateData(id, { resolution: res });
+                if (actions.mockup.updateData) actions.mockup.updateData(id, { resolution: res });
               }}
               onClearAdvancedConfig={() => {
-                if (data.onUpdateData) {
-                  data.onUpdateData(id, {
+                if (actions.mockup.updateData) {
+                  actions.mockup.updateData(id, {
                     resolution: undefined,
                     aspectRatio: undefined,
                   });
@@ -731,17 +743,18 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
                 onAspectRatioChange={(ratio) => {
                   setAspectRatio(ratio);
                   persistDefaults({ aspectRatio: ratio });
-                  if (data.onUpdateData) data.onUpdateData(id, { aspectRatio: ratio });
+                  if (actions.mockup.updateData)
+                    actions.mockup.updateData(id, { aspectRatio: ratio });
                 }}
                 onResolutionChange={(res) => {
                   setResolution(res);
                   persistDefaults({ resolution: res });
-                  if (data.onUpdateData) data.onUpdateData(id, { resolution: res });
+                  if (actions.mockup.updateData) actions.mockup.updateData(id, { resolution: res });
                 }}
                 onModelChange={(newModel) => {
                   setModel(newModel);
                   persistDefaults({ model: newModel });
-                  if (data.onUpdateData) data.onUpdateData(id, { model: newModel });
+                  if (actions.mockup.updateData) actions.mockup.updateData(id, { model: newModel });
                 }}
                 isLoading={isLoading}
               />
@@ -774,7 +787,7 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
                   {(isValidColor || !colorInput) && (
                     <span
                       className="absolute left-2 w-3 h-3 rounded-md border-node border-neutral-600"
-                      style={{ backgroundColor: isValidColor ? colorInput : 'brand-cyan' }}
+                      style={{ backgroundColor: isValidColor ? colorInput : 'transparent' }}
                     ></span>
                   )}
                 </div>
@@ -873,72 +886,6 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
         </div>
       )}
 
-      {/* Generate Button */}
-      <Tooltip
-        content={`${t('canvasNodes.promptNode.creditsRequired')} ${getCreditsRequired(
-          model,
-          resolution
-        )} ${t('canvasNodes.promptNode.credits')}`}
-        delay={500}
-      >
-        <NodeButton
-          variant="primary"
-          size="full"
-          onClick={(e) => {
-            e.stopPropagation();
-            handleGenerate();
-          }}
-          onMouseDown={(e) => e.stopPropagation()}
-          disabled={isLoading || !hasConnectedImage}
-          className="node-interactive group/gen"
-        >
-          {isLoading ? (
-            <div className="flex items-center justify-center gap-2">
-              <GlitchLoader size={14} />
-              <span>{t('canvasNodes.mockupNode.generating')}</span>
-            </div>
-          ) : (
-            <div className="flex items-center justify-center gap-2">
-              <Diamond size={14} className="group-hover/gen:rotate-12 transition-transform" />
-              <span className="font-medium tracking-tight">
-                {t('canvasNodes.mockupNode.generateMockup')}
-              </span>
-              <div className="flex items-center gap-1 ml-1 px-1.5 py-0.5 rounded-full bg-background/50 text-2xs text-foreground">
-                <Diamond size={10} className="opacity-50 fill-current" />
-                {getCreditsRequired(model, resolution)}
-              </div>
-            </div>
-          )}
-        </NodeButton>
-      </Tooltip>
-
-      {/* Add Mockup Button */}
-      <div className="mt-2 pt-2 border-t border-neutral-700/30 flex justify-center">
-        <NodeButton
-          variant="ghost"
-          size="xs"
-          onClick={(e) => {
-            e.stopPropagation();
-            if (data.onAddMockupNode) {
-              data.onAddMockupNode();
-            }
-          }}
-          onMouseDown={(e) => {
-            e.stopPropagation();
-          }}
-          disabled={isLoading}
-          className={cn(
-            'w-6 h-6 flex items-center justify-center rounded-md border-node transition-[color,background-color,border-color,opacity] node-interactive',
-            'bg-neutral-900/50 border-neutral-700/50 hover:bg-neutral-800/50 hover:border-neutral-600/50',
-            'text-neutral-400 hover:text-brand-cyan',
-            isLoading && 'opacity-50 cursor-not-allowed'
-          )}
-          title={t('canvasNodes.mockupNode.addAnotherMockupNode')}
-        >
-          <Plus size={12} />
-        </NodeButton>
-      </div>
-
       {/* Preset Selection Modal */}
       <MockupPresetModal
         isOpen={isPresetModalOpen}
@@ -951,7 +898,7 @@ const MockupNodeComponent: React.FC<NodeProps<Node<MockupNodeData>>> = ({
         userMockups={userMockups || []}
         isLoading={isLoading}
       />
-    </NodeContainer>
+    </NodeShell>
   );
 };
 
@@ -988,6 +935,7 @@ export const MockupNode = memo(MockupNodeComponent, (prevProps, nextProps) => {
     prevProps.id === nextProps.id &&
     prevProps.selected === nextProps.selected &&
     prevProps.dragging === nextProps.dragging &&
+    prevProps.width === nextProps.width &&
     prevProps.data.isLoading === nextProps.data.isLoading &&
     prevProps.data.selectedPreset === nextProps.data.selectedPreset &&
     prevProps.data.resultImageUrl === nextProps.data.resultImageUrl &&

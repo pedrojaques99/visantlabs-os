@@ -1,4 +1,5 @@
 import React, { memo, useCallback } from 'react';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { Play, Square, RotateCcw, CheckCircle2, XCircle, Clock } from '@/lib/ui/icons';
 import type { BatchRunnerNodeData, BatchResult } from '@/types/reactFlow';
@@ -16,6 +17,7 @@ const STATUS_ICON: Record<BatchResult['status'], React.ReactNode> = {
 };
 
 export const BatchRunnerNode = memo(({ data, selected, id, dragging }: NodeProps<any>) => {
+  const actions = useCanvasActions();
   const { t } = useTranslation();
   const nodeData = data as BatchRunnerNodeData;
   const { status = 'idle', results = [] } = nodeData;
@@ -29,21 +31,21 @@ export const BatchRunnerNode = memo(({ data, selected, id, dragging }: NodeProps
   const progress = total > 0 ? Math.round(((done + failed) / total) * 100) : 0;
 
   const handleRun = useCallback(() => {
-    nodeData.onRun?.(id);
+    actions.batchRunner.run?.(id);
   }, [id, nodeData]);
 
   const handleCancel = useCallback(() => {
-    nodeData.onCancel?.(id);
+    actions.batchRunner.cancel?.(id);
   }, [id, nodeData]);
 
   const handleReset = useCallback(() => {
-    if (nodeData.onUpdateData) {
-      nodeData.onUpdateData(id, { status: 'idle', results: [] });
+    if (actions.batchRunner.updateData) {
+      actions.batchRunner.updateData(id, { status: 'idle', results: [] });
     }
   }, [id, nodeData]);
 
   return (
-    <NodeContainer selected={selected} dragging={dragging} className="min-w-[280px] max-w-[340px]">
+    <NodeContainer selected={selected} dragging={dragging} minWidth={280} className="max-w-[340px]">
       {/* Input handles */}
       <Handle
         type="target"

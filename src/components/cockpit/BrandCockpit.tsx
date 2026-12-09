@@ -8,7 +8,8 @@ import { DemoBrandBanner } from '@/components/onboarding/DemoBrandBanner';
 import { BrandAvatar } from '@/components/brand/BrandAvatar';
 import { extractBrandTheme } from '@/components/brand/BrandReadOnlyView';
 import { useTheme } from '@/hooks/useTheme';
-import { useBrandGuideline } from '@/hooks/queries/useBrandGuidelines';
+import { useQueryClient } from '@tanstack/react-query';
+import { BRAND_GUIDELINE_KEYS, useBrandGuideline } from '@/hooks/queries/useBrandGuidelines';
 import { useActiveBrand } from '@/contexts/ActiveBrandContext';
 import { useBrandMockups } from '@/hooks/queries/useBrandMockups';
 import { useConnectBrandToAI } from '@/hooks/useConnectBrandToAI';
@@ -46,6 +47,11 @@ const SurpriseMockupHero = lazyWithRetry(() =>
 );
 
 // Trocar logo principal (upload / da media / promover existente) — on demand.
+const ShareGuidelineDialog = lazyWithRetry(() =>
+  import('@/components/brand/guidelines/ShareGuidelineDialog').then((m) => ({
+    default: m.ShareGuidelineDialog,
+  }))
+);
 const ChangeLogoDialog = lazyWithRetry(() =>
   import('@/components/brand/ChangeLogoDialog').then((m) => ({
     default: m.ChangeLogoDialog,
@@ -97,14 +103,23 @@ export const BrandCockpit: React.FC = () => {
   // `lastRoute` é o que diferencia os dois casos.
   const { brandId: routeBrandId } = useParams<{ brandId: string }>();
   const lastRoute = useRef<string | undefined>(undefined);
+  // The brand that was active when the URL took over. Until the context reports the URL's brand,
+  // seeing that old value again is NOT the user switching back: a re-run of this effect (StrictMode,
+  // a render before the context update lands) used to bounce a pasted /cockpit/X link to the old brand.
+  const staleActive = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!routeBrandId) return;
     if (routeBrandId !== lastRoute.current) {
       lastRoute.current = routeBrandId;
+      staleActive.current = activeBrandId ?? undefined;
       if (routeBrandId !== activeBrandId) setActiveBrand(routeBrandId);
       return;
     }
-    if (activeBrandId && activeBrandId !== routeBrandId) {
+    if (activeBrandId === routeBrandId) {
+      staleActive.current = undefined; // in sync: from here on the switcher leads
+      return;
+    }
+    if (activeBrandId && activeBrandId !== staleActive.current) {
       navigate(`/cockpit/${activeBrandId}`, { replace: true });
     }
   }, [routeBrandId, activeBrandId, setActiveBrand, navigate]);
@@ -207,11 +222,13 @@ export const BrandCockpit: React.FC = () => {
   // (que substituiu o painel de sugestões) consome isto; se a marca não é
   // compartilhável, o fallback abre a marca pra compartilhar antes de mintar o link.
   const { connecting, connect } = useConnectBrandToAI();
+  // No public link yet → open the SHARE flow right here (it mints the link).
+  // Before, it navigated to the guideline view, which opened nothing: a dead end.
+  const [shareOpen, setShareOpen] = useState(false);
+  const qc = useQueryClient();
   const handleConnect = useCallback(async () => {
-    await connect(heroBrand?.publicSlug, () =>
-      navigate(activeBrandId ? `/brand-guidelines?id=${activeBrandId}` : '/brand-guidelines')
-    );
-  }, [connect, heroBrand?.publicSlug, activeBrandId, navigate]);
+    await connect(heroBrand?.publicSlug, () => setShareOpen(true));
+  }, [connect, heroBrand?.publicSlug]);
 
   // ── Brand Depth — the "save file" of the brand: how deep the guideline is,
   // from the same completeness scorer the grid uses. Deterministic, zero backend.
@@ -644,6 +661,20 @@ export const BrandCockpit: React.FC = () => {
             }}
             guideline={activeBrand}
             initialPrompt={mockupPrompt}
+          />
+        </React.Suspense>
+      )}
+
+      {/* Compartilhar — aberto pelo Conectar quando a marca ainda não tem link. */}
+      {shareOpen && heroBrand && (
+        <React.Suspense fallback={null}>
+          <ShareGuidelineDialog
+            isOpen={shareOpen}
+            onClose={() => setShareOpen(false)}
+            guideline={heroBrand}
+            onUpdate={(g) => {
+              if (g.id) qc.setQueryData(BRAND_GUIDELINE_KEYS.detail(g.id), g);
+            }}
           />
         </React.Suspense>
       )}

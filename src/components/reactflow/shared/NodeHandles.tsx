@@ -1,25 +1,32 @@
-import { Handle, Position } from '@xyflow/react';
-import { cn } from '@/lib/utils';
-import type { HandleType } from './LabeledHandle';
+import { Position } from '@xyflow/react';
+import { LabeledHandle, type HandleType } from './LabeledHandle';
 
 interface NodeHandlesProps {
   handleType?: HandleType;
+  /** Labels shown on hover (optional). */
+  inputLabel?: string;
+  outputLabel?: string;
 }
 
-export const NodeHandles = ({ handleType = 'image' }: NodeHandlesProps) => {
+/** Default in/out pair (left target, right source), drawn by the one handle component. */
+export const NodeHandles = ({
+  handleType = 'image',
+  inputLabel,
+  outputLabel,
+}: NodeHandlesProps) => {
   return (
     <>
-      <Handle
+      <LabeledHandle
         type="target"
         position={Position.Left}
-        className={cn('node-handle', `handle-${handleType}`)}
-        data-handle-type={handleType}
+        handleType={handleType}
+        label={inputLabel}
       />
-      <Handle
+      <LabeledHandle
         type="source"
         position={Position.Right}
-        className={cn('node-handle', `handle-${handleType}`)}
-        data-handle-type={handleType}
+        handleType={handleType}
+        label={outputLabel}
       />
     </>
   );

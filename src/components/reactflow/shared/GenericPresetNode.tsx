@@ -1,24 +1,23 @@
 import React, { ComponentType, memo, useCallback, useEffect, useState, useRef } from 'react';
-import { type NodeProps, type Node, NodeResizer, Position, useNodes } from '@xyflow/react';
-import { ChevronDown, type LucideIcon, Diamond, LayoutGrid, Palette } from '@/lib/ui/icons';
+import { type NodeProps, type Node } from '@xyflow/react';
+import { ChevronDown, type LucideIcon, Copy, Trash2 } from '@/lib/ui/icons';
 import { cn } from '@/lib/utils';
 import { ConnectedImagesDisplay } from '../ConnectedImagesDisplay';
-import { GlitchLoader } from '@/components/ui/GlitchLoader';
 import { NodeHandles } from './NodeHandles';
-import { NodeContainer } from './NodeContainer';
+import { NodeShell, type NodeMenuItem } from './NodeShell';
+import { RunButton } from './RunButton';
 import { useTranslation } from '@/hooks/useTranslation';
-import { useNodeResize } from '@/hooks/canvas/useNodeResize';
 import { NodeButton } from './node-button';
-import { NodeLabel } from './NodeLabel';
-import { NodeHeader } from './node-header';
-import { Tooltip } from '@/components/ui/Tooltip';
 import { useBrandKit } from '@/contexts/BrandKitContext';
-import { NODE_LAYOUT } from '@/constants/nodeLayout';
 import { useBaseNode } from '@/hooks/canvas/useBaseNode';
 import { getCreditsRequired } from '@/utils/creditCalculator';
-
-import { toast } from 'sonner';
+import { GeneratingImageCard } from '@/components/ui/GeneratingImageCard';
 import { Thumb } from '@/components/ui/Thumb';
+import {
+  useCanvasActions,
+  type CanvasActions,
+  type PresetGenerateActions,
+} from '@/components/canvas/CanvasActionsContext';
 
 interface PresetItem {
   id: string;
@@ -29,6 +28,8 @@ interface PresetItem {
 
 interface GenericPresetNodeConfig<TPresetType extends string, TNodeData> {
   // Node configuration
+  /** Registry key (sizes, default title). */
+  nodeType?: string;
   icon: LucideIcon;
   title: string;
   defaultPresetId: TPresetType;
@@ -46,12 +47,8 @@ interface GenericPresetNodeConfig<TPresetType extends string, TNodeData> {
   getResultImageUrl: (data: TNodeData) => string | undefined;
   getResultImageBase64: (data: TNodeData) => string | undefined;
   getIsLoading: (data: TNodeData) => boolean | undefined;
-  getOnGenerate: (
-    data: TNodeData
-  ) => ((nodeId: string, imageBase64: string, presetId: string) => Promise<void>) | undefined;
-  getOnUpdateData: (
-    data: TNodeData
-  ) => ((nodeId: string, newData: Partial<TNodeData>) => void) | undefined;
+  /** This node type's actions (generate, updateData) from the canvas actions. */
+  getActions: (actions: CanvasActions) => Partial<PresetGenerateActions<TNodeData>>;
 
   // Translation keys
   translationKeys: {
@@ -77,9 +74,10 @@ export function createGenericPresetNode<
     selected,
     id,
     dragging,
+    width,
   }) => {
     const { t } = useTranslation();
-    const nodes = useNodes();
+    const nodeActions = config.getActions(useCanvasActions());
     const { handleResize: baseResize, handleFitToContent: baseFitToContent } = useBaseNode(
       id,
       data
@@ -112,14 +110,14 @@ export function createGenericPresetNode<
 
     const handlePresetChange = (presetId: string | TPresetType) => {
       setSelectedPresetId(presetId);
-      const onUpdateData = config.getOnUpdateData(data);
+      const onUpdateData = nodeActions.updateData;
       if (onUpdateData) {
         onUpdateData(id, { selectedPreset: presetId } as unknown as Partial<TNodeData>);
       }
     };
 
     const handleGenerate = async () => {
-      const onGenerate = config.getOnGenerate(data);
+      const onGenerate = nodeActions.generate;
       if (!onGenerate || !connectedImage) {
         return;
       }
@@ -128,7 +126,7 @@ export function createGenericPresetNode<
     };
 
     const handleSelectAsset = (url: string, type: 'image' | 'logo') => {
-      const onUpdateData = config.getOnUpdateData(data);
+      const onUpdateData = nodeActions.updateData;
       if (onUpdateData) {
         onUpdateData(id, { connectedImage: url } as any);
       }
@@ -150,45 +148,65 @@ export function createGenericPresetNode<
       [baseResize]
     );
 
+    const credits = getCreditsRequired('mockup');
+    const menu: NodeMenuItem[] = [
+      ...((data as any).onDuplicate
+        ? [
+            {
+              label: t('canvasNodes.shared.duplicate'),
+              icon: Copy,
+              onSelect: () => (data as any).onDuplicate(id),
+            },
+          ]
+        : []),
+      ...((data as any).onDelete
+        ? [
+            {
+              label: t('canvasNodes.shared.delete'),
+              icon: Trash2,
+              destructive: true,
+              separated: true,
+              onSelect: () => (data as any).onDelete(id),
+            },
+          ]
+        : []),
+    ];
+
     return (
-      <NodeContainer
+      <NodeShell
+        type={config.nodeType ?? 'mockup'}
         containerRef={containerRef}
         selected={selected}
         dragging={dragging}
+        width={width}
+        icon={Icon}
+        title={t(config.translationKeys.title)}
         onFitToContent={handleFitToContent}
-        className={cn(`min-w-[${NODE_LAYOUT.MIN_WIDTH}px]`)}
-        onContextMenu={(e) => {
-          // Allow ReactFlow to handle the context menu event
+        resizer={{ keepAspectRatio: hasResult, onResize: handleResize }}
+        isBrandActive={data.isBrandActive}
+        onToggleBrand={(active) => {
+          const onUpdateData = nodeActions.updateData;
+          if (onUpdateData) {
+            onUpdateData(id, { isBrandActive: active } as any);
+          }
         }}
-      >
-        {selected && !dragging && (
-          <NodeResizer
-            color="var(--brand-cyan)"
-            isVisible={selected}
-            minWidth={NODE_LAYOUT.MIN_WIDTH}
-            minHeight={NODE_LAYOUT.MIN_HEIGHT}
-            maxWidth={NODE_LAYOUT.MAX_WIDTH}
-            maxHeight={NODE_LAYOUT.MAX_HEIGHT}
-            keepAspectRatio={hasResult}
-            onResize={handleResize}
+        onOpenMediaLibrary={handleOpenMediaLibrary}
+        menu={menu}
+        footer={
+          <RunButton
+            label={t(config.translationKeys.generateButton)}
+            loadingLabel={t(config.translationKeys.generating)}
+            icon={Icon}
+            isLoading={isLoading}
+            disabled={!hasConnectedImage}
+            disabledReason={t(config.translationKeys.connectImageNode)}
+            credits={credits}
+            hint={`${t('canvasNodes.promptNode.creditsRequired')} ${credits} ${t('canvasNodes.promptNode.credits')}`}
+            onClick={handleGenerate}
           />
-        )}
+        }
+      >
         <NodeHandles />
-
-        {/* Header */}
-        <NodeHeader
-          icon={Icon}
-          title={t(config.translationKeys.title)}
-          selected={selected}
-          isBrandActive={data.isBrandActive}
-          onToggleBrand={(active) => {
-            const onUpdateData = config.getOnUpdateData(data);
-            if (onUpdateData) {
-              onUpdateData(id, { isBrandActive: active } as any);
-            }
-          }}
-          onOpenMediaLibrary={handleOpenMediaLibrary}
-        />
 
         {/* Preset Selector - Button to open modal */}
         <div className="node-margin">
@@ -247,48 +265,8 @@ export function createGenericPresetNode<
           </div>
         )}
 
-        {/* Generate Button */}
-        <Tooltip
-          content={`${t('canvasNodes.promptNode.creditsRequired')} ${getCreditsRequired(
-            'mockup'
-          )} ${t('canvasNodes.promptNode.credits')}`}
-          delay={500}
-        >
-          <NodeButton
-            variant="primary"
-            size="full"
-            onClick={(e) => {
-              e.stopPropagation();
-              e.preventDefault();
-              handleGenerate();
-            }}
-            onMouseDown={(e) => {
-              e.stopPropagation();
-            }}
-            disabled={isLoading || !hasConnectedImage}
-            className="node-interactive group/gen"
-          >
-            {isLoading ? (
-              <div className="flex items-center justify-center gap-2">
-                <GlitchLoader size={14} />
-                <span>{t(config.translationKeys.generating)}</span>
-              </div>
-            ) : (
-              <div className="flex items-center justify-center gap-2">
-                <Icon size={14} className="group-hover/gen:rotate-12 transition-transform" />
-                <span className="font-medium tracking-tight">
-                  {t(config.translationKeys.generateButton)}
-                </span>
-                <div className="flex items-center gap-1 ml-1 px-1.5 py-0.5 rounded-full bg-background/50 text-2xs text-foreground">
-                  <Diamond size={10} className="opacity-50 fill-current" />
-                  {getCreditsRequired('mockup')}
-                </div>
-              </div>
-            )}
-          </NodeButton>
-        </Tooltip>
-
         {/* Result Preview */}
+        {isLoading && !hasResult && <GeneratingImageCard isLoading variant="inline" />}
         {hasResult && (resultImageUrl || resultImageBase64) && (
           <div className="mt-2 pt-2 border-t border-neutral-700/30">
             <Thumb
@@ -301,7 +279,7 @@ export function createGenericPresetNode<
               onLoad={(e) => {
                 const img = e.target as HTMLImageElement;
                 if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-                  const onUpdateData = config.getOnUpdateData(data);
+                  const onUpdateData = nodeActions.updateData;
                   if (onUpdateData) {
                     onUpdateData(id, {
                       imageWidth: img.naturalWidth,
@@ -324,7 +302,7 @@ export function createGenericPresetNode<
           }}
           isLoading={isLoading}
         />
-      </NodeContainer>
+      </NodeShell>
     );
   };
 
@@ -341,6 +319,8 @@ export function createGenericPresetNode<
       prevProps.id === nextProps.id &&
       prevProps.selected === nextProps.selected &&
       prevProps.dragging === nextProps.dragging &&
+      prevProps.width === nextProps.width &&
+      prevProps.data.isBrandActive === nextProps.data.isBrandActive &&
       config.getIsLoading(prevProps.data) === config.getIsLoading(nextProps.data) &&
       config.getSelectedPreset(prevProps.data) === config.getSelectedPreset(nextProps.data) &&
       config.getResultImageUrl(prevProps.data) === config.getResultImageUrl(nextProps.data) &&

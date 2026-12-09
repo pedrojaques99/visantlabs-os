@@ -11,6 +11,7 @@ import { SEO } from '@/components/SEO';
 import { AuthModal } from '@/components/AuthModal';
 import { Button } from '@/components/ui/button';
 import { PublicBrandGuideline } from '@/pages/PublicBrandGuideline';
+import { resolvePrimaryColor } from '@/components/brand/brand-shared-config';
 import { BrandAvatar } from '@/components/brand/BrandAvatar';
 import { Badge } from '@/components/ui/badge';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -99,16 +100,6 @@ const findMedia = (g: BrandGuideline, categories: readonly string[]): string | n
 const getCoverUrl = (g: BrandGuideline, latestMockup?: string): string | null =>
   findMedia(g, COVER_CATEGORIES) ?? latestMockup ?? findMedia(g, ASSET_FALLBACK_CATEGORIES);
 
-const primaryHex = (g: BrandGuideline): string | undefined => {
-  const colors = Array.isArray(g.colors) ? g.colors : [];
-  const hex = (colors.find((c) => /primar/i.test(c?.role || '')) ?? colors[0])?.hex;
-  return hex && /^#?[0-9a-f]{3,8}$/i.test(hex)
-    ? hex.startsWith('#')
-      ? hex
-      : `#${hex}`
-    : undefined;
-};
-
 /** Logo solto como capa; se a imagem falhar, cai no avatar (inicial) da marca. */
 const CoverLogo = ({ guideline }: { guideline: BrandGuideline }) => {
   const [failed, setFailed] = useState(false);
@@ -146,7 +137,7 @@ const BrandCard = ({
 }) => {
   const { t } = useTranslation();
   const coverUrl = getCoverUrl(guideline, latestMockup);
-  const brandHex = primaryHex(guideline);
+  const brandHex = resolvePrimaryColor(guideline);
   const brandName = guideline.identity?.name || guideline.name || t('brandGuidelines.untitled');
 
   const hasMenu = !!(onArchive || onUnarchive || onQuickEdit);
@@ -560,8 +551,9 @@ export const BrandGuidelinesPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const { isAuthenticated, onSubscriptionModalOpen } = useLayout();
 
-  const urlGuidelineId = searchParams.get('id');
-  const [selectedId, setSelectedId] = useState<string | null>(urlGuidelineId);
+  // Derivado da URL (não copiado uma vez): o Voltar do navegador e links
+  // `?id=` novos re-sincronizam a view sozinhos.
+  const selectedId = searchParams.get('id');
   const [isWizardOpen, setIsWizardOpen] = useState(false);
   const [editingGuideline, setEditingGuideline] = useState<BrandGuideline | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -632,15 +624,7 @@ export const BrandGuidelinesPage: React.FC = () => {
   // as the public page, with owner advanced edit). Replaces the old duplicated admin
   // editor shell. Wizard still mounts here for creation; the unified view handles edit.
   if (selectedId && !isWizardOpen) {
-    return (
-      <PublicBrandGuideline
-        idOverride={selectedId}
-        onBack={() => {
-          setSelectedId(null);
-          setSearchParams({});
-        }}
-      />
-    );
+    return <PublicBrandGuideline idOverride={selectedId} onBack={() => setSearchParams({})} />;
   }
 
   return (

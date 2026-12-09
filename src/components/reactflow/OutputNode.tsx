@@ -1,14 +1,18 @@
 import React, { useRef, useState, useCallback, memo, useEffect, useMemo } from 'react';
-import { type NodeProps, useNodes, useEdges, useReactFlow, NodeResizer } from '@xyflow/react';
+import { useCanvasActions, useCanvasUserMockups } from '@/components/canvas/CanvasActionsContext';
+import { type NodeProps, useReactFlow, useStore, useNodesData } from '@xyflow/react';
 import { Maximize2 } from '@/lib/ui/icons';
 import type { OutputNodeData, FlowNodeData } from '@/types/reactFlow';
+import type { Node } from '@xyflow/react';
+
+type FlowNode = Node<FlowNodeData>;
 import { cn } from '@/lib/utils';
 import { mockupApi } from '@/services/mockupApi';
 import { aiApi } from '@/services/aiApi';
 import { normalizeImageToBase64 } from '@/services/reactFlowService';
 import { toast } from 'sonner';
 import { NodeHandles } from './shared/NodeHandles';
-import { NodeContainer } from './shared/NodeContainer';
+import { NodeShell } from './shared/NodeShell';
 import { NodeImageContainer } from './shared/NodeImageContainer';
 import { NodePlaceholder } from './shared/NodePlaceholder';
 import { NodeActionBar } from './shared/NodeActionBar';
@@ -20,9 +24,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { useMockupLike } from '@/hooks/useMockupLike';
 import { ConfirmationModal } from '../ConfirmationModal';
 import { MockupPresetModal } from '../MockupPresetModal';
-import { useNodeResize } from '@/hooks/canvas/useNodeResize';
 import { useMediaSource } from '@/hooks/canvas/useMediaSource';
-import { NODE_LAYOUT } from '@/constants/nodeLayout';
 import { useBaseNode } from '@/hooks/canvas/useBaseNode';
 import { SendToButton } from '@/components/shared/SendToButton';
 
@@ -30,11 +32,23 @@ import { Thumb } from '@/components/ui/Thumb';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const OutputNode = memo(
-  ({ data, selected, id, dragging }: NodeProps<any>) => {
+  ({ data, selected, id, dragging, width }: NodeProps<any>) => {
+    const actions = useCanvasActions();
+    const userMockups = useCanvasUserMockups();
     const { t } = useTranslation();
-    const nodes = useNodes();
-    const edges = useEdges();
     const { getNode, getZoom } = useReactFlow();
+    // Targeted reads: the incoming edge and the source node's data only. Dragging any node
+    // (even the source) no longer re-renders this one.
+    const incomingEdge = useStore((s) => s.edges.find((e) => e.target === id) ?? null);
+    const sourceNodeData = useNodesData(incomingEdge?.source ?? '');
+    const sourceNodes = useMemo(
+      () =>
+        sourceNodeData
+          ? [{ ...sourceNodeData, position: { x: 0, y: 0 } } as unknown as FlowNode]
+          : [],
+      [sourceNodeData]
+    );
+    const sourceEdges = useMemo(() => (incomingEdge ? [incomingEdge] : []), [incomingEdge]);
     const nodeData = data as OutputNodeData;
     const { handleResize: baseResize, handleFitToContent: baseFitToContent } = useBaseNode(
       id,
@@ -88,8 +102,8 @@ export const OutputNode = memo(
 
     const mediaSource = useMediaSource({
       nodeId: id,
-      nodes: nodes as any,
-      edges,
+      nodes: sourceNodes,
+      edges: sourceEdges,
       ownResult,
     });
 
@@ -113,7 +127,7 @@ export const OutputNode = memo(
       isLiked,
       onLikeStateChange: (newIsLiked) => {
         setIsLiked(newIsLiked);
-        nodeData.onUpdateData(String(id), {
+        actions.output.updateData(String(id), {
           isLiked: newIsLiked,
         });
       },
@@ -139,7 +153,7 @@ export const OutputNode = memo(
       try {
         const savedMockup = await mockupApi.save({
           imageUrl: mediaUrl,
-          prompt: 'Canvas output image',
+          prompt: t('canvasNodes.outputNode.defaultPrompt'),
           designType: 'other',
           tags: [],
           brandingTags: [],
@@ -152,8 +166,8 @@ export const OutputNode = memo(
         setIsLiked(true);
 
         // Update node data with saved mockup info
-        if (nodeData.onUpdateData) {
-          nodeData.onUpdateData(String(id), {
+        if (actions.output.updateData) {
+          actions.output.updateData(String(id), {
             savedMockupId: mockupId,
             isLiked: true,
           });
@@ -169,8 +183,8 @@ export const OutputNode = memo(
     }, [mediaUrl, isSaving, savedMockupId, handleToggleLike]);
 
     const handleView = useCallback(() => {
-      if (mediaUrl && nodeData.onView) {
-        nodeData.onView(mediaUrl);
+      if (mediaUrl && actions.output.view) {
+        actions.output.view(mediaUrl);
       }
     }, [mediaUrl, nodeData]);
 
@@ -232,14 +246,14 @@ export const OutputNode = memo(
 
       // Set loading state
       setIsDescribing(true);
-      if (nodeData.onUpdateData) {
-        nodeData.onUpdateData(String(id), { isDescribing: true });
+      if (actions.output.updateData) {
+        actions.output.updateData(String(id), { isDescribing: true });
       }
 
       try {
         const generatedDescription = await aiApi.describeImage(imageInput);
 
-        if (nodeData.addTextNode) {
+        if (actions.node.addTextNode) {
           const currentNode = getNode(id);
           if (currentNode) {
             const currentHeight =
@@ -255,7 +269,7 @@ export const OutputNode = memo(
               y: currentNode.position.y + currentHeight + GAP,
             };
 
-            nodeData.addTextNode(newNodePosition, generatedDescription, true);
+            actions.node.addTextNode(newNodePosition, generatedDescription, true);
             toast.success(t('canvasNodes.outputNode.imageDescriptionGenerated'), {
               duration: 2000,
             });
@@ -265,8 +279,8 @@ export const OutputNode = memo(
           }
         } else {
           // Fallback to internal update if addTextNode not available
-          if (nodeData.onUpdateData) {
-            nodeData.onUpdateData(String(id), {
+          if (actions.output.updateData) {
+            actions.output.updateData(String(id), {
               description: generatedDescription,
             });
           }
@@ -274,8 +288,8 @@ export const OutputNode = memo(
         }
 
         setIsDescribing(false);
-        if (nodeData.onUpdateData) {
-          nodeData.onUpdateData(String(id), { isDescribing: false });
+        if (actions.output.updateData) {
+          actions.output.updateData(String(id), { isDescribing: false });
         }
       } catch (error: any) {
         console.error('Failed to describe image:', error);
@@ -283,23 +297,23 @@ export const OutputNode = memo(
 
         // Clear loading state on error
         setIsDescribing(false);
-        if (nodeData.onUpdateData) {
-          nodeData.onUpdateData(String(id), { isDescribing: false });
+        if (actions.output.updateData) {
+          actions.output.updateData(String(id), { isDescribing: false });
         }
       }
     }, [mediaUrl, isDescribing, nodeData, id]);
 
     // Handle resize from NodeResizer
     const handleResize = useCallback(
-      (_: any, params: { width: number; height: number }) => {
-        baseResize(params.width, params.height);
+      (w: number, h: number) => {
+        baseResize(w, h);
       },
       [baseResize]
     );
 
     const handleDuplicate = () => {
-      if (nodeData.onDuplicate) {
-        nodeData.onDuplicate(id);
+      if (actions.node.duplicate) {
+        actions.node.duplicate(id);
       }
     };
 
@@ -310,34 +324,20 @@ export const OutputNode = memo(
     const hasMedia = !!mediaUrl;
 
     return (
-      <NodeContainer
+      <NodeShell
+        type="output"
+        hideHeader
         selected={selected}
         dragging={dragging}
+        width={width}
         containerRef={containerRef}
         warning={nodeData.oversizedWarning}
         onFitToContent={handleFitToContent}
-        className={cn(
-          'group',
-          `min-w-[${NODE_LAYOUT.MIN_WIDTH}px]`,
-          dragging ? 'node-dragging' : 'node-dragging-static'
-        )}
+        resizer={{ keepAspectRatio: true }}
+        onResize={handleResize}
+        className={cn('group', dragging ? 'node-dragging' : 'node-dragging-static')}
         style={hasMedia ? { opacity: 1 } : undefined}
-        onContextMenu={(e) => {
-          // Allow ReactFlow to handle the context menu event
-        }}
       >
-        {selected && !dragging && (
-          <NodeResizer
-            color="var(--brand-cyan)"
-            isVisible={selected}
-            minWidth={NODE_LAYOUT.MIN_WIDTH}
-            minHeight={NODE_LAYOUT.MIN_HEIGHT}
-            maxWidth={NODE_LAYOUT.MAX_WIDTH}
-            maxHeight={NODE_LAYOUT.MAX_HEIGHT}
-            keepAspectRatio={true}
-            onResize={handleResize}
-          />
-        )}
         <NodeHandles />
 
         <NodeImageContainer
@@ -360,14 +360,11 @@ export const OutputNode = memo(
                   width: '100%',
                   height: '100%',
                 }}
-                onContextMenu={(e) => {
-                  // Allow ReactFlow to handle the context menu event
-                }}
                 onLoadedMetadata={(e) => {
                   const video = e.target as HTMLVideoElement;
                   if (video.videoWidth > 0 && video.videoHeight > 0) {
-                    if (nodeData.onUpdateData) {
-                      nodeData.onUpdateData(String(id), {
+                    if (actions.output.updateData) {
+                      actions.output.updateData(String(id), {
                         imageWidth: video.videoWidth,
                         imageHeight: video.videoHeight,
                       });
@@ -377,7 +374,7 @@ export const OutputNode = memo(
                 onMouseDown={(e) => e.stopPropagation()}
                 onClick={(e) => e.stopPropagation()}
               >
-                Your browser does not support the video tag.
+                {t('canvasNodes.outputNode.videoNotSupported')}
               </video>
               {isLoading && elapsedTime > 0 && (
                 <div className="absolute bottom-2 left-1/2 transform -translate-x-1/2 z-10">
@@ -412,14 +409,11 @@ export const OutputNode = memo(
                   height: '100%',
                 }}
                 draggable={false}
-                onContextMenu={(e) => {
-                  // Allow ReactFlow to handle the context menu event
-                }}
                 onLoad={(e) => {
                   const img = e.target as HTMLImageElement;
                   if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-                    if (nodeData.onUpdateData) {
-                      nodeData.onUpdateData(String(id), {
+                    if (actions.output.updateData) {
+                      actions.output.updateData(String(id), {
                         imageWidth: img.naturalWidth,
                         imageHeight: img.naturalHeight,
                       });
@@ -455,14 +449,14 @@ export const OutputNode = memo(
           <NodeActionBar selected={selected} getZoom={getZoom}>
             <ImageNodeActionButtons
               onView={handleView}
-              showView={!!nodeData.onView}
+              showView={!!actions.output.view}
               onDownload={handleDownload}
               isDownloading={isDownloading}
               showDownload={true}
               onDelete={() => setShowDeleteModal(true)}
-              showDelete={!!(nodeData.onDelete && savedMockupId)}
+              showDelete={!!(actions.node.remove && savedMockupId)}
               onBrandKit={() => setShowBrandKitModal(true)}
-              showBrandKit={!!(nodeData.onBrandKit && mediaUrl)}
+              showBrandKit={!!(actions.node.brandKit && mediaUrl)}
               onSave={() => handleSave()}
               isLiked={isLiked}
               isSaving={isSaving}
@@ -486,7 +480,7 @@ export const OutputNode = memo(
                   : nodeData.resultImageBase64
               }
               mimeType="image/png"
-              label={nodeData.label || 'Canvas output'}
+              label={nodeData.label || t('canvasNodes.outputNode.defaultLabel')}
               variant="node"
             />
             <NodeFeedbackButtons
@@ -495,23 +489,23 @@ export const OutputNode = memo(
               context={() => ({ imageUrl: mediaUrl ?? undefined })}
               rating={nodeData.feedbackRating ?? null}
               onRatingChange={(rating) =>
-                nodeData.onUpdateData?.(String(id), { feedbackRating: rating })
+                actions.output.updateData?.(String(id), { feedbackRating: rating })
               }
             />
           </NodeActionBar>
         )}
 
         {/* Brand Kit Modal */}
-        {nodeData.onBrandKit && (
+        {actions.node.brandKit && (
           <MockupPresetModal
             isOpen={showBrandKitModal}
             selectedPresetId=""
             onClose={() => setShowBrandKitModal(false)}
             onSelectPresets={(presetIds) => {
-              nodeData.onBrandKit?.(String(id), presetIds);
+              actions.node.brandKit?.(String(id), presetIds);
               setShowBrandKitModal(false);
             }}
-            userMockups={nodeData.userMockups || []}
+            userMockups={userMockups}
             isLoading={false}
             multiSelect={true}
             maxSelections={5}
@@ -524,7 +518,7 @@ export const OutputNode = memo(
           onClose={() => setShowDeleteModal(false)}
           onConfirm={() => {
             if (savedMockupId) {
-              nodeData.onDelete?.(savedMockupId);
+              actions.node.remove?.(savedMockupId);
             }
             setShowDeleteModal(false);
           }}
@@ -534,7 +528,7 @@ export const OutputNode = memo(
           cancelText={t('common.cancel')}
           variant="danger"
         />
-      </NodeContainer>
+      </NodeShell>
     );
   },
   (prevProps, nextProps) => {
@@ -549,9 +543,13 @@ export const OutputNode = memo(
       prevData.resultVideoUrl !== nextData.resultVideoUrl ||
       prevData.resultVideoBase64 !== nextData.resultVideoBase64 ||
       prevData.isLoading !== nextData.isLoading ||
-      prevData.onView !== nextData.onView ||
       prevProps.selected !== nextProps.selected ||
       prevProps.dragging !== nextProps.dragging ||
+      prevProps.width !== nextProps.width ||
+      prevData.label !== nextData.label ||
+      prevData.isLiked !== nextData.isLiked ||
+      prevData.savedMockupId !== nextData.savedMockupId ||
+      prevData.feedbackRating !== nextData.feedbackRating ||
       prevProps.id !== nextProps.id
     ) {
       return false; // Re-render

@@ -11,6 +11,7 @@ import {
   LocalEditorProvider,
 } from '@/contexts/BrandGuidelineEditorContext';
 import { Thumb } from '@/components/ui/Thumb';
+import type { GuidelineSaveFn } from '@/hooks/useBrandGuidelineDraft';
 
 // ─── Section presence dot ─────────────────────────────────────────────────────
 
@@ -90,7 +91,7 @@ export const BrandCollaboratorAvatars: React.FC = () => {
 interface BrandRoomProviderProps {
   guidelineId: string;
   guideline: BrandGuideline;
-  onSave: (patch: Partial<BrandGuideline>) => void;
+  onSave: GuidelineSaveFn;
   children: React.ReactNode;
 }
 

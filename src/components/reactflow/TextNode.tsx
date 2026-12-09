@@ -1,25 +1,26 @@
 import React, { useState, useEffect, memo, useRef, useCallback } from 'react';
-import { Handle, Position, type NodeProps, useReactFlow, NodeResizer } from '@xyflow/react';
-import { Diamond, Type, Copy, Check } from '@/lib/ui/icons';
-import { NodeHeader } from './shared/node-header';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
+import { Position, type NodeProps, useReactFlow } from '@xyflow/react';
+import { Diamond, Copy, Check, Trash2 } from '@/lib/ui/icons';
 import { GlitchLoader } from '@/components/ui/GlitchLoader';
 import type { TextNodeData } from '@/types/reactFlow';
-import { Textarea } from '@/components/ui/textarea';
-import { NodeContainer } from './shared/NodeContainer';
 import { useTranslation } from '@/hooks/useTranslation';
 import { aiApi } from '@/services/aiApi';
 import { useNodeDataUpdater } from '@/hooks/canvas/useNodeDataUpdater';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
-import { useNodeResize } from '@/hooks/canvas/useNodeResize';
 import { NodeButton } from './shared/node-button';
-import { NODE_LAYOUT } from '@/constants/nodeLayout';
+import { NodeShell } from './shared/NodeShell';
+import { NodeHeaderIconButton } from './shared/node-header';
+import { PromptField } from './shared/PromptField';
+import { LabeledHandle } from './shared/LabeledHandle';
 import { useBaseNode } from '@/hooks/canvas/useBaseNode';
 import { copyToClipboard } from '@/utils/clipboard';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const TextNode = memo(
-  ({ data, selected, id, dragging }: NodeProps<any>) => {
+  ({ data, selected, id, dragging, width }: NodeProps<any>) => {
+    const actions = useCanvasActions();
     const { t } = useTranslation();
     const { setNodes } = useReactFlow();
     const nodeData = data as TextNodeData;
@@ -40,7 +41,7 @@ export const TextNode = memo(
     }, [nodeData.text]);
 
     const { debouncedUpdate: debouncedUpdateData } = useNodeDataUpdater<TextNodeData>(
-      nodeData.onUpdateData,
+      actions.text.updateData,
       id
     );
 
@@ -56,8 +57,8 @@ export const TextNode = memo(
       try {
         const improvedText = await aiApi.improvePrompt(text);
         setText(improvedText);
-        if (nodeData.onUpdateData) {
-          nodeData.onUpdateData(id, { text: improvedText });
+        if (actions.text.updateData) {
+          actions.text.updateData(id, { text: improvedText });
         }
         toast.success(t('canvasNodes.textNode.promptImproved'));
       } catch (error: any) {
@@ -81,13 +82,18 @@ export const TextNode = memo(
       }
     };
 
-    // Handle resize from NodeResizer
+    // Manual resize sets the width; the field grows with the text.
     const handleResize = useCallback(
-      (width: number, height: number) => {
-        baseResize(width, height);
+      (w: number) => {
+        baseResize(w);
       },
       [baseResize]
     );
+
+    const handleDelete = () => {
+      if (actions.node.remove) actions.node.remove(id);
+      else setNodes((nds) => nds.filter((n) => n.id !== id));
+    };
 
     const handleFitToContent = useCallback(() => {
       baseFitToContent();
@@ -99,74 +105,61 @@ export const TextNode = memo(
     const isVeryLongText = charCount > 1000;
 
     return (
-      <NodeContainer
+      <NodeShell
+        type="text"
         selected={selected}
         dragging={dragging}
+        width={width}
         onFitToContent={handleFitToContent}
-        className={cn(
-          'flex flex-col overflow-hidden',
-          `min-w-[${NODE_LAYOUT.MIN_WIDTH}px]`,
-          `min-h-[${NODE_LAYOUT.MIN_HEIGHT}px]`,
-          'h-auto'
-        )}
-        onContextMenu={(e) => {
-          // Allow ReactFlow to handle the context menu event
-        }}
-      >
-        {selected && !dragging && (
-          <NodeResizer
-            color="var(--brand-cyan)"
-            isVisible={selected}
-            minWidth={NODE_LAYOUT.MIN_WIDTH}
-            minHeight={NODE_LAYOUT.MIN_HEIGHT}
-            maxWidth={NODE_LAYOUT.MAX_WIDTH}
-            maxHeight={NODE_LAYOUT.MAX_HEIGHT}
-            onResize={(_, { width, height }) => {
-              handleResize(width, height);
-            }}
-          />
-        )}
-
-        <NodeHeader icon={Type} title={t('canvasNodes.textNode.title')} selected={selected}>
-          {text.trim() && (
-            <NodeButton
-              variant="ghost"
-              size="xs"
+        onResize={(w) => handleResize(w)}
+        className="flex flex-col overflow-hidden"
+        headerActions={
+          text.trim() ? (
+            <NodeHeaderIconButton
               onClick={(e) => {
                 e.stopPropagation();
                 handleCopyText();
               }}
-              onMouseDown={(e) => e.stopPropagation()}
-              className="nodrag"
+              aria-label={t('canvasNodes.textNode.copy')}
               title={t('canvasNodes.textNode.copy')}
             >
               {isCopied ? <Check size={14} className="text-success" /> : <Copy size={14} />}
-            </NodeButton>
-          )}
-        </NodeHeader>
-
+            </NodeHeaderIconButton>
+          ) : undefined
+        }
+        menu={[
+          ...(actions.node.duplicate
+            ? [
+                {
+                  label: t('canvasNodes.shared.duplicate'),
+                  icon: Copy,
+                  onSelect: () => actions.node.duplicate?.(id),
+                },
+              ]
+            : []),
+          {
+            label: t('canvasNodes.shared.delete'),
+            icon: Trash2,
+            destructive: true,
+            separated: true,
+            onSelect: handleDelete,
+          },
+        ]}
+      >
         {/* Text Input Area */}
-        <div className="node-margin flex-1 flex flex-col overflow-hidden">
-          <div className="relative group flex-1 overflow-hidden">
-            <Textarea
-              ref={textareaRef}
+        <div className="node-margin flex min-w-0 flex-1 flex-col">
+          <div className="relative min-w-0 flex-1">
+            <PromptField
+              textareaRef={textareaRef}
               value={text}
-              onChange={(e) => {
-                e.stopPropagation();
-                handleTextChange(e.target.value);
-              }}
+              onChange={handleTextChange}
+              minHeight={120}
+              maxHeight={480}
               onMouseDown={(e) => e.stopPropagation()}
               onClick={(e) => e.stopPropagation()}
               placeholder={t('canvasNodes.textNode.placeholder')}
-              className={cn(
-                'h-full w-full resize-none nodrag nopan text-xs',
-                'pr-12 pb-8',
-                'bg-neutral-900/60 border-neutral-700/40',
-                'focus:border-neutral-600 ',
-                'transition-[color,background-color,border-color,filter] duration-200',
-                'placeholder:text-neutral-500',
-                'overflow-y-auto'
-              )}
+              aria-label={t('canvasNodes.textNode.title')}
+              className="pb-8 pr-12 text-xs"
             />
 
             {/* Improve Prompt Button - Enhanced */}
@@ -182,11 +175,10 @@ export const TextNode = memo(
                 onMouseDown={(e) => e.stopPropagation()}
                 disabled={isImproving || !text.trim()}
                 className={cn(
-                  'absolute top-2 right-2 transition-[color,background-color,border-color,box-shadow,filter] nodrag shadow-sm',
-                  !isImproving &&
-                    text.trim() &&
-                    'text-foreground border-neutral-800 bg-brand-cyan/5 hover:bg-brand-cyan/10'
+                  'absolute top-2 right-2 nodrag nopan',
+                  !isImproving && text.trim() && 'text-foreground hover:bg-accent'
                 )}
+                aria-label={t('canvasNodes.textNode.improvePrompt')}
                 title={
                   isImproving
                     ? t('canvasNodes.textNode.improvingPrompt')
@@ -204,7 +196,7 @@ export const TextNode = memo(
             {/* Character Counter - Bottom Right */}
             <div
               className={cn(
-                'absolute bottom-2 right-2 text-2xs font-mono transition-[color,background-color,border-color,filter] duration-200',
+                'pointer-events-none absolute bottom-2 right-2 text-2xs tabular-nums transition-colors duration-[var(--dur-fast)]',
                 'px-2 py-0.5 rounded-full',
                 isVeryLongText
                   ? 'text-warning bg-warning/10 border-node border-warning/20'
@@ -219,21 +211,21 @@ export const TextNode = memo(
 
           {/* AI Enhancement Hint */}
           {text.trim() && !isImproving && (
-            <div className="mt-3 flex items-center gap-2 text-2xs text-neutral-500 animate-in fade-in duration-300">
-              <Diamond size={10} className="text-neutral-500" />
+            <div className="mt-3 flex items-center gap-2 text-2xs text-neutral-500">
+              <Diamond size={10} aria-hidden="true" className="text-neutral-500" />
               <span>{t('canvasNodes.textNode.aiHint')}</span>
             </div>
           )}
         </div>
 
         {/* Output Handle - Subtle styling */}
-        <Handle
+        <LabeledHandle
           type="source"
           position={Position.Right}
-          className="node-handle handle-text !w-3 !h-3"
-          data-handle-type="text"
+          handleType="text"
+          label={t('canvasNodes.textNode.output')}
         />
-      </NodeContainer>
+      </NodeShell>
     );
   },
   (prevProps, nextProps) => {
@@ -244,7 +236,8 @@ export const TextNode = memo(
     if (
       prevData.text !== nextData.text ||
       prevProps.selected !== nextProps.selected ||
-      prevProps.dragging !== nextProps.dragging
+      prevProps.dragging !== nextProps.dragging ||
+      prevProps.width !== nextProps.width
     ) {
       return false; // Re-render
     }

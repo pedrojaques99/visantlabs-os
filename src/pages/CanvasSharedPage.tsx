@@ -25,6 +25,9 @@ export const CanvasSharedPage: React.FC = () => {
   useEffect(() => {
     if (shareId) {
       loadSharedProject(shareId);
+    } else {
+      // No share id in the URL: nothing will load, show "not found" instead of a spinner forever.
+      setIsLoading(false);
     }
   }, [shareId]);
 
@@ -32,9 +35,7 @@ export const CanvasSharedPage: React.FC = () => {
     setIsLoading(true);
     setError(null);
     try {
-      console.log('[CanvasShared] Loading shared project with shareId:', shareId);
       const data = await canvasApi.getSharedProject(shareId);
-      console.log('[CanvasShared] Project loaded:', { id: data._id, name: data.name });
       setProject(data);
 
       // Redirect to canvas page with project ID
@@ -43,7 +44,7 @@ export const CanvasSharedPage: React.FC = () => {
       }
     } catch (error: any) {
       console.error('[CanvasShared] Error loading shared project:', error);
-      setError(error.message || 'Failed to load project');
+      setError(error.message || t('canvas.shared.failed_to_load_shared_project'));
       toast.error(t('canvas.shared.failed_to_load_shared_project'));
     } finally {
       setIsLoading(false);
@@ -73,13 +74,13 @@ export const CanvasSharedPage: React.FC = () => {
               <BreadcrumbList>
                 <BreadcrumbItem>
                   <BreadcrumbLink asChild>
-                    <Link to="/">Home</Link>
+                    <Link to="/">{t('canvas.shared.home')}</Link>
                   </BreadcrumbLink>
                 </BreadcrumbItem>
                 <BreadcrumbSeparator />
                 <BreadcrumbItem>
                   <BreadcrumbLink asChild>
-                    <Link to="/canvas">Canvas</Link>
+                    <Link to="/canvas">{t('canvas.title')}</Link>
                   </BreadcrumbLink>
                 </BreadcrumbItem>
                 <BreadcrumbSeparator />
@@ -94,14 +95,14 @@ export const CanvasSharedPage: React.FC = () => {
               {t('canvas.shared.project_not_found')}
             </h2>
             <p className="text-muted-foreground mb-6">
-              {error || 'The project you are looking for does not exist or is no longer shared.'}
+              {error || t('canvas.shared.not_found_description')}
             </p>
             <Button
               variant="ghost"
               onClick={() => navigate('/')}
               className="px-4 py-2 bg-brand-cyan/90 hover:bg-brand-cyan text-black font-medium rounded-md transition-colors"
             >
-              Go Home
+              {t('canvas.shared.go_home')}
             </Button>
           </div>
         </div>

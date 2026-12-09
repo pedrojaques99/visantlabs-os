@@ -2,33 +2,17 @@ import { describe, it, expect } from 'vitest';
 import {
   historyReducer,
   deepClone,
-  removeFunctions,
+  historySignature,
   type HistoryState,
   type HistoryEntry,
 } from '@/hooks/canvas/useCanvasHistory';
 
 describe('Canvas History Intelligence (useCanvasHistory logic)', () => {
-  describe('deepClone & removeFunctions', () => {
-    it('removes functions from objects', () => {
-      const input = {
-        id: '1',
-        fn: () => console.log('hello'),
-        nested: {
-          active: true,
-          clear: () => {},
-        },
-      };
-      const cleaned = removeFunctions(input);
-      expect(cleaned.id).toBe('1');
-      expect(cleaned.fn).toBeUndefined();
-      expect(cleaned.nested.active).toBe(true);
-      expect(cleaned.nested.clear).toBeUndefined();
-    });
-
-    it('clones objects deeply without functions', () => {
-      const input = { a: 1, b: { c: 2 }, d: () => {} };
+  describe('deepClone', () => {
+    it('clones plain node data deeply', () => {
+      const input = { a: 1, b: { c: 2 }, list: ['x'] };
       const clone = deepClone(input);
-      expect(clone).toEqual({ a: 1, b: { c: 2 } });
+      expect(clone).toEqual(input);
       expect(clone).not.toBe(input);
       expect(clone.b).not.toBe(input.b);
     });
@@ -99,5 +83,63 @@ describe('Canvas History Intelligence (useCanvasHistory logic)', () => {
       expect(state.entries).toHaveLength(50);
       expect(state.index).toBe(49);
     });
+  });
+  describe('dedupe and unrecorded changes', () => {
+    const initialState: HistoryState = { entries: [], index: -1 };
+    const entryOf = (nodes: any[]): HistoryEntry => ({
+      nodes,
+      edges: [],
+      sig: historySignature(nodes, []),
+      shape: historySignature(nodes, [], undefined, true),
+    });
+
+    it('skips an ADD identical to the current entry (before+after recording)', () => {
+      const a = [{ id: '1', type: 'text', position: { x: 0, y: 0 }, data: { t: 'a' } }];
+      let state = historyReducer(initialState, { type: 'INIT', entry: entryOf(a) });
+      // "before" snapshot of the next action equals the current entry
+      state = historyReducer(state, { type: 'ADD', entry: entryOf(a) });
+      expect(state.entries).toHaveLength(1);
+      // "after" snapshot is new
+      const b = [...a, { id: '2', type: 'text', position: { x: 1, y: 1 }, data: {} }];
+      state = historyReducer(state, { type: 'ADD', entry: entryOf(b) });
+      expect(state.entries).toHaveLength(2);
+      // one undo goes straight back to `a`
+      state = historyReducer(state, { type: 'UNDO' });
+      expect(state.entries[state.index].nodes).toHaveLength(1);
+    });
+
+    it('signature ignores selection, functions and measured size', () => {
+      const base = { id: '1', type: 'text', position: { x: 0, y: 0 }, data: { t: 'a' } };
+      const live = {
+        ...base,
+        selected: true,
+        measured: { width: 9 },
+        data: { t: 'a', fn: () => 1 },
+      };
+      expect(historySignature([live as any], [])).toBe(historySignature([base as any], []));
+    });
+
+    it('UNDO_WITH_SNAPSHOT keeps the live state as redo target', () => {
+      const a = [{ id: '1', type: 'text', position: { x: 0, y: 0 }, data: {} }];
+      const live = [...a, { id: '2', type: 'text', position: { x: 5, y: 5 }, data: {} }];
+      let state = historyReducer(initialState, { type: 'INIT', entry: entryOf(a) });
+      state = historyReducer(state, { type: 'UNDO_WITH_SNAPSHOT', entry: entryOf(live) });
+      expect(state.index).toBe(0);
+      expect(state.entries).toHaveLength(2);
+      state = historyReducer(state, { type: 'REDO' });
+      expect(state.entries[state.index].nodes).toHaveLength(2);
+    });
+  });
+
+  it('no strokes and "drawings not recorded" sign the same (Ctrl+Z used to loop on the top entry)', () => {
+    const nodes = [
+      { id: 'a', type: 'prompt', position: { x: 0, y: 0 }, data: { type: 'prompt' } },
+    ] as any;
+    expect(historySignature(nodes, [], [], true)).toBe(
+      historySignature(nodes, [], undefined, true)
+    );
+    expect(historySignature(nodes, [], [], false)).toBe(
+      historySignature(nodes, [], undefined, false)
+    );
   });
 });

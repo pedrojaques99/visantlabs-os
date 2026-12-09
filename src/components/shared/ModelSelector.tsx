@@ -72,7 +72,11 @@ const CONFIG_RESOLVERS: Record<string, (id: string) => { defaultResolution?: str
 
 interface ModelSelectorProps {
   selectedModel: string;
-  onModelChange: (model: string, provider?: ImageProvider) => void;
+  /**
+   * `auto` is set when the selector swaps an unavailable model for the first
+   * available one (not a user pick): callers can show it without saving it.
+   */
+  onModelChange: (model: string, provider?: ImageProvider, meta?: { auto: true }) => void;
   className?: string;
   type?: 'chat' | 'image';
   variant?: 'default' | 'node';
@@ -430,7 +434,7 @@ export const ModelSelector: React.FC<ModelSelectorProps> = ({
   // Sync parent if normalization occurred (only for image type)
   useEffect(() => {
     if (type === 'image' && effectiveModel !== selectedModel) {
-      onModelChange(effectiveModel, resolveProvider(effectiveModel));
+      onModelChange(effectiveModel, resolveProvider(effectiveModel), { auto: true });
     }
   }, [effectiveModel, selectedModel, onModelChange, type]);
 

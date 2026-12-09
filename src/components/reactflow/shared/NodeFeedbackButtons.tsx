@@ -1,6 +1,7 @@
 import React from 'react';
 import { ThumbsUp, ThumbsDown } from '@/lib/ui/icons';
 import { cn } from '@/lib/utils';
+import { useTranslation } from '@/hooks/useTranslation';
 import { NodeButton } from './node-button';
 import { useGenerationFeedback } from '@/hooks/useGenerationFeedback';
 import type { FeedbackContext, FeedbackFeature, FeedbackRating } from '@/services/feedbackApi';
@@ -30,6 +31,7 @@ export const NodeFeedbackButtons: React.FC<NodeFeedbackButtonsProps> = ({
   rating,
   onRatingChange,
 }) => {
+  const { t } = useTranslation();
   const feedback = useGenerationFeedback({
     generationId,
     feature,
@@ -54,9 +56,9 @@ export const NodeFeedbackButtons: React.FC<NodeFeedbackButtonsProps> = ({
         title={
           generationId
             ? feedback.rating === 'up'
-              ? 'Remover feedback'
-              : 'Valeu! (Melhora o modelo)'
-            : 'Sem generationId'
+              ? t('canvasNodes.feedback.remove')
+              : t('canvasNodes.feedback.good')
+            : t('canvasNodes.feedback.unavailable')
         }
         className={cn(
           'transition-colors',
@@ -77,9 +79,9 @@ export const NodeFeedbackButtons: React.FC<NodeFeedbackButtonsProps> = ({
         title={
           generationId
             ? feedback.rating === 'down'
-              ? 'Remover feedback'
-              : 'Ruim (Reportar)'
-            : 'Sem generationId'
+              ? t('canvasNodes.feedback.remove')
+              : t('canvasNodes.feedback.bad')
+            : t('canvasNodes.feedback.unavailable')
         }
         className={cn(
           'transition-colors',

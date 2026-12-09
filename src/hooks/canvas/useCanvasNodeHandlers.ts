@@ -103,7 +103,7 @@ import {
   normalizeImagesToUploadedImages,
 } from './utils/nodeGenerationUtils';
 import { uploadImageToR2Auto as uploadImageToR2AutoUtil } from './utils/r2UploadUtils';
-import { useCanvasHeader } from '@/components/canvas/CanvasHeaderContext';
+import { useCanvasProjectInfo } from '@/components/canvas/CanvasHeaderContext';
 import { translate } from '@/utils/localeUtils';
 
 export const useCanvasNodeHandlers = (
@@ -127,7 +127,7 @@ export const useCanvasNodeHandlers = (
   // ========== CONFIGURAÇÃO INICIAL - Refs e Estado ==========
 
   // Brand context from canvas header (linked guideline)
-  const { linkedGuideline } = useCanvasHeader();
+  const { linkedGuideline } = useCanvasProjectInfo();
 
   // Create handlersRef early to avoid circular dependency
   const handlersRef = useRef<any>({});
@@ -691,96 +691,6 @@ export const useCanvasNodeHandlers = (
     [updateNodeData, saveImmediately]
   );
 
-  // ========== USEEFFECT - Atualização de Handlers Ref ==========
-  // Mantém handlersRef atualizado com todas as funções de handler para evitar dependências circulares
-
-  // Update handlersRef and separate refs when handlers change
-  useEffect(() => {
-    handlersRef.current = {
-      userUploadInProgressRef,
-      handleEditApply,
-      handleUpscale,
-      handleMockupGenerate,
-      handleMockupNodeDataUpdate,
-      handlePromptGenerate,
-      handlePromptSuggestPrompts,
-      handlePromptNodeDataUpdate,
-      handleVideoNodeGenerate,
-      handleVideoNodeDataUpdate,
-      handleVideoInputNodeUpload,
-      handleUploadImage,
-      handleEditNodeDataUpdate,
-      handleEditNodeGenerateSmartPrompt,
-      handleEditNodeSuggestPrompts,
-      handleUpscaleNodeDataUpdate,
-      handleBrandNodeDataUpdate,
-      handleBrandLogoUpload,
-      handleBrandPdfUpload,
-      handleBrandAnalyze,
-      handleColorExtractorExtract,
-      handleColorExtractorUpload,
-      handleColorExtractorNodeDataUpdate,
-      handleAngleGenerate,
-      handleAngleNodeDataUpdate,
-      handleTextureGenerate,
-      handleTextureNodeDataUpdate,
-      handleAmbienceGenerate,
-      handleAmbienceNodeDataUpdate,
-      handleLuminanceGenerate,
-      handleLuminanceNodeDataUpdate,
-      handleShaderApply,
-      handleShaderNodeDataUpdate,
-      handleTextureFilterApply,
-      handleTextureFilterNodeDataUpdate,
-      handleStudio3DApply,
-      handleStudio3DNodeDataUpdate,
-      handleUpscaleBicubicApply,
-      handleUpscaleBicubicNodeDataUpdate,
-      handleSavePrompt,
-      // node builder handlers populated in the second useEffect below
-    };
-    handleUploadImageRef.current = handleUploadImage;
-  }, [
-    handleEditApply,
-    handleUpscale,
-    handleMockupGenerate,
-    handleMockupNodeDataUpdate,
-    handlePromptGenerate,
-    handlePromptSuggestPrompts,
-    handlePromptNodeDataUpdate,
-    handleVideoNodeGenerate,
-    handleVideoNodeDataUpdate,
-    handleUploadImage,
-    handleEditNodeDataUpdate,
-    handleEditNodeGenerateSmartPrompt,
-    handleEditNodeSuggestPrompts,
-    handleUpscaleNodeDataUpdate,
-    handleBrandNodeDataUpdate,
-    handleBrandLogoUpload,
-    handleBrandPdfUpload,
-    handleBrandAnalyze,
-    handleColorExtractorExtract,
-    handleColorExtractorUpload,
-    handleColorExtractorNodeDataUpdate,
-    handleAngleGenerate,
-    handleAngleNodeDataUpdate,
-    handleTextureGenerate,
-    handleTextureNodeDataUpdate,
-    handleAmbienceGenerate,
-    handleAmbienceNodeDataUpdate,
-    handleLuminanceGenerate,
-    handleLuminanceNodeDataUpdate,
-    handleShaderApply,
-    handleShaderNodeDataUpdate,
-    handleTextureFilterApply,
-    handleTextureFilterNodeDataUpdate,
-    handleStudio3DApply,
-    handleStudio3DNodeDataUpdate,
-    handleUpscaleBicubicApply,
-    handleUpscaleBicubicNodeDataUpdate,
-    handleSavePrompt,
-  ]);
-
   // ========== USEEFFECT - Sincronização de Imagens com Edges ==========
   // Sincroniza automaticamente imagens conectadas quando edges mudam
   // Atualiza EditNode, MockupNode, AngleNode e BrandCore com imagens dos node conectados
@@ -915,12 +825,6 @@ export const useCanvasNodeHandlers = (
               brandingTags: [],
               aspectRatio: '1:1',
             },
-            onView: handleView,
-            onEdit: handleEdit,
-            onDelete: handleDelete,
-            onDuplicate: () => {},
-            onUpload: handlersRef.current?.handleUploadImage || (() => {}),
-            onResize: handlersRef.current?.handleImageNodeResize || (() => {}),
           } as ImageNodeData,
         };
         newNodes.push(newNode);
@@ -967,60 +871,19 @@ export const useCanvasNodeHandlers = (
     [updateNodeData]
   );
 
-  // ========== USEEFFECT - Atualização Final de Handlers Ref ==========
-  // Atualiza handlersRef com os handlers adicionais (Logo, PDF, BrandCore)
-
-  // Update handlersRef with new handlers
+  // handlersRef: the few handlers other canvas hooks call (paste/drop upload,
+  // custom-node generation) without taking a dependency on this hook. Node UI
+  // gets its handlers from CanvasActionsContext, not from here.
   useEffect(() => {
     handlersRef.current = {
       ...handlersRef.current,
+      userUploadInProgressRef,
+      handleUploadImage,
+      handleMockupGenerate,
+      handleUpscale,
       handleLogoNodeUpload,
-      handleLogoNodeDataUpdate,
-      handlePDFNodeUpload,
-      handlePDFNodeDataUpdate,
-      handleVideoInputNodeUpload,
-      handleVideoInputNodeDataUpdate,
-      handleBrandCoreAnalyze,
-      handleBrandCoreCancelAnalyze,
-      handleBrandCoreGenerateVisualPrompts,
-      handleBrandCoreGenerateStrategicPrompts,
-      handleBrandCoreDataUpdate,
-      handleBrandCoreUploadPdfToR2,
-      handleSavePrompt,
-      handleVariablesNodeDataUpdate,
-      handleDataNodeDataUpdate,
-      handleBatchRun,
-      handleBatchCancel,
-      handleBatchReset,
-      handleBatchNodeDataUpdate,
-      handleBrandBatchRun,
-      handleBrandBatchCancel,
-      handleBrandBatchNodeDataUpdate,
-      handleBrandBatchAddReferences,
     };
-  }, [
-    handleLogoNodeUpload,
-    handleLogoNodeDataUpdate,
-    handlePDFNodeUpload,
-    handlePDFNodeDataUpdate,
-    handleBrandCoreAnalyze,
-    handleBrandCoreCancelAnalyze,
-    handleBrandCoreGenerateVisualPrompts,
-    handleBrandCoreGenerateStrategicPrompts,
-    handleBrandCoreDataUpdate,
-    handleBrandCoreUploadPdfToR2,
-    handleSavePrompt,
-    handleVariablesNodeDataUpdate,
-    handleDataNodeDataUpdate,
-    handleBatchRun,
-    handleBatchCancel,
-    handleBatchReset,
-    handleBatchNodeDataUpdate,
-    handleBrandBatchRun,
-    handleBrandBatchCancel,
-    handleBrandBatchNodeDataUpdate,
-    handleBrandBatchAddReferences,
-  ]);
+  }, [handleUploadImage, handleMockupGenerate, handleUpscale, handleLogoNodeUpload]);
 
   // ========== NODE BUILDER + CUSTOM NODE HANDLERS ==========
 
@@ -1238,24 +1101,6 @@ export const useCanvasNodeHandlers = (
     [reactFlowInstance, setNodes, setEdges, updateNodeData, handlersRef, handleCustomGenerate]
   );
 
-  // ========== USEEFFECT - Node Builder handlers in handlersRef ==========
-  useEffect(() => {
-    handlersRef.current = {
-      ...handlersRef.current,
-      handleNodeBuilderSendMessage,
-      handleNodeBuilderSpawn,
-      handleNodeBuilderUpdateData,
-      handleCustomNodeExecute,
-      handleCustomGenerate,
-    };
-  }, [
-    handleNodeBuilderSendMessage,
-    handleNodeBuilderSpawn,
-    handleNodeBuilderUpdateData,
-    handleCustomNodeExecute,
-    handleCustomGenerate,
-  ]);
-
   // ========== RETORNO DO HOOK ==========
   // Retorna todos os handlers e refs necessários para uso nos componentes
 
@@ -1284,6 +1129,17 @@ export const useCanvasNodeHandlers = (
     handleColorExtractorNodeDataUpdate,
     handleAngleGenerate,
     handleAngleNodeDataUpdate,
+    handleTextureGenerate,
+    handleTextureNodeDataUpdate,
+    handleAmbienceGenerate,
+    handleAmbienceNodeDataUpdate,
+    handleLuminanceGenerate,
+    handleLuminanceNodeDataUpdate,
+    handleUpscaleBicubicApply,
+    handleUpscaleBicubicNodeDataUpdate,
+    handleVideoInputNodeUpload,
+    handleVideoInputNodeDataUpdate,
+    handleBrandCoreUploadPdfToR2,
     handleShaderApply,
     handleShaderNodeDataUpdate,
     handleTextureFilterApply,

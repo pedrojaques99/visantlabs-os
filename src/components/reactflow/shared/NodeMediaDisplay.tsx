@@ -13,6 +13,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { useTranslation } from '@/hooks/useTranslation';
 import { cn } from '@/lib/utils';
 import { isSafeUrl } from '@/utils/imageUtils';
 import { NodeImageContainer } from './NodeImageContainer';
@@ -58,9 +59,9 @@ export const NodeMediaDisplay: React.FC<NodeMediaDisplayProps> = ({
   isVideo = false,
   isLoading = false,
   dragging = false,
-  emptyMessage = 'No output',
-  emptySubmessage = 'Connect a node to see result',
-  alt = 'Output',
+  emptyMessage,
+  emptySubmessage,
+  alt = '',
   onMediaLoad,
   className,
   style,
@@ -68,6 +69,7 @@ export const NodeMediaDisplay: React.FC<NodeMediaDisplayProps> = ({
   actions,
   selected = false,
 }) => {
+  const { t } = useTranslation();
   const [elapsedTime, setElapsedTime] = useState(0);
   const loadingStartTimeRef = useRef<number | null>(null);
 
@@ -194,7 +196,7 @@ export const NodeMediaDisplay: React.FC<NodeMediaDisplayProps> = ({
             onMouseDown={(e) => e.stopPropagation()}
             onClick={(e) => e.stopPropagation()}
           >
-            Your browser does not support the video tag.
+            {t('canvasNodes.outputNode.videoNotSupported')}
           </video>
           {isLoading && elapsedTime > 0 && (
             <div className="absolute bottom-2 left-1/2 transform -translate-x-1/2 z-10">

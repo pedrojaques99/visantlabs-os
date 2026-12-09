@@ -22,7 +22,7 @@ import { MediaTile } from '@/components/ui/MediaTile';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { SkeletonLoader } from '@/components/ui/SkeletonLoader';
-import { useCanvasHeader } from '@/components/canvas/CanvasHeaderContext';
+import { useCanvasHeaderSetters } from '@/components/canvas/CanvasHeaderContext';
 import { useBrandKitSafe } from '@/contexts/BrandKitContext';
 import { copyToClipboard } from '@/utils/clipboard';
 import { REFERENCE_DIMENSIONS, type ReferenceDimensionKey } from '@/constants/referenceDimensions';
@@ -49,7 +49,7 @@ export const BrandMediaLibraryPanel: React.FC<BrandMediaLibraryPanelProps> = ({
   guidelineId: propGuidelineId,
 }) => {
   const { t, tOr } = useTranslation();
-  const canvasHeader = useCanvasHeader();
+  const canvasHeader = useCanvasHeaderSetters();
   const brandKit = useBrandKitSafe();
   const mockupContext = useContext(MockupContext);
   const mockupGuideline = mockupContext?.selectedBrandGuideline ?? null;

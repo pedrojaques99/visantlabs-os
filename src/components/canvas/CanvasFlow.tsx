@@ -8,6 +8,7 @@ import { fileToBase64 } from '@/utils/fileUtils';
 import { toast } from 'sonner';
 import type { UploadedImage } from '@/types/types';
 import { useTranslation } from '@/hooks/useTranslation';
+import { useDocumentColorMode } from '@/hooks/canvas/useDocumentColorMode';
 import { DropOverlay } from '@/components/ui/DropOverlay';
 import {
   isValidDroppableNodeType,
@@ -95,7 +96,15 @@ interface CanvasFlowProps {
   brandCyan?: string;
   strokeColor?: string;
   strokeSize?: number;
+  /** Saved viewport; restored on init instead of fitView (fitView stays the fallback). */
+  initialViewport?: { x: number; y: number; zoom: number } | null;
+  /** Called when the user stops panning/zooming. */
+  onViewportChangeEnd?: (viewport: { x: number; y: number; zoom: number }) => void;
+  /** Called once the opening view is settled (restored or fitted); saving it before is bogus. */
+  onViewportReady?: () => void;
 }
+
+const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
 export const CanvasFlow: React.FC<CanvasFlowProps> = ({
   nodes,
@@ -152,6 +161,9 @@ export const CanvasFlow: React.FC<CanvasFlowProps> = ({
   brandCyan = '#00d9ff',
   strokeColor: strokeColorProp,
   strokeSize: strokeSizeProp,
+  initialViewport,
+  onViewportChangeEnd,
+  onViewportReady,
 }) => {
   // Get actual brand color value (convert from CSS variable if needed)
   const actualBrandColor = useMemo(() => {
@@ -192,6 +204,7 @@ export const CanvasFlow: React.FC<CanvasFlowProps> = ({
     return '#00d9ff'; // Default fallback
   }, [brandCyan]);
   const { t } = useTranslation();
+  const colorMode = useDocumentColorMode();
   const [isDragging, setIsDragging] = useState(false);
   const [isShaderSidebarCollapsed, setIsShaderSidebarCollapsed] = useState(false);
   const [isDraggingOver, setIsDraggingOver] = useState(false);
@@ -202,6 +215,13 @@ export const CanvasFlow: React.FC<CanvasFlowProps> = ({
     fileName: '',
   });
   const reactFlowInstanceRef = useRef<ReactFlowInstance | null>(null);
+  // Viewport is not persisted (the server has no field for it), so a loaded
+  // project is framed once on mount instead of opening on an empty corner.
+  // CanvasPage unmounts this component while a project loads, so each project
+  // (and each A → B switch) gets exactly one fit.
+  const nodeCountRef = useRef(nodes.length);
+  nodeCountRef.current = nodes.length;
+  const hasInitialFitRef = useRef(false);
   const paneRef = useRef<Element | null>(null);
   const justFinishedSelectionRef = useRef(false);
   const selectionDraggedRef = useRef(false);
@@ -416,9 +436,9 @@ export const CanvasFlow: React.FC<CanvasFlowProps> = ({
       }
 
       // Check if this is a toolbar node drop
-      const toolbarNodeType =
-        e.dataTransfer.getData('application/vsn-toolbar-node') ||
-        e.dataTransfer.getData('text/plain');
+      // Only the custom MIME: a `text/plain` fallback turned any dragged text
+      // selection into an "invalid node type" toast.
+      const toolbarNodeType = e.dataTransfer.getData('application/vsn-toolbar-node');
 
       if (toolbarNodeType && onDropNode) {
         // Validate it's a known node type using the shared helper
@@ -1092,21 +1112,66 @@ export const CanvasFlow: React.FC<CanvasFlowProps> = ({
           setViewport(viewport);
           handleMove();
         }}
-        onMoveEnd={(_, viewport) => {
+        onMoveEnd={(event, viewport) => {
           setViewport(viewport);
           handleMove();
+          // Only user gestures (programmatic moves have no event).
+          if (event) onViewportChangeEnd?.(viewport);
         }}
         nodeTypes={nodeTypes}
         fitView={false}
         onInit={(instance) => {
           reactFlowInstanceRef.current = instance;
-          const initialViewport = instance.getViewport();
-          if (initialViewport) {
+          const currentViewport = instance.getViewport();
+          if (currentViewport) {
             setViewport({
-              x: initialViewport.x || 0,
-              y: initialViewport.y || 0,
-              zoom: initialViewport.zoom || 1,
+              x: currentViewport.x || 0,
+              y: currentViewport.y || 0,
+              zoom: currentViewport.zoom || 1,
             });
+          }
+          if (!hasInitialFitRef.current) {
+            hasInitialFitRef.current = true;
+            const fit = () =>
+              Promise.resolve(instance.fitView({ padding: 0.2, maxZoom: 1 }))
+                .then(() => setViewport(instance.getViewport()))
+                .catch(() => {})
+                .finally(() => onViewportReady?.());
+            if (initialViewport && nodeCountRef.current > 0) {
+              // Open where the user left off — unless that view shows no node
+              // (stale/bogus saved viewport), then fall back to fitView.
+              Promise.resolve(instance.setViewport(initialViewport))
+                .then(() => {
+                  const rect = reactFlowWrapper.current?.getBoundingClientRect();
+                  const { x, y, zoom } = initialViewport;
+                  const anyVisible =
+                    !!rect &&
+                    instance.getNodes().some((n) => {
+                      const w = n.measured?.width ?? n.width ?? 200;
+                      const h = n.measured?.height ?? n.height ?? 200;
+                      const left = n.position.x * zoom + x;
+                      const top = n.position.y * zoom + y;
+                      return (
+                        left + w * zoom > 0 &&
+                        top + h * zoom > 0 &&
+                        left < rect.width &&
+                        top < rect.height
+                      );
+                    });
+                  if (anyVisible) {
+                    setViewport(instance.getViewport());
+                    onViewportReady?.();
+                  } else {
+                    fit();
+                  }
+                })
+                .catch(() => fit());
+            } else if (nodeCountRef.current > 0) {
+              // Queued by React Flow until nodes are measured.
+              fit();
+            } else {
+              onViewportReady?.();
+            }
           }
           onInit(instance);
         }}
@@ -1117,9 +1182,23 @@ export const CanvasFlow: React.FC<CanvasFlowProps> = ({
         multiSelectionKeyCode={['Shift', 'Control']}
         selectNodesOnDrag={false}
         onlyRenderVisibleElements={false}
-        minZoom={0.01}
-        maxZoom={100}
-        style={{ backgroundColor: backgroundColor }}
+        minZoom={0.1}
+        maxZoom={4}
+        colorMode={colorMode}
+        style={
+          {
+            backgroundColor,
+            // React Flow chrome on app tokens (Controls were white blocks in dark).
+            '--xy-controls-button-background-color': 'var(--card)',
+            '--xy-controls-button-background-color-hover': 'var(--accent)',
+            '--xy-controls-button-color': 'var(--muted-foreground)',
+            '--xy-controls-button-color-hover': 'var(--foreground)',
+            '--xy-controls-button-border-color': 'var(--border)',
+            '--xy-controls-box-shadow': 'none',
+            '--xy-minimap-background-color': 'var(--card)',
+            '--xy-background-pattern-dots-color-default': 'var(--border)',
+          } as React.CSSProperties
+        }
         // Interactive props
         panOnDrag={panOnDrag}
         selectionOnDrag={selectionOnDrag}
@@ -1128,29 +1207,37 @@ export const CanvasFlow: React.FC<CanvasFlowProps> = ({
         zoomOnDoubleClick={false}
       >
         {showGrid && <Background gap={16} />}
-        {showControls && <Controls />}
+        {showControls && (
+          <Controls
+            showInteractive={false}
+            className="overflow-hidden rounded-md border border-border"
+            style={{ marginBottom: 88 }}
+          />
+        )}
         {showMinimap && (
           <MiniMap
-            nodeColor="#525252"
-            maskColor="rgba(0, 0, 0, 0.8)"
-            style={{ backgroundColor: 'rgba(0, 0, 0, 0.8)' }}
-            className={cn(
-              'transition-opacity duration-300',
-              isDragging ? '!opacity-100' : '!opacity-100 hover:!opacity-100'
-            )}
+            // Theme tokens instead of pure black, so it follows light/dark.
+            bgColor="var(--card)"
+            nodeColor="var(--muted-foreground)"
+            maskColor="color-mix(in oklch, var(--background) 70%, transparent)"
+            maskStrokeColor="var(--border)"
+            // Lifted above the app's floating support button (Layout, bottom-6
+            // right-6), which otherwise sits on top of the minimap.
+            style={{ marginBottom: 88 }}
+            className="rounded-md border border-border overflow-hidden"
           />
         )}
         {nodes.length === 0 && !isDraggingOver && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
             <div className="text-center space-y-2 opacity-40">
               <p className="text-sm text-neutral-400 font-medium">
-                Right-click or press{' '}
+                {t('canvas.emptyHint.before')}{' '}
                 <kbd className="px-1.5 py-0.5 rounded bg-neutral-800 text-neutral-300 text-xs font-mono">
-                  Ctrl+K
+                  {IS_MAC ? '⌘K' : 'Ctrl+K'}
                 </kbd>{' '}
-                to add nodes
+                {t('canvas.emptyHint.after')}
               </p>
-              <p className="text-xs text-neutral-500">Drag images here or use the toolbar</p>
+              <p className="text-xs text-neutral-500">{t('canvas.emptyHint.secondary')}</p>
             </div>
           </div>
         )}

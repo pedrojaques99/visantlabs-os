@@ -5,40 +5,20 @@ import { useLayout } from '@/hooks/useLayout';
 import { usePremiumAccess } from '@/hooks/usePremiumAccess';
 import { getImageUrl } from '@/utils/imageUtils';
 import { trackCanvasEvent } from '@/utils/canvasAnalytics';
-import { ImageNode } from '../components/reactflow/ImageNode';
-import { MergeNode } from '../components/reactflow/MergeNode';
-import { UpscaleNode } from '../components/reactflow/UpscaleNode';
-import { UpscaleBicubicNode } from '../components/reactflow/UpscaleBicubicNode';
-import { MockupNode } from '../components/reactflow/MockupNode';
-import { AngleNode } from '../components/reactflow/AngleNode';
-import { TextureNode } from '../components/reactflow/TextureNode';
-import { AmbienceNode } from '../components/reactflow/AmbienceNode';
-import { LuminanceNode } from '../components/reactflow/LuminanceNode';
-import { ShaderNode } from '../components/reactflow/ShaderNode';
-import { PromptNode } from '../components/reactflow/PromptNode';
-import { SavePromptModal } from '../components/reactflow/SavePromptModal';
-import { OutputNode } from '../components/reactflow/OutputNode';
-import { BrandNode } from '../components/reactflow/BrandNode';
-import { PDFNode } from '../components/reactflow/PDFNode';
-import { StrategyNode } from '../components/reactflow/StrategyNode';
-import { BrandCore } from '../components/reactflow/BrandCore';
-import { VideoNode } from '../components/reactflow/VideoNode';
-import { VideoInputNode } from '../components/reactflow/VideoInputNode';
-import { ColorExtractorNode } from '../components/reactflow/ColorExtractorNode';
-import { TextNode } from '../components/reactflow/TextNode';
-import { ChatNode } from '../components/reactflow/ChatNode';
-import { DirectorNode } from '../components/reactflow/DirectorNode';
-import { NodeBuilderNode } from '../components/reactflow/NodeBuilderNode';
-import { CustomNode } from '../components/reactflow/CustomNode';
-import { VariablesNode } from '../components/reactflow/VariablesNode';
-import { DataNode } from '../components/reactflow/DataNode';
-import { BatchRunnerNode } from '../components/reactflow/BatchRunnerNode';
-import { BrandBatchNode } from '../components/reactflow/BrandBatchNode';
-import { TextureFilterNode } from '../components/reactflow/TextureFilterNode';
-import { Studio3DNode } from '../components/reactflow/Studio3DNode';
+import { isValidDroppableNodeType } from '@/utils/canvasConstants';
 import { BrandingProjectSelectModal } from '../components/reactflow/BrandingProjectSelectModal';
+import { SavePromptModal } from '../components/reactflow/SavePromptModal';
 import { CanvasBottomToolbar, type CanvasTool } from '../components/canvas/CanvasBottomToolbar';
-import { ContextMenu } from '../components/reactflow/contextmenu/ContextMenu';
+import { AddNodePalette } from '../components/canvas/AddNodePalette';
+import { nodeTypes } from '../components/canvas/nodeTypes';
+import {
+  getMenuItems,
+  getRailItems,
+  getRegistryEntry,
+  getExportableMedia,
+  type NodeCreatorName,
+  type RegistryItem,
+} from '../components/canvas/nodeRegistry';
 import { EdgeContextMenu } from '../components/reactflow/contextmenu/EdgeContextMenu';
 import { ImageContextMenu } from '../components/reactflow/contextmenu/ImageContextMenu';
 import { NodeContextMenu } from '../components/reactflow/contextmenu/NodeContextMenu';
@@ -47,7 +27,6 @@ import type {
   FlowNodeData,
   ImageNodeData,
   MergeNodeData,
-  EditNodeData,
   UpscaleNodeData,
   UpscaleBicubicNodeData,
   PromptNodeData,
@@ -87,19 +66,27 @@ import { useCanvasHistory } from '@/hooks/canvas/useCanvasHistory';
 import { useCanvasProject } from '@/hooks/canvas/useCanvasProject';
 import { useCanvasNodeHandlers } from '@/hooks/canvas/useCanvasNodeHandlers';
 import { useCanvasNodeCreation } from '@/hooks/canvas/useCanvasNodeCreation';
-import { useCanvasToolbarActions } from '@/hooks/canvas/useCanvasToolbarActions';
 import { useCanvasEvents } from '@/hooks/canvas/useCanvasEvents';
 import { useCanvasContextMenu } from '@/hooks/canvas/useCanvasContextMenu';
 import { useCanvasKeyboard } from '@/hooks/canvas/useCanvasKeyboard';
 import { CanvasToolbar } from '../components/canvas/CanvasNodeToolbar';
 import { PipelineInbox } from '../components/canvas/PipelineInbox';
 import type { PipelineAsset } from '@/services/pipelineApi';
-import { useCanvasHeader } from '../components/canvas/CanvasHeaderContext';
+import {
+  useCanvasHeader,
+  useRegisterCanvasHeaderActions,
+} from '../components/canvas/CanvasHeaderContext';
 import { CanvasFlow } from '../components/canvas/CanvasFlow';
+import {
+  CanvasActionsProvider,
+  useStableCanvasActions,
+} from '../components/canvas/CanvasActionsContext';
 import { CollaborativeCanvas } from '../components/canvas/CollaborativeCanvas';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { UniversalSidePanel } from '../components/canvas/UniversalSidePanel';
 import { DirectorSidePanel } from '../components/canvas/DirectorSidePanel';
+import { CANVAS_OPEN_SIDE_PANEL_EVENT } from '../components/canvas/sidePanelEvents';
+import { setCanvasSaveStatus } from '../components/canvas/canvasSaveStatus';
 import {
   cleanEdgeHandles,
   mockupArraysEqual,
@@ -114,7 +101,6 @@ import { toast } from 'sonner';
 import type { ReactFlowInstance } from '../types/reactflow-instance';
 import { canvasApi } from '../services/canvasApi';
 import { MultiExportModal } from '../components/canvas/MultiExportModal';
-import { exportImageWithScale } from '@/utils/exportUtils';
 import { RoomProvider } from '../config/liveblocks';
 import { LiveList } from '@liveblocks/client';
 import { useCanvasCollaboration } from '@/hooks/canvas/useCanvasCollaboration';
@@ -150,41 +136,6 @@ import { GEMINI_MODELS } from '@/constants/geminiModels';
 import { Input } from '@/components/ui/input';
 import { PageShell } from '@/components/ui/PageShell';
 
-// Node types
-const nodeTypes = {
-  image: ImageNode,
-  merge: MergeNode,
-  logo: ImageNode,
-  upscale: UpscaleNode,
-  upscaleBicubic: UpscaleBicubicNode,
-  mockup: MockupNode,
-  angle: AngleNode,
-  texture: TextureNode,
-  ambience: AmbienceNode,
-  luminance: LuminanceNode,
-  shader: ShaderNode,
-  prompt: PromptNode,
-  output: OutputNode,
-  brand: BrandNode,
-  pdf: PDFNode,
-  strategy: StrategyNode,
-  brandCore: BrandCore,
-  video: VideoNode,
-  videoInput: VideoInputNode,
-  colorExtractor: ColorExtractorNode,
-  text: TextNode,
-  chat: ChatNode,
-  director: DirectorNode,
-  nodeBuilder: NodeBuilderNode,
-  custom: CustomNode,
-  variables: VariablesNode,
-  data: DataNode,
-  batchRunner: BatchRunnerNode,
-  brandBatch: BrandBatchNode,
-  textureFilter: TextureFilterNode,
-  studio3d: Studio3DNode,
-} as const;
-
 export const CanvasPage: React.FC = () => {
   const navigate = useNavigate();
   const { isAuthenticated, subscriptionStatus, setSubscriptionStatus } = useLayout();
@@ -198,18 +149,6 @@ export const CanvasPage: React.FC = () => {
   const [nodes, setNodes, onNodesChange] = useNodesState<Node<FlowNodeData>>([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
 
-  // Log when CanvasPage component mounts
-  useEffect(() => {
-    if (isLocalDevelopment()) {
-      console.log('[CanvasPage] 🎨 Component mounted:', {
-        timestamp: new Date().toISOString(),
-        isAuthenticated,
-        hasAccess,
-        isLoadingAccess,
-      });
-    }
-  }, []);
-
   // Handle node creation from URL params
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -221,9 +160,11 @@ export const CanvasPage: React.FC = () => {
       const validTypes = ['mockup', 'angle', 'texture', 'ambience', 'luminance'];
 
       if (validTypes.includes(type)) {
+        // Every preset category (angle/texture/ambience/luminance) is served by
+        // the mockup node now; the per-category nodes are legacy (render only).
         const newNode: Node<FlowNodeData> = {
-          id: generateNodeId(type),
-          type: type,
+          id: generateNodeId('mockup'),
+          type: 'mockup',
           position: {
             x: window.innerWidth / 2 - 160,
             y: window.innerHeight / 2 - 100,
@@ -255,28 +196,11 @@ export const CanvasPage: React.FC = () => {
   const edgeStrokeWidth = canvasHeader.edgeStrokeWidth;
   // Universal Panel State
   const [isUniversalPanelOpen, setIsUniversalPanelOpen] = useState(false);
+  // Node pinned to the side panel by an explicit "open in panel" (chat, shader).
   const [openChatNodeId, setOpenChatNodeId] = useState<string | null>(null);
   const [openDirectorNodeId, setOpenDirectorNodeId] = useState<string | null>(null);
-  const chatSidebarRef = useRef<HTMLElement>(null);
-  const [isLargeScreen, setIsLargeScreen] = useState(false);
-
-  // Chat sidebar dimensions
-  const CHAT_SIDEBAR_WIDTH = 400;
-  const CHAT_SIDEBAR_COLLAPSED_WIDTH = 56;
-  const RESIZER_WIDTH = 8;
   const [showDeleteChatNodeModal, setShowDeleteChatNodeModal] = useState(false);
   const [chatNodeToDelete, setChatNodeToDelete] = useState<string | null>(null);
-
-  // Check screen size for resizer visibility
-  useEffect(() => {
-    const checkScreenSize = () => {
-      setIsLargeScreen(window.innerWidth >= 1024);
-    };
-
-    checkScreenSize();
-    window.addEventListener('resize', checkScreenSize);
-    return () => window.removeEventListener('resize', checkScreenSize);
-  }, []);
   const [contextMenu, setContextMenu] = useState<{
     x: number;
     y: number;
@@ -312,6 +236,7 @@ export const CanvasPage: React.FC = () => {
   // Workflow state
 
   const [showSaveWorkflow, setShowSaveWorkflow] = useState(false);
+  const openSaveWorkflow = useCallback(() => setShowSaveWorkflow(true), []);
   const [showMultiExportModal, setShowMultiExportModal] = useState(false);
 
   // Storage Limit Modal State
@@ -335,34 +260,55 @@ export const CanvasPage: React.FC = () => {
     prompt: '',
   });
 
-  // Load user settings from backend and update context
+  // Load user settings from backend once per session. Always ends "loaded"
+  // (even with no saved settings or an error) so it neither retries on every
+  // render nor blocks the persist effect below.
+  const {
+    setBackgroundColor,
+    setGridColor,
+    setShowGrid,
+    setShowMinimap,
+    setShowControls,
+    setCursorColor,
+    setBrandCyan,
+    setExperimentalMode,
+  } = canvasHeader;
   useEffect(() => {
-    const loadSettings = async () => {
-      if (isAuthenticated === true && !isSettingsLoaded) {
-        try {
-          const settings = await getCanvasSettings();
-          if (settings) {
-            if (settings.backgroundColor) canvasHeader.setBackgroundColor(settings.backgroundColor);
-            if (settings.gridColor) canvasHeader.setGridColor(settings.gridColor);
-            if (settings.showGrid !== undefined) canvasHeader.setShowGrid(settings.showGrid);
-            if (settings.showMinimap !== undefined)
-              canvasHeader.setShowMinimap(settings.showMinimap);
-            if (settings.showControls !== undefined)
-              canvasHeader.setShowControls(settings.showControls);
-            if (settings.cursorColor) canvasHeader.setCursorColor(settings.cursorColor);
-            if (settings.brandCyan) canvasHeader.setBrandCyan(settings.brandCyan);
-            if (settings.experimentalMode !== undefined)
-              canvasHeader.setExperimentalMode(settings.experimentalMode);
-            setIsSettingsLoaded(true);
-          }
-        } catch (error) {
-          console.error('Failed to load canvas settings:', error);
-        }
+    if (isAuthenticated !== true || isSettingsLoaded) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const settings = await getCanvasSettings();
+        if (cancelled || !settings) return;
+        if (settings.backgroundColor) setBackgroundColor(settings.backgroundColor);
+        if (settings.gridColor) setGridColor(settings.gridColor);
+        if (settings.showGrid !== undefined) setShowGrid(settings.showGrid);
+        if (settings.showMinimap !== undefined) setShowMinimap(settings.showMinimap);
+        if (settings.showControls !== undefined) setShowControls(settings.showControls);
+        if (settings.cursorColor) setCursorColor(settings.cursorColor);
+        if (settings.brandCyan) setBrandCyan(settings.brandCyan);
+        if (settings.experimentalMode !== undefined) setExperimentalMode(settings.experimentalMode);
+      } catch (error) {
+        console.error('Failed to load canvas settings:', error);
+      } finally {
+        if (!cancelled) setIsSettingsLoaded(true);
       }
+    })();
+    return () => {
+      cancelled = true;
     };
-
-    loadSettings();
-  }, [isAuthenticated, isSettingsLoaded, canvasHeader]);
+  }, [
+    isAuthenticated,
+    isSettingsLoaded,
+    setBackgroundColor,
+    setGridColor,
+    setShowGrid,
+    setShowMinimap,
+    setShowControls,
+    setCursorColor,
+    setBrandCyan,
+    setExperimentalMode,
+  ]);
 
   const [imageFullscreenModal, setImageFullscreenModal] = useState<{
     imageUrl: string | null;
@@ -394,87 +340,39 @@ export const CanvasPage: React.FC = () => {
   }, 1000);
 
   // Apply brandCyan color to CSS variable when it changes
+  // Overrides the index.css default only while the canvas is mounted, and
+  // only with a real color (the stored default 'brand-cyan' is a token name,
+  // not a color). Cleanup restores the previous inline value so the accent
+  // doesn't leak into the rest of the app.
   useEffect(() => {
-    if (typeof document !== 'undefined') {
-      const root = document.documentElement;
-      // Apply the brand cyan color as CSS variable
-      // This will override the default oklch value in index.css
-      root.style.setProperty('--brand-cyan', brandCyan);
-    }
+    if (typeof document === 'undefined') return;
+    const isValidColor =
+      typeof brandCyan === 'string' &&
+      brandCyan.length > 0 &&
+      typeof CSS !== 'undefined' &&
+      CSS.supports('color', brandCyan);
+    if (!isValidColor) return;
+
+    const root = document.documentElement;
+    const previous = root.style.getPropertyValue('--brand-cyan');
+    root.style.setProperty('--brand-cyan', brandCyan);
+    return () => {
+      if (previous) root.style.setProperty('--brand-cyan', previous);
+      else root.style.removeProperty('--brand-cyan');
+    };
   }, [brandCyan]);
 
-  // Sync selected nodes count and handle Auto-Open Logic
-  const setSelectedNodesCountInContext = canvasHeader.setSelectedNodesCount;
-
-  // Track previous selection to avoid unnecessary effect runs
-  const prevSelectedNodeIdsRef = useRef<string>('');
-
+  // Node asked to show its controls in the side panel (shader, chat).
   useEffect(() => {
-    const selected = nodes.filter((n) => n.selected);
-    const selectedIds = selected
-      .map((n) => n.id)
-      .sort()
-      .join(',');
-
-    // Always update count
-    setSelectedNodesCountInContext(selected.length);
-
-    // Only run auto-open logic if selection actually touched/changed
-    if (selectedIds !== prevSelectedNodeIdsRef.current) {
-      prevSelectedNodeIdsRef.current = selectedIds;
-
-      // Auto-open panel if a mockup node is selected (prioritize global prompts)
-      const hasMockup = selected.some((n) => n.type === 'mockup');
-      const hasShader = selected.some((n) => n.type === 'shader');
-      const hasChat = selected.some((n) => n.type === 'chat');
-      const hasDirector = selected.some((n) => n.type === 'director');
-
-      // Handle Director Node auto-open/close
-      if (hasDirector) {
-        const directorNode = selected.find((n) => n.type === 'director');
-        if (directorNode && openDirectorNodeId !== directorNode.id) {
-          setOpenDirectorNodeId(directorNode.id);
-        }
-      } else {
-        // Close Director side panel if no Director node is selected
-        if (openDirectorNodeId) {
-          setOpenDirectorNodeId(null);
-        }
-      }
-
-      if (hasMockup) {
-        // If it's a mockup, we want to open the Community Presets panel
-        canvasHeader.setActiveSidePanel('community-presets');
-        setIsUniversalPanelOpen(true);
-      } else {
-        // If no mockup is selected, clear community-presets if it was active
-        // This ensures the panel closes or switches back to regular tabs on deselection/context switch
-        if (canvasHeader.activeSidePanel === 'community-presets') {
-          canvasHeader.setActiveSidePanel(null);
-        }
-
-        // Handle auto-opening for other node types (shader, chat)
-        if (hasShader || hasChat) {
-          setIsUniversalPanelOpen(true);
-        }
-      }
-
-      // Logic: If there is a chat node or active global panel, keep panel open.
-      // If NO chat node, no active global panel and nothing selected, close it.
-      const hasChatNode = nodes.some((n) => n.type === 'chat');
-      const hasActiveGlobalPanel = !!canvasHeader.activeSidePanel;
-
-      if (selected.length === 0 && !hasChatNode && !hasActiveGlobalPanel) {
-        setIsUniversalPanelOpen(false);
-      }
-    }
-  }, [
-    nodes,
-    setSelectedNodesCountInContext,
-    canvasHeader.activeSidePanel,
-    openDirectorNodeId,
-    setOpenDirectorNodeId,
-  ]);
+    const onOpen = (e: Event) => {
+      const nodeId = (e as CustomEvent<{ nodeId?: string }>).detail?.nodeId;
+      if (!nodeId) return;
+      setOpenChatNodeId(nodeId);
+      setIsUniversalPanelOpen(true);
+    };
+    window.addEventListener(CANVAS_OPEN_SIDE_PANEL_EVENT, onOpen);
+    return () => window.removeEventListener(CANVAS_OPEN_SIDE_PANEL_EVENT, onOpen);
+  }, []);
 
   // Effect to auto-open the panel when activeSidePanel is set externally (e.g. from header button)
   useEffect(() => {
@@ -483,23 +381,31 @@ export const CanvasPage: React.FC = () => {
     }
   }, [canvasHeader.activeSidePanel]);
 
-  // Persist settings to backend (localStorage is handled by context)
+  // Persist settings to the backend only when the user changes one. The first
+  // settled value after load is the baseline (opening a canvas writes nothing);
+  // localStorage is handled by the context.
+  const settingsBaselineRef = useRef<string | null>(null);
   useEffect(() => {
-    // Update backend when settings change
-    if (isAuthenticated === true) {
-      debouncedUpdateSettings({
-        backgroundColor,
-        gridColor,
-        showGrid,
-        showMinimap,
-        showControls,
-        cursorColor,
-        brandCyan,
-        experimentalMode,
-        edgeStyle,
-        edgeStrokeWidth,
-      });
+    if (isAuthenticated !== true || !isSettingsLoaded) return;
+    const settings = {
+      backgroundColor,
+      gridColor,
+      showGrid,
+      showMinimap,
+      showControls,
+      cursorColor,
+      brandCyan,
+      experimentalMode,
+      edgeStyle,
+      edgeStrokeWidth,
+    };
+    const signature = JSON.stringify(settings);
+    if (settingsBaselineRef.current === null || settingsBaselineRef.current === signature) {
+      settingsBaselineRef.current = signature;
+      return;
     }
+    settingsBaselineRef.current = signature;
+    debouncedUpdateSettings(settings);
   }, [
     backgroundColor,
     gridColor,
@@ -512,6 +418,7 @@ export const CanvasPage: React.FC = () => {
     edgeStyle,
     edgeStrokeWidth,
     isAuthenticated,
+    isSettingsLoaded,
     debouncedUpdateSettings,
   ]);
 
@@ -519,14 +426,8 @@ export const CanvasPage: React.FC = () => {
   const drawing = useCanvasDrawing(reactFlowInstance, setNodes);
 
   // Hooks - initialize history first so it can be used in handlers
-  const { addToHistory, handleUndo, handleRedo } = useCanvasHistory(
-    nodes,
-    edges,
-    setNodes,
-    setEdges,
-    drawing.drawings,
-    drawing.setDrawings
-  );
+  const { addToHistory, handleUndo, handleRedo, resetHistory, getReferencedR2Urls } =
+    useCanvasHistory(nodes, edges, setNodes, setEdges, drawing.drawings, drawing.setDrawings);
 
   // Handler functions
   const handleView = useCallback((mockup: Mockup) => {
@@ -585,35 +486,37 @@ export const CanvasPage: React.FC = () => {
     [navigate]
   );
 
+  /**
+   * Removes the image node(s) of a mockup from the canvas. Undoable: the saved
+   * mockup stays on the server, so Ctrl+Z brings back a node whose image still
+   * exists. Deleting the mockup itself is `handleDeleteMockupPermanently`.
+   */
   const handleDelete = useCallback(
     async (id: string) => {
-      if (!id || !isAuthenticated) {
-        return;
-      }
+      if (!id) return;
+      const newNodes = nodes.filter(
+        (n) => n.id !== id && !(n.type === 'image' && (n.data as ImageNodeData).mockup?._id === id)
+      );
+      if (newNodes.length === nodes.length) return;
+      const kept = new Set(newNodes.map((n) => n.id));
+      const newEdges = edges.filter((e) => kept.has(e.source) && kept.has(e.target));
+      setNodes(newNodes);
+      if (newEdges.length !== edges.length) setEdges(newEdges);
+      setTimeout(() => {
+        addToHistory(newNodes, newEdges, drawing.drawings);
+      }, 0);
+    },
+    [nodes, setNodes, edges, setEdges, addToHistory, drawing.drawings]
+  );
 
-      // Add to history before deletion
-      addToHistory(nodes, edges, drawing.drawings);
-
+  /** Explicit "delete" of a saved mockup (viewer): server first, then the canvas node. */
+  const handleDeleteMockupPermanently = useCallback(
+    async (id: string) => {
+      if (!id || !isAuthenticated) return;
       try {
         await mockupApi.delete(id);
-
-        setNodes((prev: Node<FlowNodeData>[]) => {
-          const newNodes = prev.filter((n) => {
-            if (n.type === 'image') {
-              return (n.data as ImageNodeData).mockup._id !== id;
-            }
-            return true;
-          });
-
-          // Add to history after deletion
-          setTimeout(() => {
-            addToHistory(newNodes, edges, drawing.drawings);
-          }, 0);
-
-          return newNodes;
-        });
+        await handleDelete(id);
       } catch (err: any) {
-        // Error handling is done by toast in the service, but ensure user sees feedback
         const errorMessage = err?.message || t('canvas.failedToDeleteMockup');
         toast.error(errorMessage, { duration: 5000 });
         if (isLocalDevelopment()) {
@@ -621,7 +524,7 @@ export const CanvasPage: React.FC = () => {
         }
       }
     },
-    [isAuthenticated, setNodes, nodes, edges, addToHistory, t]
+    [isAuthenticated, handleDelete, t]
   );
 
   const handleDuplicateNodes = useCallback(
@@ -704,7 +607,6 @@ export const CanvasPage: React.FC = () => {
       nodeName = imageData.mockup.prompt || nodeName;
     } else if (
       node.type === 'merge' ||
-      node.type === 'edit' ||
       node.type === 'upscale' ||
       node.type === 'mockup' ||
       node.type === 'angle' ||
@@ -756,6 +658,21 @@ export const CanvasPage: React.FC = () => {
     img.src = imageUrl;
   }, [contextMenu, nodes]);
 
+  // Latest instance for the save path (the hook may read it from a stale closure).
+  const reactFlowInstanceRef = useRef<ReactFlowInstance | null>(null);
+  reactFlowInstanceRef.current = reactFlowInstance;
+  // Only after the opening view settled (restored or fitted): before that the
+  // instance reports {0,0,1}, and saving it would reopen the canvas empty.
+  const viewportReadyRef = useRef(false);
+  const handleViewportReady = useCallback(() => {
+    viewportReadyRef.current = true;
+  }, []);
+  const getCurrentViewport = useCallback(
+    () =>
+      viewportReadyRef.current ? (reactFlowInstanceRef.current?.getViewport?.() ?? null) : null,
+    []
+  );
+
   const {
     isLoadingProject,
     projectName,
@@ -765,6 +682,12 @@ export const CanvasPage: React.FC = () => {
     handleMigrationDiscard,
     projectId,
     saveImmediately,
+    saveNow,
+    loadedProjectId,
+    initialViewport,
+    persistViewport,
+    saveStatus,
+    lastSavedAt,
     shareId,
     isCollaborative,
     canEdit,
@@ -782,44 +705,33 @@ export const CanvasPage: React.FC = () => {
     setNodes,
     setEdges,
     drawing.drawings,
-    drawing.setDrawings
+    drawing.setDrawings,
+    getReferencedR2Urls,
+    getCurrentViewport
   );
 
-  // Log when projectId changes (project loaded)
+  // A (re)load remounts the flow: its opening view must settle again.
   useEffect(() => {
-    if (isLocalDevelopment() && projectId) {
-      console.log('[CanvasPage] 📦 Project ID available:', {
-        projectId,
-        projectName,
-        isCollaborative,
-        isLoadingProject,
-        timestamp: new Date().toISOString(),
-      });
-    }
-  }, [projectId, projectName, isCollaborative, isLoadingProject]);
+    if (isLoadingProject) viewportReadyRef.current = false;
+  }, [isLoadingProject]);
 
-  // Log when project finishes loading
+  // Publish the real save status to the header (Salvando… / Salvo / Não salvo).
   useEffect(() => {
-    if (isLocalDevelopment() && !isLoadingProject && projectId) {
-      console.log('[CanvasPage] ✅ Project fully loaded and ready:', {
-        projectId,
-        projectName,
-        nodeCount: nodes.length,
-        edgeCount: edges.length,
-        drawingCount: drawing.drawings.length,
-        isCollaborative,
-        timestamp: new Date().toISOString(),
-      });
+    setCanvasSaveStatus({ status: saveStatus, lastSavedAt });
+  }, [saveStatus, lastSavedAt]);
+  useEffect(() => () => setCanvasSaveStatus({ status: 'idle', lastSavedAt: null }), []);
+
+  // Seed undo history with the LOADED project (it was seeded with the empty
+  // pre-load canvas, so the first Ctrl+Z used to wipe everything).
+  useEffect(() => {
+    if (!loadedProjectId) {
+      viewportReadyRef.current = false; // project switch: wait for the new view
+      return;
     }
-  }, [
-    isLoadingProject,
-    projectId,
-    projectName,
-    nodes.length,
-    edges.length,
-    drawing.drawings.length,
-    isCollaborative,
-  ]);
+    resetHistory(nodes, edges, drawing.drawings);
+    // Only on load completion — not on every edit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadedProjectId, resetHistory]);
 
   // Poll for project name updates in collaborative mode
   useEffect(() => {
@@ -914,62 +826,21 @@ export const CanvasPage: React.FC = () => {
     [setProjectName, t, projectId, saveImmediately]
   );
 
-  const setOnProjectNameChangeInContext = canvasHeader.setOnProjectNameChange;
-  const setOnExportImagesRequestInContext = canvasHeader.setOnExportImagesRequest;
-  const setOnExportAllImagesRequestInContext = canvasHeader.setOnExportAllImagesRequest;
-
   // Handle multi-export requests
   const handleExportImagesRequest = useCallback(() => {
     setShowMultiExportModal(true);
   }, []);
 
   const handleExportAllImagesRequest = useCallback(async () => {
-    // Collect output images from the canvas
-    const imagesToExport: Array<{ url: string; name: string }> = [];
+    // Collect every image/video result. Which types count comes from the node
+    // registry (`exportable`), so new result types are never silently skipped.
+    const imagesToExport: Array<{ url: string; name: string; kind: 'image' | 'video' }> = [];
 
     nodes.forEach((node) => {
-      let url: string | null = null;
-      let name = node.data.label || `${node.type}-${node.id.substring(0, 4)}`;
-
-      // Filter: Only select 'output' nodes or nodes with explicit result data
-      if (node.type === 'output') {
-        const data = node.data as any;
-        url =
-          data.resultImageUrl ||
-          (data.resultImageBase64
-            ? data.resultImageBase64.startsWith('data:')
-              ? data.resultImageBase64
-              : `data:image/png;base64,${data.resultImageBase64}`
-            : null);
-        name = data.label || name;
-      } else if (
-        [
-          'merge',
-          'edit',
-          'upscale',
-          'upscaleBicubic',
-          'mockup',
-          'angle',
-          'prompt',
-          'shader',
-        ].includes(node.type)
-      ) {
-        // Only include if it has explicit result data
-        const data = node.data as any;
-        if (data.resultImageUrl || data.resultImageBase64) {
-          url =
-            data.resultImageUrl ||
-            (data.resultImageBase64
-              ? data.resultImageBase64.startsWith('data:')
-                ? data.resultImageBase64
-                : `data:image/png;base64,${data.resultImageBase64}`
-              : null);
-        }
-      }
-
-      if (url) {
-        imagesToExport.push({ url, name });
-      }
+      const media = getExportableMedia(node);
+      if (!media) return;
+      const name = (node.data as any)?.label || `${node.type}-${node.id.substring(0, 4)}`;
+      imagesToExport.push({ url: media.url, name, kind: media.kind });
     });
 
     if (imagesToExport.length === 0) {
@@ -997,13 +868,14 @@ export const CanvasPage: React.FC = () => {
 
             // Prepare unique filename
             const safeName = img.name.replace(/[^a-z0-9]/gi, '_').toLowerCase();
-            let baseFilename = safeName || 'image';
-            let filename = `${baseFilename}.png`;
+            const baseFilename = safeName || img.kind;
+            const ext = img.kind === 'video' ? 'mp4' : 'png';
+            let filename = `${baseFilename}.${ext}`;
 
             // Handle duplicates
             let counter = 1;
             while (usedNames.has(filename)) {
-              filename = `${baseFilename}_${counter}.png`;
+              filename = `${baseFilename}_${counter}.${ext}`;
               counter++;
             }
             usedNames.add(filename);
@@ -1022,10 +894,10 @@ export const CanvasPage: React.FC = () => {
         }
 
         if (savedCount > 0) {
-          toast.success(t('canvas.exportComplete') + ` ${savedCount} saved.`);
+          toast.success(t('canvas.exportSaved', { count: savedCount }));
         }
         if (errorCount > 0) {
-          toast.warning(`${errorCount} images failed to save.`);
+          toast.warning(t('canvas.exportSomeFailed', { count: errorCount }));
         }
       } catch (err: any) {
         // User cancelled or API error
@@ -1035,36 +907,52 @@ export const CanvasPage: React.FC = () => {
         }
       }
     } else {
-      // Fallback to serial download for unsupported browsers
-      toast.info(t('canvas.exportingImages') + ` (${imagesToExport.length})`);
-
-      for (let i = 0; i < imagesToExport.length; i++) {
-        const img = imagesToExport[i];
-        setTimeout(async () => {
+      // No folder picker (Firefox/Safari): one .zip instead of N downloads.
+      const toastId = toast.loading(`${t('canvas.exportingImages')} (${imagesToExport.length})`);
+      try {
+        const { default: JSZip } = await import('jszip');
+        const zip = new JSZip();
+        const usedNames = new Set<string>();
+        let added = 0;
+        let failed = 0;
+        for (const img of imagesToExport) {
           try {
-            await exportImageWithScale(img.url, 'png', 1.5, img.name);
-            if (i === imagesToExport.length - 1) {
-              toast.success(t('canvas.exportComplete'));
-            }
+            const response = await fetch(img.url);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const blob = await response.blob();
+            const base = img.name.replace(/[^a-z0-9]/gi, '_').toLowerCase() || img.kind;
+            const ext = img.kind === 'video' ? 'mp4' : blob.type.split('/')[1] || 'png';
+            let filename = `${base}.${ext}`;
+            for (let n = 1; usedNames.has(filename); n++) filename = `${base}_${n}.${ext}`;
+            usedNames.add(filename);
+            zip.file(filename, blob);
+            added++;
           } catch (err) {
             console.error(`Failed to export ${img.name}:`, err);
+            failed++;
           }
-        }, i * 300);
+        }
+        if (added === 0) {
+          toast.error(t('canvas.exportFailed'), { id: toastId });
+          return;
+        }
+        const archive = await zip.generateAsync({ type: 'blob' });
+        const href = URL.createObjectURL(archive);
+        const a = document.createElement('a');
+        a.href = href;
+        a.download = `${(projectName || 'canvas').replace(/[^a-z0-9]/gi, '_').toLowerCase()}.zip`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(href), 10_000);
+        toast.success(t('canvas.exportSaved', { count: added }), { id: toastId });
+        if (failed > 0) toast.warning(t('canvas.exportSomeFailed', { count: failed }));
+      } catch (err) {
+        console.error('Zip export failed:', err);
+        toast.error(t('canvas.exportFailed'), { id: toastId });
       }
     }
-  }, [nodes, t]);
-
-  useEffect(() => {
-    setOnProjectNameChangeInContext(() => handleProjectNameChange);
-  }, [handleProjectNameChange, setOnProjectNameChangeInContext]);
-
-  useEffect(() => {
-    setOnExportImagesRequestInContext(() => handleExportImagesRequest);
-  }, [handleExportImagesRequest, setOnExportImagesRequestInContext]);
-
-  useEffect(() => {
-    setOnExportAllImagesRequestInContext(() => handleExportAllImagesRequest);
-  }, [handleExportAllImagesRequest, setOnExportAllImagesRequestInContext]);
+  }, [nodes, t, projectName]);
 
   // Sync project sharing data to context
   const setProjectIdInContext = canvasHeader.setProjectId;
@@ -1121,10 +1009,6 @@ export const CanvasPage: React.FC = () => {
   );
 
   // Set up handler in context
-  const setOnLinkedGuidelineChangeInContext = canvasHeader.setOnLinkedGuidelineChange;
-  useEffect(() => {
-    setOnLinkedGuidelineChangeInContext(() => handleLinkedGuidelineChange);
-  }, [handleLinkedGuidelineChange, setOnLinkedGuidelineChangeInContext]);
 
   const [showProjectModal, setShowProjectModal] = useState(false);
   const [projectModalNodeId, setProjectModalNodeId] = useState<string | null>(null);
@@ -1172,6 +1056,22 @@ export const CanvasPage: React.FC = () => {
         }
       : null;
 
+  const nodeHandlers = useCanvasNodeHandlers(
+    nodes,
+    edges,
+    setNodes,
+    setEdges,
+    reactFlowInstance,
+    subscriptionStatus,
+    setSubscriptionStatus,
+    handleView,
+    handleEdit,
+    handleDelete,
+    addToHistory,
+    projectId,
+    saveImmediately,
+    handleSavePrompt
+  );
   const {
     handleEditApply,
     handleUpscale,
@@ -1207,22 +1107,7 @@ export const CanvasPage: React.FC = () => {
     uploadImageToR2Auto,
     cleanupFailedNode,
     refreshSubscriptionStatus,
-  } = useCanvasNodeHandlers(
-    nodes,
-    edges,
-    setNodes,
-    setEdges,
-    reactFlowInstance,
-    subscriptionStatus,
-    setSubscriptionStatus,
-    handleView,
-    handleEdit,
-    handleDelete,
-    addToHistory,
-    projectId,
-    saveImmediately,
-    handleSavePrompt
-  );
+  } = nodeHandlers;
 
   // Upload imediato de base64 para R2
   useImmediateR2Upload({
@@ -1369,7 +1254,18 @@ export const CanvasPage: React.FC = () => {
   // Handle Delete key for drawings
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.key === 'Delete' || e.key === 'Backspace') && drawing.selectedDrawingIds.size > 0) {
+      const target = e.target as HTMLElement | null;
+      const isTypingTarget =
+        !!target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (
+        (e.key === 'Delete' || e.key === 'Backspace') &&
+        drawing.selectedDrawingIds.size > 0 &&
+        !isTypingTarget
+      ) {
         e.preventDefault();
         handleDeleteSelectedDrawings();
       }
@@ -1427,7 +1323,6 @@ export const CanvasPage: React.FC = () => {
     addPromptNode,
     addVideoNode,
     addBrandNode,
-    addEditNode,
     addUpscaleNode,
     addUpscaleBicubicNode,
     addMockupNode,
@@ -1456,6 +1351,8 @@ export const CanvasPage: React.FC = () => {
     addChatNode,
     addDirectorNode,
     addNodeBuilderNode,
+    strategyHandlers,
+    chatHandlers,
   } = nodeCreators;
 
   const handleImportCommunityPreset = useCallback(
@@ -1545,41 +1442,6 @@ export const CanvasPage: React.FC = () => {
     ]
   );
 
-  // Register handleSavePrompt in handlersRef for new nodes
-  useEffect(() => {
-    if (handlersRef.current) {
-      handlersRef.current.handleSavePrompt = handleSavePrompt;
-    }
-  }, [handleSavePrompt, handlersRef]);
-
-  // Inject handleSavePrompt into existing nodes (e.g. on load)
-  useEffect(() => {
-    const hasPromptNodes = nodes.some((n) => n.type === 'prompt');
-    if (!hasPromptNodes) return;
-
-    let needsUpdate = false;
-    const updatedNodes = nodes.map((node) => {
-      if (node.type === 'prompt') {
-        const promptData = node.data as PromptNodeData;
-        if (promptData.onSavePrompt !== handleSavePrompt) {
-          needsUpdate = true;
-          return {
-            ...node,
-            data: {
-              ...promptData,
-              onSavePrompt: handleSavePrompt,
-            },
-          };
-        }
-      }
-      return node;
-    });
-
-    if (needsUpdate) {
-      setNodes(updatedNodes);
-    }
-  }, [nodes, handleSavePrompt, setNodes]);
-
   const {
     onConnect,
     onConnectStart,
@@ -1635,34 +1497,6 @@ export const CanvasPage: React.FC = () => {
     [addImageNode, setNodes]
   );
 
-  const toolbarActions = useCanvasToolbarActions({
-    nodes,
-    onConnect,
-    reactFlowInstance,
-    creators: {
-      addMergeNode,
-      addPromptNode,
-      addEditNode,
-      addUpscaleNode,
-      addMockupNode,
-      addAngleNode,
-      addTextureNode,
-      addAmbienceNode,
-      addLuminanceNode,
-      addShaderNode,
-      addBrandKitNodes,
-      addLogoNode,
-      addPDFNode,
-      addStrategyNode,
-      addBrandCoreNode,
-      addChatNode,
-      addColorExtractorNode,
-      addDirectorNode,
-      addTextureFilterNode,
-      addStudio3DNode,
-    },
-  });
-
   const { handleAddNode } = useCanvasContextMenu({
     reactFlowWrapper,
     reactFlowInstance,
@@ -1671,11 +1505,101 @@ export const CanvasPage: React.FC = () => {
     onConnect,
   });
 
-  // Callback for when drag starts - set ref to prevent useEffect execution
+  // ── Node registry: the one door for adding nodes ──
+  // Keyed by every creator the registry may name; a missing one fails tsc.
+  type RegistryCreator = (pos: { x: number; y: number }) => string | string[] | void | undefined;
+  const registryCreators: Record<NodeCreatorName, RegistryCreator> = {
+    addPromptNode: (p) => addPromptNode(p),
+    addImageNode: (p) => addImageNode(p),
+    addMockupNode: (p) => addMockupNode(p),
+    addVideoNode: (p) => addVideoNode(p),
+    addTextNode: (p) => addTextNode(p),
+    addMergeNode: (p) => addMergeNode(p),
+    addChatNode: (p) => addChatNode(p),
+    addBrandCoreNode: (p) => addBrandCoreNode(p),
+    addBrandNode: (p) => addBrandNode(p),
+    addStrategyNode: (p) => addStrategyNode(p),
+    addBrandBatchNode: (p) => addBrandBatchNode(p),
+    addBrandKitNodes: (p) => addBrandKitNodes(p),
+    addShaderNode: (p) => addShaderNode(p),
+    addUpscaleNode: (p) => addUpscaleNode(p),
+    addUpscaleBicubicNode: (p) => addUpscaleBicubicNode(p),
+    addDirectorNode: (p) => addDirectorNode(p),
+    addVideoInputNode: (p) => addVideoInputNode(p),
+    addAngleNode: (p) => addAngleNode(p),
+    addTextureNode: (p) => addTextureNode(p),
+    addAmbienceNode: (p) => addAmbienceNode(p),
+    addLuminanceNode: (p) => addLuminanceNode(p),
+    addLogoNode: (p) => addLogoNode(p),
+    addTextureFilterNode: (p) => addTextureFilterNode(p),
+    addStudio3DNode: (p) => addStudio3DNode(p),
+    addColorExtractorNode: (p) => addColorExtractorNode(p),
+    addPDFNode: (p) => addPDFNode(p),
+    addNodeBuilderNode: (p) => addNodeBuilderNode(p),
+    addVariablesNode: (p) => addVariablesNode(p),
+    addDataNode: (p) => addDataNode(p),
+    addBatchRunnerNode: (p) => addBatchRunnerNode(p),
+    addOutputNode: (p) => addOutputNode(p),
+  };
+  const registryCreatorsRef = useRef(registryCreators);
+  registryCreatorsRef.current = registryCreators;
+
+  const toIds = (result: string | string[] | void | undefined): string[] =>
+    !result ? [] : Array.isArray(result) ? result : [result];
+
+  /** Create a registry entry at a screen position. Returns the new node ids. */
+  const createFromRegistry = useCallback(
+    (item: RegistryItem, screenPos: { x: number; y: number }): string[] => {
+      if (!item.create) return [];
+      if (item.premium && !hasAccess) return [];
+      return toIds(registryCreatorsRef.current[item.create](screenPos));
+    },
+    [hasAccess]
+  );
+
+  /** Rail click: viewport center; wires the selected node in, as the old toolbar did. */
+  const addFromRail = useCallback(
+    (item: RegistryItem) => {
+      if (!reactFlowInstance) return;
+      const selectedIds = nodesRef.current.filter((n) => n.selected).map((n) => n.id);
+      const ids = createFromRegistry(item, {
+        x: window.innerWidth / 2,
+        y: window.innerHeight / 2,
+      });
+      if (ids.length > 0 && item.connectsFromSelection && selectedIds.length > 0) {
+        setTimeout(() => {
+          ids.forEach((target) => onConnect({ source: selectedIds[0], target } as any));
+        }, 100);
+      }
+    },
+    [reactFlowInstance, createFromRegistry, onConnect]
+  );
+
+  /** Palette pick: at the right-click / Cmd+K anchor; wires the dragged edge's source. */
+  const addFromPalette = useCallback(
+    (item: RegistryItem) => {
+      handleAddNode((pos) => createFromRegistry(item, pos)[0], {
+        targetHandle: item.connectTargetHandle,
+      });
+    },
+    [handleAddNode, createFromRegistry]
+  );
+
+  const menuItems = React.useMemo(() => getMenuItems(hasAccess), [hasAccess]);
+  const railItems = React.useMemo(() => getRailItems(hasAccess), [hasAccess]);
+
+  const openPaletteAtCenter = useCallback(() => {
+    const pane = reactFlowWrapper.current?.querySelector('.react-flow__pane');
+    const rect = pane?.getBoundingClientRect();
+    setContextMenu({
+      x: window.innerWidth / 2 - (rect?.left ?? 0),
+      y: window.innerHeight / 2 - (rect?.top ?? 0),
+    });
+  }, []);
+
   // Alt+drag duplicates the node in place before moving
   const onNodeDragStart = useCallback(
     (event: React.MouseEvent, node: Node<FlowNodeData>) => {
-      isDraggingRef.current = true;
       if (event.altKey && node) {
         addToHistory(nodes, edges, drawing.drawings);
         const cloneId = generateNodeId(node.type || 'node');
@@ -1701,11 +1625,7 @@ export const CanvasPage: React.FC = () => {
     [setNodes, nodes, edges, drawing.drawings, addToHistory]
   );
 
-  // Wrapper for onNodeDragStop - reset ref and call original handler
-  const onNodeDragStop = useCallback(() => {
-    isDraggingRef.current = false;
-    onNodeDragStopOriginal();
-  }, [onNodeDragStopOriginal]);
+  const onNodeDragStop = onNodeDragStopOriginal;
 
   // Duplicate multiple nodes deleted from here since it was moved up
 
@@ -1729,7 +1649,7 @@ export const CanvasPage: React.FC = () => {
     drawing.deleteSelectedDrawings,
     drawing.selectedDrawingIds,
     drawing.setSelectedDrawingIds,
-    saveImmediately
+    saveNow
   );
 
   usePasteImage(handlePasteImage, isAuthenticated === true);
@@ -1796,22 +1716,6 @@ export const CanvasPage: React.FC = () => {
     [nodes, edges, drawing, setNodes, setEdges, addToHistory, t]
   );
 
-  // Expose workflow functions to header context
-  const setOnSaveWorkflow = canvasHeader.setOnSaveWorkflow;
-  const setOnLoadWorkflow = canvasHeader.setOnLoadWorkflow;
-
-  useEffect(() => {
-    if (setOnSaveWorkflow) {
-      setOnSaveWorkflow(() => () => setShowSaveWorkflow(true));
-    }
-  }, [setOnSaveWorkflow]);
-
-  // Register import handler
-  const setOnImportCommunityPreset = canvasHeader.setOnImportCommunityPreset;
-  useEffect(() => {
-    setOnImportCommunityPreset(() => handleImportCommunityPreset);
-  }, [handleImportCommunityPreset, setOnImportCommunityPreset]);
-
   // ── JSON Export ────────────────────────────────────────────────────────────
   const importJsonInputRef = useRef<HTMLInputElement>(null);
 
@@ -1872,20 +1776,17 @@ export const CanvasPage: React.FC = () => {
     [navigate]
   );
 
-  // Wire JSON export/import into header context
-  useEffect(() => {
-    canvasHeader.setOnExportJson(() => handleExportJson);
-    canvasHeader.setOnImportJson(() => handleImportJson);
-    return () => {
-      canvasHeader.setOnExportJson(undefined);
-      canvasHeader.setOnImportJson(undefined);
-    };
-  }, [
-    handleExportJson,
-    handleImportJson,
-    canvasHeader.setOnExportJson,
-    canvasHeader.setOnImportJson,
-  ]);
+  // Header menu (rename, brand link, export, JSON, workflows, presets).
+  useRegisterCanvasHeaderActions({
+    onProjectNameChange: handleProjectNameChange,
+    onLinkedGuidelineChange: handleLinkedGuidelineChange,
+    onImportCommunityPreset: handleImportCommunityPreset,
+    onSaveWorkflow: openSaveWorkflow,
+    onExportImagesRequest: handleExportImagesRequest,
+    onExportAllImagesRequest: handleExportAllImagesRequest,
+    onExportJson: handleExportJson,
+    onImportJson: handleImportJson,
+  });
   // ── end JSON Export ────────────────────────────────────────────────────────
 
   // Handle drop of images onto canvas
@@ -1911,13 +1812,6 @@ export const CanvasPage: React.FC = () => {
         data: {
           type: 'image',
           mockup: tempMockup,
-          onView: handleView,
-          onEdit: handleEdit,
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
-          onUpload: handlersRef.current?.handleUploadImage || (() => {}),
-          onResize: handlersRef.current?.handleImageNodeResize || (() => {}),
-          addTextNode: addTextNode,
         } as ImageNodeData,
       };
 
@@ -1978,7 +1872,6 @@ export const CanvasPage: React.FC = () => {
         }
       } catch (e) {
         // Fallback or permission error, try text
-        console.log('Clipboard read failed or not supported, trying text fallback', e);
       }
 
       // Try to read text
@@ -2000,96 +1893,24 @@ export const CanvasPage: React.FC = () => {
     }
   }, [handleDropImage, addTextNode, reactFlowInstance, t]);
 
-  // Handle drop of toolbar nodes onto canvas
+  // Handle drop of rail items onto the canvas. Ids are registry keys
+  // (`DroppableNodeType`); gating and creator come from the registry.
   const handleDropNode = useCallback(
     (nodeType: string, position: { x: number; y: number }) => {
       if (!reactFlowInstance) return;
 
-      // Position is already in flow coordinates from CanvasFlow
-      const flowPosition = position;
-
-      // Helper to convert flow coordinates to screen coordinates
-      // Most node creation functions expect screen coordinates and convert internally
-      const flowToScreen = (flowPos: { x: number; y: number }): { x: number; y: number } => {
-        if (reactFlowInstance.getViewport) {
-          const viewport = reactFlowInstance.getViewport();
-          if (viewport) {
-            // Convert flow coordinates to screen coordinates using viewport
-            // Formula: screen = (flow * zoom) + viewport offset
-            return {
-              x: flowPos.x * viewport.zoom + viewport.x,
-              y: flowPos.y * viewport.zoom + viewport.y,
-            };
-          }
-        }
-        // Fallback: return center of screen
-        return {
-          x: window.innerWidth / 2,
-          y: window.innerHeight / 2,
-        };
+      // CanvasFlow hands us FLOW coordinates; the creators expect client
+      // (screen) coordinates and convert back with screenToFlowPosition.
+      const screenPos = reactFlowInstance.flowToScreenPosition?.(position) ?? {
+        x: window.innerWidth / 2,
+        y: window.innerHeight / 2,
       };
-
-      switch (nodeType) {
-        case 'prompt':
-          addPromptNode(flowToScreen(flowPosition));
-          break;
-        case 'mockup':
-          // addMockupNode supports flow coordinates directly via isFlowPosition parameter
-          addMockupNode(flowPosition, true);
-          break;
-        case 'shader':
-          addShaderNode(flowToScreen(flowPosition));
-          break;
-        case 'edit':
-          addPromptNode(flowToScreen(flowPosition));
-          break;
-        case 'angle':
-          addAngleNode(flowToScreen(flowPosition));
-          break;
-        case 'brandkit':
-          addBrandKitNodes(flowToScreen(flowPosition));
-          break;
-        case 'pdf':
-          addPDFNode(flowToScreen(flowPosition));
-          break;
-        case 'strategy':
-          addStrategyNode(flowToScreen(flowPosition));
-          break;
-        case 'brandcore':
-          addBrandCoreNode(flowToScreen(flowPosition));
-          break;
-        case 'text':
-          // addTextNode supports flow coordinates directly via isFlowPosition parameter
-          addTextNode(flowPosition, undefined, true);
-          break;
-        case 'chat':
-          addChatNode(flowToScreen(flowPosition));
-          break;
-        case 'nodeBuilder':
-          addNodeBuilderNode(flowToScreen(flowPosition));
-          break;
-        case 'brandBatch':
-          addBrandBatchNode(flowToScreen(flowPosition));
-          break;
-        default:
-          console.warn(`Unknown node type: ${nodeType}`);
+      const item = isValidDroppableNodeType(nodeType) ? getRegistryEntry(nodeType) : undefined;
+      if (!item || createFromRegistry(item, screenPos).length === 0) {
+        console.warn(`Unknown or unavailable node type: ${nodeType}`);
       }
     },
-    [
-      reactFlowInstance,
-      addPromptNode,
-      addMockupNode,
-      addShaderNode,
-      addAngleNode,
-      addBrandKitNodes,
-      addPDFNode,
-      addStrategyNode,
-      addBrandCoreNode,
-      addTextNode,
-      addChatNode,
-      addNodeBuilderNode,
-      addBrandBatchNode,
-    ]
+    [reactFlowInstance, createFromRegistry]
   );
 
   /**
@@ -2210,6 +2031,7 @@ export const CanvasPage: React.FC = () => {
     isAuthenticated,
     handleImageNodeDataUpdate,
     handleView,
+    handleViewOutput,
     handleEdit,
     onDeleteMockup: handleDelete,
     handlersRef,
@@ -2219,10 +2041,6 @@ export const CanvasPage: React.FC = () => {
   // Handler for Brand Kit feature - creates MockupNodes and generates images
   const handleBrandKit = useCallback(
     async (nodeId: string, presetIds: string[]) => {
-      if (isLocalDevelopment()) {
-        console.log('[handleBrandKit] Called with:', { nodeId, presetIds });
-      }
-
       if (!reactFlowInstance || presetIds.length === 0) {
         if (isLocalDevelopment()) {
           console.warn('[handleBrandKit] Missing reactFlowInstance or no presetIds');
@@ -2240,14 +2058,6 @@ export const CanvasPage: React.FC = () => {
         }
         toast.error(t('canvas.sourceNodeNotFound'), { duration: 3000 });
         return;
-      }
-
-      if (isLocalDevelopment()) {
-        console.log('[handleBrandKit] Source node found:', {
-          nodeId,
-          position: sourceNode.position,
-          type: sourceNode.type,
-        });
       }
 
       // Get image base64 from ImageNode or OutputNode
@@ -2308,10 +2118,6 @@ export const CanvasPage: React.FC = () => {
         return;
       }
 
-      if (isLocalDevelopment()) {
-        console.log('[handleBrandKit] Image data loaded, length:', imageBase64.length);
-      }
-
       // Prepare image as base64 string for generation
       const imageInput = imageBase64.startsWith('data:')
         ? imageBase64
@@ -2322,14 +2128,6 @@ export const CanvasPage: React.FC = () => {
       const gridOffsetX = 320; // Horizontal spacing between nodes
       const startX = sourceNode.position.x + gridOffsetX;
       const startY = sourceNode.position.y;
-
-      if (isLocalDevelopment()) {
-        console.log('[handleBrandKit] Starting node creation at:', {
-          startX,
-          startY,
-          count: presetIds.length,
-        });
-      }
 
       // Add to history before making changes
       addToHistory(nodes, edges, drawing.drawings);
@@ -2344,15 +2142,6 @@ export const CanvasPage: React.FC = () => {
           y: startY,
         };
 
-        if (isLocalDevelopment()) {
-          console.log(
-            `[handleBrandKit] Preparing node ${i + 1}/${presetIds.length} for preset:`,
-            presetId,
-            'at position:',
-            nodePosition
-          );
-        }
-
         // Create MockupNode directly with flow coordinates
         const newNodeId = generateNodeId('mockup');
         const newNode: Node<FlowNodeData> = {
@@ -2365,12 +2154,6 @@ export const CanvasPage: React.FC = () => {
           data: {
             type: 'mockup',
             selectedPreset: presetId,
-            userMockups: userMockups,
-            onGenerate: handlersRef.current?.handleMockupGenerate || (() => Promise.resolve()),
-            onUpdateData: handlersRef.current?.handleMockupNodeDataUpdate || (() => {}),
-            onAddMockupNode: () => {
-              // This will be set by CanvasPage when node is updated
-            },
           } as MockupNodeData,
         };
 
@@ -2380,18 +2163,12 @@ export const CanvasPage: React.FC = () => {
 
       // Add all nodes at once
       setNodes((nds: Node<FlowNodeData>[]) => {
-        if (isLocalDevelopment()) {
-          console.log(`[handleBrandKit] Adding ${newNodes.length} nodes to canvas`);
-        }
         return [...nds, ...newNodes];
       });
 
       // Create edges after nodes are added
       setTimeout(() => {
         for (const { id: mockupNodeId } of mockupNodeIds) {
-          if (isLocalDevelopment()) {
-            console.log(`[handleBrandKit] Creating edge from ${nodeId} to ${mockupNodeId}`);
-          }
           onConnect({
             source: nodeId,
             target: mockupNodeId,
@@ -2401,20 +2178,9 @@ export const CanvasPage: React.FC = () => {
         }
       }, 200);
 
-      if (isLocalDevelopment()) {
-        console.log(
-          '[handleBrandKit] Created nodes:',
-          mockupNodeIds.map((m) => m.id)
-        );
-      }
-
       // Wait for edges to be created and nodes to be updated, then trigger generation
       setTimeout(
         async () => {
-          if (isLocalDevelopment()) {
-            console.log('[handleBrandKit] Starting generation for', mockupNodeIds.length, 'nodes');
-          }
-
           // Use functional update to get latest nodes state
           setNodes((currentNodes: Node<FlowNodeData>[]) => {
             for (const { id: mockupNodeId, presetId } of mockupNodeIds) {
@@ -2425,12 +2191,6 @@ export const CanvasPage: React.FC = () => {
                 mockupNode.type === 'mockup' &&
                 handlersRef.current?.handleMockupGenerate
               ) {
-                if (isLocalDevelopment()) {
-                  console.log(
-                    `[handleBrandKit] Triggering generation for node ${mockupNodeId} with preset ${presetId}`
-                  );
-                }
-
                 // Trigger generation asynchronously
                 Promise.resolve().then(async () => {
                   try {
@@ -2442,9 +2202,6 @@ export const CanvasPage: React.FC = () => {
                       false, // withHuman
                       undefined // customPrompt
                     );
-                    if (isLocalDevelopment()) {
-                      console.log(`[handleBrandKit] Generation completed for node ${mockupNodeId}`);
-                    }
                   } catch (error: any) {
                     if (isLocalDevelopment()) {
                       console.error(
@@ -2513,6 +2270,7 @@ export const CanvasPage: React.FC = () => {
   // Handler to open ChatNode sidebar
   const handleChatOpenSidebar = useCallback((nodeId: string) => {
     setOpenChatNodeId(nodeId);
+    setIsUniversalPanelOpen(true);
   }, []);
 
   // Handler to open DirectorNode sidebar
@@ -2532,8 +2290,8 @@ export const CanvasPage: React.FC = () => {
       // If it's a ChatNode, clear history before deleting
       if (node.type === 'chat') {
         const chatData = node.data as ChatNodeData;
-        if (chatData.onClearHistory && chatData.messages && chatData.messages.length > 0) {
-          chatData.onClearHistory(nodeId);
+        if (chatData.messages && chatData.messages.length > 0) {
+          chatHandlers.handleChatClearHistory(nodeId);
         }
       }
 
@@ -2580,7 +2338,17 @@ export const CanvasPage: React.FC = () => {
 
       toast.success(t('canvas.nodeDeleted'), { duration: 2000 });
     },
-    [nodes, edges, setNodes, setEdges, addToHistory, openChatNodeId, setOpenChatNodeId, t]
+    [
+      nodes,
+      edges,
+      setNodes,
+      setEdges,
+      addToHistory,
+      openChatNodeId,
+      setOpenChatNodeId,
+      chatHandlers,
+      t,
+    ]
   );
 
   // Handler to delete node by ID (used by NodeContainer delete button)
@@ -2602,1512 +2370,177 @@ export const CanvasPage: React.FC = () => {
     [nodes, performNodeDeletion]
   );
 
-  // Update node data with handlers - always ensure handlers are attached
-  const lastSubscriptionStatusRef = useRef(subscriptionStatus);
-  const isUpdatingRef = useRef(false);
-  const previousNodesRef = useRef<Node<FlowNodeData>[]>(nodes);
-  const previousEdgesRef = useRef<Edge[]>(edges);
-  const isDraggingRef = useRef(false);
-  const draggingNodeIdRef = useRef<string | null>(null);
-  const lastPresenceUpdateRef = useRef<{ nodeId: string; x: number; y: number } | null>(null);
-
-  useEffect(() => {
-    // Guard against infinite loops - prevent concurrent updates
-    if (isUpdatingRef.current) {
-      return;
-    }
-
-    // Skip execution during drag - will run once when drag ends
-    if (isDraggingRef.current) {
-      return;
-    }
-
-    // Check if nodes/edges actually changed by comparing references
-    // This helps prevent unnecessary updates when the array reference changes but content is the same
-    const nodesChanged = previousNodesRef.current !== nodes;
-    const edgesChanged = previousEdgesRef.current !== edges;
-
-    // Ignore changes that are only slider property updates (to prevent loops during shader editing)
-    if (
-      nodesChanged &&
-      previousNodesRef.current &&
-      nodes.length === previousNodesRef.current.length
-    ) {
-      const sliderProperties = [
-        'ditherIntensity',
-        'threshold',
-        'ditherPixelSize',
-        'dotSize',
-        'angle',
-        'contrast',
-        'spacing',
-        'halftoneThreshold',
-        'tapeWaveIntensity',
-        'tapeCreaseIntensity',
-        'switchingNoiseIntensity',
-        'bloomIntensity',
-        'acBeatIntensity',
-        'matrixSize',
-        'bias',
-      ];
-
-      let onlySliderChanges = true;
-      for (let i = 0; i < nodes.length; i++) {
-        const node = nodes[i];
-        const prevNode = previousNodesRef.current[i];
-
-        if (!prevNode || node.id !== prevNode.id || node.type !== prevNode.type) {
-          onlySliderChanges = false;
-          break;
-        }
-
-        // Check if only slider properties changed
-        if (node.type === 'shader') {
-          const nodeData = node.data as any;
-          const prevNodeData = prevNode.data as any;
-
-          // Compare all properties except slider properties
-          const allKeys = new Set([...Object.keys(nodeData), ...Object.keys(prevNodeData)]);
-          for (const key of allKeys) {
-            if (!sliderProperties.includes(key) && nodeData[key] !== prevNodeData[key]) {
-              onlySliderChanges = false;
-              break;
-            }
-          }
-          if (!onlySliderChanges) break;
-        } else {
-          // For non-shader nodes, check if data actually changed
-          if (JSON.stringify(node.data) !== JSON.stringify(prevNode.data)) {
-            onlySliderChanges = false;
-            break;
-          }
-        }
-
-        // Check position changes
-        if (node.position.x !== prevNode.position.x || node.position.y !== prevNode.position.y) {
-          onlySliderChanges = false;
-          break;
-        }
-      }
-
-      // If only slider properties changed, skip the update to prevent loops
-      if (onlySliderChanges && !edgesChanged) {
-        previousNodesRef.current = nodes;
-        return;
-      }
-    }
-
-    // Check if any node is currently loading/generating
-    const hasNodesLoading = nodes.some((n) => (n.data as any)?.isLoading === true);
-
-    // Check if loading just finished (transition from loading to not loading)
-    let loadingJustFinished = false;
-    if (
-      nodesChanged &&
-      previousNodesRef.current &&
-      nodes.length === previousNodesRef.current.length
-    ) {
-      for (let i = 0; i < nodes.length; i++) {
-        const node = nodes[i];
-        const prevNode = previousNodesRef.current[i];
-
-        if (prevNode && node.id === prevNode.id) {
-          const prevLoading = (prevNode.data as any)?.isLoading ?? false;
-          const currLoading = (node.data as any)?.isLoading ?? false;
-
-          // Detect loading finished: true -> false
-          if (prevLoading === true && currLoading === false) {
-            loadingJustFinished = true;
-            break;
-          }
-        }
-      }
-    }
-
-    // Skip updates during active loading/generation
-    // Only allow updates when:
-    // 1. Loading just finished (to process final state), OR
-    // 2. No nodes are loading AND edges changed (structural changes), OR
-    // 3. No nodes are loading AND node count/structure changed (new/removed nodes)
-    if (hasNodesLoading && !loadingJustFinished) {
-      // During loading, only process if there are structural changes
-      const structuralChange =
-        edgesChanged || // Edges changed
-        !previousNodesRef.current || // No previous state
-        nodes.length !== previousNodesRef.current.length || // Node count changed
-        nodes.some((node, index) => {
-          const prevNode = previousNodesRef.current[index];
-          return !prevNode || node.id !== prevNode.id || node.type !== prevNode.type;
-        }); // Node structure changed
-
-      if (!structuralChange) {
-        // No structural changes during loading - skip update
-        // Update refs to prevent future triggers
-        if (nodesChanged) {
-          previousNodesRef.current = nodes;
-        }
-        return;
-      }
-    }
-
-    if (import.meta.env.DEV && isLocalDevelopment()) {
-      console.log('[CanvasPage] useEffect triggered - updating nodes', {
-        nodesCount: nodes.length,
-        edgesCount: edges.length,
-        hasNodesLoading,
-        loadingJustFinished,
-      });
-    }
-
-    if (lastSubscriptionStatusRef.current !== subscriptionStatus) {
-      lastSubscriptionStatusRef.current = subscriptionStatus;
-    }
-
-    // Always check and update handlers for all nodes
-    setNodes((nds: Node<FlowNodeData>[]) => {
-      // Check if any nodes need handlers to be attached
-      const hasNodesNeedingHandlers = nds.some(
-        (n) =>
-          (n.type === 'merge' &&
-            (!(n.data as MergeNodeData).onGenerate ||
-              !(n.data as MergeNodeData).onGeneratePrompt ||
-              !(n.data as MergeNodeData).onUpdateData ||
-              !handlersRef.current?.handleMergeGenerate ||
-              !handlersRef.current?.handleMergeGeneratePrompt)) ||
-          (n.type === 'prompt' &&
-            (!(n.data as PromptNodeData).onGenerate ||
-              !(n.data as PromptNodeData).onUpdateData ||
-              !handlersRef.current?.handlePromptGenerate)) ||
-          (n.type === 'edit' &&
-            (!(n.data as EditNodeData).onApply ||
-              !(n.data as EditNodeData).onUpdateData ||
-              !handlersRef.current?.handleEditApply ||
-              (n.data as EditNodeData).subscriptionStatus !== subscriptionStatus)) ||
-          (n.type === 'upscale' &&
-            (!(n.data as UpscaleNodeData).onUpscale ||
-              !(n.data as UpscaleNodeData).onUpdateData ||
-              !handlersRef.current?.handleUpscale)) ||
-          (n.type === 'mockup' &&
-            (!(n.data as any).onGenerate ||
-              !(n.data as any).onUpdateData ||
-              !handlersRef.current?.handleMockupGenerate ||
-              !mockupArraysEqual((n.data as any).userMockups, userMockups))) ||
-          (n.type === 'image' &&
-            (!(n.data as ImageNodeData).onUpload ||
-              !(n.data as ImageNodeData).onView ||
-              !(n.data as ImageNodeData).addTextNode ||
-              !handlersRef.current?.handleUploadImage)) ||
-          (n.type === 'brand' &&
-            (!(n.data as BrandNodeData).onAnalyze ||
-              !(n.data as BrandNodeData).onUploadLogo ||
-              !(n.data as BrandNodeData).onUpdateData ||
-              !handlersRef.current?.handleBrandAnalyze)) ||
-          (n.type === 'strategy' &&
-            (!(n.data as StrategyNodeData).onOpenProjectModal ||
-              !(n.data as StrategyNodeData).onGenerate ||
-              !(n.data as StrategyNodeData).onGenerateSection ||
-              !(n.data as StrategyNodeData).onGenerateAll ||
-              !(n.data as StrategyNodeData).onInitialAnalysis ||
-              !(n.data as StrategyNodeData).onCancelGeneration ||
-              !(n.data as StrategyNodeData).onGeneratePDF ||
-              !(n.data as StrategyNodeData).onSave ||
-              !(n.data as StrategyNodeData).onUpdateData ||
-              !handlersRef.current?.handleStrategyNodeGenerate ||
-              !handlersRef.current?.handleStrategyNodeDataUpdate)) ||
-          (n.type === 'brandCore' &&
-            (!(n.data as BrandCoreData).onAnalyze ||
-              !(n.data as BrandCoreData).onUpdateData ||
-              !(n.data as BrandCoreData).onUploadPdfToR2 ||
-              !(n.data as BrandCoreData).onCancelAnalyze ||
-              !handlersRef.current?.handleBrandCoreAnalyze ||
-              !handlersRef.current?.handleBrandCoreDataUpdate ||
-              !handlersRef.current?.handleBrandCoreUploadPdfToR2 ||
-              !handlersRef.current?.handleBrandCoreCancelAnalyze)) ||
-          (n.type === 'chat' &&
-            (!(n.data as ChatNodeData).onSendMessage ||
-              !(n.data as ChatNodeData).onUpdateData ||
-              !(n.data as ChatNodeData).onClearHistory ||
-              !(n.data as ChatNodeData).onAddPromptNode ||
-              !(n.data as ChatNodeData).onCreateNode ||
-              !(n.data as ChatNodeData).onOpenSidebar ||
-              !handlersRef.current?.handleChatSendMessage ||
-              !handlersRef.current?.handleChatUpdateData)) ||
-          (n.type === 'director' &&
-            (!(n.data as DirectorNodeData).onAnalyze ||
-              !(n.data as DirectorNodeData).onGeneratePrompt ||
-              !(n.data as DirectorNodeData).onUpdateData ||
-              !(n.data as DirectorNodeData).onOpenSidePanel)) ||
-          (n.type === 'nodeBuilder' &&
-            (!(n.data as NodeBuilderData).onSendMessage ||
-              !(n.data as NodeBuilderData).onSpawnCustomNode ||
-              !(n.data as NodeBuilderData).onUpdateData))
-      );
-
-      // Check if there are edges connected to nodes that need image synchronization
-      // This ensures we always sync images when edges change, even if handlers are already present
-      const nodeTypesNeedingImageSync = [
-        'edit',
-        'mockup',
-        'prompt',
-        'upscale',
-        'upscaleBicubic',
-        'merge',
-        'director',
-      ] as const;
-      const hasEdgesNeedingImageSync = edges.some((edge) => {
-        const targetNode = nds.find((n) => n.id === edge.target);
-        return (
-          targetNode &&
-          nodeTypesNeedingImageSync.includes(
-            targetNode.type as (typeof nodeTypesNeedingImageSync)[number]
-          )
-        );
-      });
-
-      // Only return early if:
-      // 1. No nodes need handlers, AND
-      // 2. No edges need image synchronization, AND
-      // 3. Handlers are available
-      // This ensures image sync always happens when edges change
-      if (!hasNodesNeedingHandlers && !hasEdgesNeedingImageSync && handlersRef.current) {
-        return nds;
-      }
-
-      // Only update if handlers are available
-      if (!handlersRef.current) {
-        return nds;
-      }
-
-      let hasChanges = false;
-      const updatedNodes = nds.map((n: Node<FlowNodeData>) => {
-        if (n.type === 'merge') {
-          const mergeData = n.data as MergeNodeData;
-          // Calculate connected images - prioritize base64 for better thumbnail display
-          const connectedImages = edges
-            .filter((e) => e.target === n.id)
-            .map((e) => {
-              const sourceNode = nds.find((node) => node.id === e.source);
-              return sourceNode ? getImageFromSourceNode(sourceNode) : null;
-            })
-            .filter(
-              (img): img is string => img !== null && typeof img === 'string' && img.length > 0
-            );
-
-          const needsUpdate =
-            !mergeData.onGenerate ||
-            !mergeData.onGeneratePrompt ||
-            !mergeData.onUpdateData ||
-            !arraysEqual(mergeData.connectedImages, connectedImages) ||
-            !handlersRef.current?.handleMergeGenerate ||
-            !handlersRef.current?.handleMergeGeneratePrompt;
-
-          if (needsUpdate) {
-            hasChanges = true;
-            return {
-              ...n,
-              data: {
-                ...mergeData,
-                onGenerate: handlersRef.current.handleMergeGenerate,
-                onGeneratePrompt: handlersRef.current.handleMergeGeneratePrompt,
-                onUpdateData: handleMergeNodeDataUpdate,
-                onDeleteNode: handleDeleteNodeById,
-                connectedImages,
-                model: mergeData.model || GEMINI_MODELS.FLASH,
-              } as MergeNodeData,
-            } as Node<FlowNodeData>;
-          }
-        }
-        if (n.type === 'prompt') {
-          const promptData = n.data as PromptNodeData;
-
-          // Get images by handle (input-1, input-2, input-3, input-4)
-          const image1Edge = edges.find((e) => e.target === n.id && e.targetHandle === 'input-1');
-          const image2Edge = edges.find((e) => e.target === n.id && e.targetHandle === 'input-2');
-          const image3Edge = edges.find((e) => e.target === n.id && e.targetHandle === 'input-3');
-          const image4Edge = edges.find((e) => e.target === n.id && e.targetHandle === 'input-4');
-
-          // Determine max handles based on model
-          const model = promptData.model || GEMINI_MODELS.FLASH;
-          const maxHandles = model === GEMINI_MODELS.PRO ? 4 : 2;
-
-          // Helper function to get image from edge
-          const getImageFromEdge = (edge: Edge | undefined) => {
-            if (!edge) return null;
-            const sourceNode = nds.find((node) => node.id === edge.source);
-            return sourceNode ? getImageFromSourceNode(sourceNode) : null;
-          };
-
-          const connectedImage1 = getImageFromEdge(image1Edge);
-          const connectedImage2 = getImageFromEdge(image2Edge);
-          const connectedImage3 = maxHandles >= 3 ? getImageFromEdge(image3Edge) : null;
-          const connectedImage4 = maxHandles >= 4 ? getImageFromEdge(image4Edge) : null;
-
-          // Check if images changed - always update if edges exist or images changed
-          // Use explicit undefined for comparison to properly detect when edges are removed
-          const currentImage1 = promptData.connectedImage1 ?? undefined;
-          const currentImage2 = promptData.connectedImage2 ?? undefined;
-          const currentImage3 = promptData.connectedImage3 ?? undefined;
-          const currentImage4 = promptData.connectedImage4 ?? undefined;
-
-          const newImage1 = connectedImage1 ?? undefined;
-          const newImage2 = connectedImage2 ?? undefined;
-          const newImage3 = connectedImage3 ?? undefined;
-          const newImage4 = connectedImage4 ?? undefined;
-
-          // Detect changes: compare current vs new, handling undefined cases
-          const imagesChanged =
-            currentImage1 !== newImage1 ||
-            currentImage2 !== newImage2 ||
-            currentImage3 !== newImage3 ||
-            currentImage4 !== newImage4;
-
-          const hasConnectedEdges = !!image1Edge || !!image2Edge || !!image3Edge || !!image4Edge;
-          const hasImagesToClear =
-            !hasConnectedEdges &&
-            (currentImage1 !== undefined ||
-              currentImage2 !== undefined ||
-              currentImage3 !== undefined ||
-              currentImage4 !== undefined);
-
-          // Always update if:
-          // 1. Images changed (connected or disconnected)
-          // 2. Edges exist but images aren't set
-          // 3. Edges removed but images still present (needs cleanup)
-          // 4. Handlers missing
-          const hasAnyConnectedImage = newImage1 || newImage2 || newImage3 || newImage4;
-
-          // Check for connected BrandNode or BrandCore and extract brand identity
-          let connectedBrandIdentity = getConnectedBrandIdentity(n.id, nds, edges);
-
-          // Also check for BrandCore connections (smart handle)
-          const brandCoreEdge = edges.find(
-            (e) => e.target === n.id && e.sourceHandle === 'prompt-output'
-          );
-          if (brandCoreEdge && !connectedBrandIdentity) {
-            const brandCoreNode = nds.find((node) => node.id === brandCoreEdge.source);
-            if (brandCoreNode?.type === 'brandCore') {
-              const brandCoreData = brandCoreNode.data as any;
-              if (brandCoreData.brandIdentity) {
-                connectedBrandIdentity = brandCoreData.brandIdentity;
-              }
-            }
-          }
-
-          const brandIdentityChanged =
-            JSON.stringify(promptData.connectedBrandIdentity) !==
-            JSON.stringify(connectedBrandIdentity);
-
-          // Check if connected BrandNode or BrandCore has PDF
-          let hasPdfIdentity = false;
-          const brandEdges = edges.filter((e) => e.target === n.id);
-          for (const edge of brandEdges) {
-            const sourceNode = nds.find((node) => node.id === edge.source);
-            if (sourceNode?.type === 'brand') {
-              const brandData = sourceNode.data as BrandNodeData;
-              if (
-                brandData.identityFileType === 'pdf' &&
-                (brandData.identityPdfBase64 || brandData.identityPdfUrl)
-              ) {
-                hasPdfIdentity = true;
-                break;
-              }
-            } else if (sourceNode?.type === 'brandCore' && edge.sourceHandle === 'prompt-output') {
-              const brandCoreData = sourceNode.data as any;
-              // BrandCore can have PDF identity
-              if (brandCoreData.connectedPdf || brandCoreData.uploadedIdentityType === 'pdf') {
-                hasPdfIdentity = true;
-                break;
-              }
-            }
-          }
-
-          const needsUpdate =
-            !promptData.onGenerate ||
-            !promptData.onUpdateData ||
-            imagesChanged ||
-            hasImagesToClear ||
-            brandIdentityChanged ||
-            !handlersRef.current?.handlePromptGenerate ||
-            (hasConnectedEdges && !hasAnyConnectedImage);
-
-          if (needsUpdate) {
-            if (imagesChanged && isLocalDevelopment()) {
-              console.log('[CanvasPage] PromptNode images updated:', {
-                nodeId: n.id,
-                model,
-                maxHandles,
-                previousImage1: currentImage1 ? 'present' : 'none',
-                previousImage2: currentImage2 ? 'present' : 'none',
-                previousImage3: currentImage3 ? 'present' : 'none',
-                previousImage4: currentImage4 ? 'present' : 'none',
-                newImage1: newImage1 ? 'present' : 'none',
-                newImage2: newImage2 ? 'present' : 'none',
-                newImage3: newImage3 ? 'present' : 'none',
-                newImage4: newImage4 ? 'present' : 'none',
-              });
-            }
-            hasChanges = true;
-
-            // Build update object with only defined images
-            const imageUpdates: Partial<PromptNodeData> = {
-              connectedImage1: connectedImage1 || undefined,
-              connectedImage2: connectedImage2 || undefined,
-              connectedBrandIdentity: connectedBrandIdentity || undefined,
-            };
-
-            // Only show PDF reference input if BrandNode has PDF
-            if (!hasPdfIdentity && promptData.pdfPageReference) {
-              imageUpdates.pdfPageReference = undefined;
-            }
-
-            // Only include image3 and image4 if model supports them (4K)
-            if (maxHandles >= 3) {
-              imageUpdates.connectedImage3 = connectedImage3 || undefined;
-            } else {
-              imageUpdates.connectedImage3 = undefined;
-            }
-
-            if (maxHandles >= 4) {
-              imageUpdates.connectedImage4 = connectedImage4 || undefined;
-            } else {
-              imageUpdates.connectedImage4 = undefined;
-            }
-
-            return {
-              ...n,
-              data: {
-                ...promptData,
-                ...imageUpdates,
-                onGenerate: handlersRef.current.handlePromptGenerate,
-                onUpdateData: handlePromptNodeDataUpdate,
-                onRemoveEdge: handlePromptRemoveEdge,
-                onDeleteNode: handleDeleteNodeById,
-                model: promptData.model || GEMINI_MODELS.FLASH,
-                prompt: promptData.prompt || '',
-              } as PromptNodeData,
-            } as Node<FlowNodeData>;
-          }
-        }
-        if (n.type === 'edit') {
-          const editData = n.data as EditNodeData;
-
-          // Check for connected ImageNode, LogoNode, BrandNode, or OutputNode and sync uploadedImage
-          const connectedEdge = edges.find((e) => e.target === n.id);
-          const sourceNode = connectedEdge
-            ? nds.find((node) => node.id === connectedEdge.source)
-            : null;
-          const hasConnectedImage =
-            sourceNode?.type === 'image' ||
-            sourceNode?.type === 'logo' ||
-            sourceNode?.type === 'brand' ||
-            sourceNode?.type === 'output';
-
-          // Determine new uploadedImage based on edge connection state
-          let newUploadedImage: { base64: string; mimeType: string } | null = null;
-
-          if (hasConnectedImage && sourceNode) {
-            // Get image from source node
-            const imageData = getImageFromSourceNode(sourceNode);
-            if (imageData) {
-              // Extract base64 (remove data: prefix if present)
-              const base64 = imageData.startsWith('data:')
-                ? imageData.split(',')[1] || imageData
-                : imageData;
-              newUploadedImage = {
-                base64: base64,
-                mimeType: 'image/png',
-              };
-            }
-            // If edge exists but no imageBase64, keep newUploadedImage as null (clear)
-          }
-          // If no edge connected (!hasConnectedImage), newUploadedImage stays null (clear)
-
-          // Detect change: compare current vs new, handling null cases
-          const currentUploadedImage = editData.uploadedImage || null;
-          const uploadedImageChanged =
-            currentUploadedImage?.base64 !== newUploadedImage?.base64 ||
-            (currentUploadedImage === null && newUploadedImage !== null) ||
-            (currentUploadedImage !== null && newUploadedImage === null);
-
-          const needsUpdate =
-            !editData.onApply ||
-            !editData.onUpdateData ||
-            !handlersRef.current?.handleEditApply ||
-            editData.subscriptionStatus !== subscriptionStatus ||
-            uploadedImageChanged;
-          if (needsUpdate) {
-            hasChanges = true;
-            return {
-              ...n,
-              data: {
-                ...editData,
-                onApply: handlersRef.current.handleEditApply,
-                onUpdateData: handlersRef.current.handleEditNodeDataUpdate,
-                onGenerateSmartPrompt: handlersRef.current.handleEditNodeGenerateSmartPrompt,
-                onSuggestPrompts: handlersRef.current.handleEditNodeSuggestPrompts,
-                subscriptionStatus: subscriptionStatus,
-                uploadedImage: newUploadedImage,
-              } as EditNodeData,
-            } as Node<FlowNodeData>;
-          }
-        }
-        if (n.type === 'upscale') {
-          const upscaleData = n.data as UpscaleNodeData;
-
-          // Sync connected image using helper (handles all source types)
-          const newConnectedImage = syncConnectedImage(n.id, edges, nds);
-          const currentConnectedImage = (upscaleData as any).connectedImage ?? undefined;
-          const connectedImageChanged = currentConnectedImage !== newConnectedImage;
-
-          const needsUpdate =
-            !upscaleData.onUpscale ||
-            !upscaleData.onUpdateData ||
-            !handlersRef.current?.handleUpscale ||
-            connectedImageChanged;
-          if (needsUpdate) {
-            hasChanges = true;
-            return {
-              ...n,
-              data: {
-                ...upscaleData,
-                onUpscale: handlersRef.current.handleUpscale,
-                onUpdateData: handlersRef.current.handleUpscaleNodeDataUpdate,
-                onDeleteNode: handleDeleteNodeById,
-                connectedImage: newConnectedImage,
-              } as any,
-            } as Node<FlowNodeData>;
-          }
-        }
-        if (n.type === 'mockup') {
-          const mockupData = n.data as any;
-
-          // Sync connected image using helper
-          const newConnectedImage = syncConnectedImage(n.id, edges, nds);
-          const currentConnectedImage = mockupData.connectedImage || undefined;
-          const connectedImageChanged = currentConnectedImage !== newConnectedImage;
-
-          const needsUpdate =
-            !mockupData.onGenerate ||
-            !mockupData.onUpdateData ||
-            !mockupData.onAddMockupNode ||
-            !handlersRef.current?.handleMockupGenerate ||
-            !mockupArraysEqual(mockupData.userMockups, userMockups) ||
-            connectedImageChanged;
-          if (needsUpdate) {
-            hasChanges = true;
-            return {
-              ...n,
-              data: {
-                ...mockupData,
-                onGenerate: handlersRef.current.handleMockupGenerate,
-                onUpdateData: handlersRef.current.handleMockupNodeDataUpdate,
-                onDeleteNode: handleDeleteNodeById,
-                onAddMockupNode: () => {
-                  if (reactFlowInstance) {
-                    try {
-                      // Position new node to the right of current node with slight vertical offset
-                      const nodeWidth = 320; // MockupNode width
-                      const horizontalOffset = nodeWidth + 50; // Space between nodes
-                      const verticalOffset = 30; // Slight vertical offset for visual separation
-                      const newPosition = {
-                        x: n.position.x + horizontalOffset,
-                        y: n.position.y + verticalOffset,
-                      };
-                      addMockupNode(newPosition, true); // true = isFlowPosition
-                    } catch (error) {
-                      if (isLocalDevelopment()) {
-                        console.error('Error creating new mockup node:', error);
-                      }
-                    }
-                  }
-                },
-                userMockups: userMockups,
-                connectedImage: newConnectedImage,
-              } as any,
-            } as Node<FlowNodeData>;
-          }
-        }
-        if (n.type === 'angle') {
-          const angleData = n.data as any;
-
-          // Sync connected image using helper
-          const newConnectedImage = syncConnectedImage(n.id, edges, nds);
-          const currentConnectedImage = angleData.connectedImage || undefined;
-          const connectedImageChanged = currentConnectedImage !== newConnectedImage;
-          const needsUpdate =
-            !angleData.onGenerate ||
-            !angleData.onUpdateData ||
-            !handlersRef.current?.handleAngleGenerate ||
-            connectedImageChanged;
-          if (needsUpdate) {
-            hasChanges = true;
-            return {
-              ...n,
-              data: {
-                ...angleData,
-                onGenerate: handlersRef.current.handleAngleGenerate,
-                onUpdateData: handlersRef.current.handleAngleNodeDataUpdate,
-                onDeleteNode: handleDeleteNodeById,
-                connectedImage: newConnectedImage,
-              } as any,
-            } as Node<FlowNodeData>;
-          }
-        }
-        if (n.type === 'texture') {
-          const textureData = n.data as any;
-          const newConnectedImage = syncConnectedImage(n.id, edges, nds);
-          const currentConnectedImage = textureData.connectedImage || undefined;
-          const connectedImageChanged = currentConnectedImage !== newConnectedImage;
-          const needsUpdate =
-            !textureData.onGenerate ||
-            !textureData.onUpdateData ||
-            !handlersRef.current?.handleTextureGenerate ||
-            connectedImageChanged;
-          if (needsUpdate) {
-            hasChanges = true;
-            return {
-              ...n,
-              data: {
-                ...textureData,
-                onGenerate: handlersRef.current.handleTextureGenerate,
-                onUpdateData: handlersRef.current.handleTextureNodeDataUpdate,
-                onDeleteNode: handleDeleteNodeById,
-                connectedImage: newConnectedImage,
-              } as any,
-            } as Node<FlowNodeData>;
-          }
-        }
-        if (n.type === 'ambience') {
-          const ambienceData = n.data as any;
-          const newConnectedImage = syncConnectedImage(n.id, edges, nds);
-          const currentConnectedImage = ambienceData.connectedImage || undefined;
-          const connectedImageChanged = currentConnectedImage !== newConnectedImage;
-          const needsUpdate =
-            !ambienceData.onGenerate ||
-            !ambienceData.onUpdateData ||
-            !handlersRef.current?.handleAmbienceGenerate ||
-            connectedImageChanged;
-          if (needsUpdate) {
-            hasChanges = true;
-            return {
-              ...n,
-              data: {
-                ...ambienceData,
-                onGenerate: handlersRef.current.handleAmbienceGenerate,
-                onUpdateData: handlersRef.current.handleAmbienceNodeDataUpdate,
-                onDeleteNode: handleDeleteNodeById,
-                connectedImage: newConnectedImage,
-              } as any,
-            } as Node<FlowNodeData>;
-          }
-        }
-        if (n.type === 'luminance') {
-          const luminanceData = n.data as any;
-          const newConnectedImage = syncConnectedImage(n.id, edges, nds);
-          const currentConnectedImage = luminanceData.connectedImage || undefined;
-          const connectedImageChanged = currentConnectedImage !== newConnectedImage;
-          const needsUpdate =
-            !luminanceData.onGenerate ||
-            !luminanceData.onUpdateData ||
-            !handlersRef.current?.handleLuminanceGenerate ||
-            connectedImageChanged;
-          if (needsUpdate) {
-            hasChanges = true;
-            return {
-              ...n,
-              data: {
-                ...luminanceData,
-                onGenerate: handlersRef.current.handleLuminanceGenerate,
-                onUpdateData: handlersRef.current.handleLuminanceNodeDataUpdate,
-                onDeleteNode: handleDeleteNodeById,
-                connectedImage: newConnectedImage,
-              } as any,
-            } as Node<FlowNodeData>;
-          }
-        }
-        if (n.type === 'shader') {
-          const shaderData = n.data as ShaderNodeData;
-          // Sync connected image using helper (supports all source types including video)
-          const newConnectedImage = syncConnectedImage(n.id, edges, nds);
-          const connectedImageChanged = shaderData.connectedImage !== newConnectedImage;
-          const needsUpdate =
-            !shaderData.onApply ||
-            !shaderData.onUpdateData ||
-            !shaderData.onViewFullscreen ||
-            !handlersRef.current?.handleShaderApply ||
-            connectedImageChanged;
-          if (needsUpdate) {
-            hasChanges = true;
-            return {
-              ...n,
-              data: {
-                ...shaderData,
-                onApply: handlersRef.current.handleShaderApply,
-                onUpdateData: handlersRef.current.handleShaderNodeDataUpdate,
-                onDeleteNode: handleDeleteNodeById,
-                connectedImage: newConnectedImage,
-                onViewFullscreen: (
-                  imageUrl: string | null,
-                  imageBase64?: string | null,
-                  sliders?: Array<{
-                    label: string;
-                    value: number;
-                    min: number;
-                    max: number;
-                    step?: number;
-                    onChange: (value: number) => void;
-                    formatValue?: (value: number) => string;
-                  }>
-                ) => {
-                  setImageFullscreenModal({
-                    imageUrl,
-                    imageBase64,
-                    title: t('canvas.shaderEffect'),
-                    sliders,
-                  });
-                },
-              } as ShaderNodeData,
-            } as Node<FlowNodeData>;
-          }
-        }
-        if (n.type === 'upscaleBicubic') {
-          const upscaleBicubicData = n.data as UpscaleBicubicNodeData;
-          // Sync connected image using helper
-          const newConnectedImage = syncConnectedImage(n.id, edges, nds);
-          const connectedImageChanged = upscaleBicubicData.connectedImage !== newConnectedImage;
-          const needsUpdate =
-            !upscaleBicubicData.onApply ||
-            !upscaleBicubicData.onUpdateData ||
-            !handlersRef.current?.handleUpscaleBicubicApply ||
-            connectedImageChanged;
-          if (needsUpdate) {
-            hasChanges = true;
-            return {
-              ...n,
-              data: {
-                ...upscaleBicubicData,
-                onApply: handlersRef.current.handleUpscaleBicubicApply,
-                onUpdateData: handlersRef.current.handleUpscaleBicubicNodeDataUpdate,
-                onDeleteNode: handleDeleteNodeById,
-                connectedImage: newConnectedImage,
-              } as UpscaleBicubicNodeData,
-            } as Node<FlowNodeData>;
-          }
-        }
-        if (n.type === 'image') {
-          const data = n.data as ImageNodeData;
-          const userMockupsChanged = !mockupArraysEqual(data.userMockups, userMockups);
-          const needsUpdate =
-            !data.onUpload ||
-            !data.onView ||
-            !data.onUpdateData ||
-            !data.onBrandKit ||
-            !data.addTextNode ||
-            !handlersRef.current?.handleUploadImage ||
-            userMockupsChanged;
-          if (needsUpdate) {
-            hasChanges = true;
-            return {
-              ...n,
-              data: {
-                ...data,
-                userMockups: userMockups,
-                onView: handleView,
-                onEdit: handleEdit,
-                onDelete: handleDelete,
-                onUpload: handlersRef.current.handleUploadImage,
-                onUpdateData: handleImageNodeDataUpdate,
-                onBrandKit: handleBrandKit,
-                addTextNode: addTextNode,
-                onDeleteNode: handleDeleteNodeById,
-              } as ImageNodeData,
-            } as Node<FlowNodeData>;
-          }
-        }
-        if (n.type === 'output') {
-          const outputData = n.data as OutputNodeData;
-          const userMockupsChanged = !arraysEqual(outputData.userMockups || [], userMockups);
-          // Update if handlers are missing or userMockups changed
-          const needsUpdate =
-            !outputData.onView ||
-            !outputData.onEdit ||
-            !outputData.onDelete ||
-            !outputData.onBrandKit ||
-            userMockupsChanged;
-          if (needsUpdate) {
-            hasChanges = true;
-            return {
-              ...n,
-              data: {
-                ...outputData,
-                onView: handleViewOutput,
-                onEdit: handleEditOutput,
-                onDelete: handleDelete,
-                onBrandKit: handleBrandKit,
-                userMockups: userMockups,
-                onDeleteNode: handleDeleteNodeById,
-              } as OutputNodeData,
-            } as Node<FlowNodeData>;
-          }
-        }
-        if (n.type === 'text') {
-          const textData = n.data as TextNodeData;
-          const needsUpdate =
-            !textData.onUpdateData || !handlersRef.current?.handleTextNodeDataUpdate;
-          if (needsUpdate) {
-            hasChanges = true;
-            return {
-              ...n,
-              data: {
-                ...textData,
-                onUpdateData: handleTextNodeDataUpdate,
-                onDeleteNode: handleDeleteNodeById,
-              } as TextNodeData,
-            } as Node<FlowNodeData>;
-          }
-        }
-        if (n.type === 'batchRunner') {
-          const bData = n.data as BatchRunnerNodeData;
-          const needsUpdate = !bData.onRun || !handlersRef.current?.handleBatchRun;
-          if (needsUpdate) {
-            hasChanges = true;
-            return {
-              ...n,
-              data: {
-                ...bData,
-                onRun: handleBatchRun,
-                onCancel: handleBatchCancel,
-                onUpdateData: handleBatchNodeDataUpdate,
-                onDeleteNode: handleDeleteNodeById,
-              } as BatchRunnerNodeData,
-            } as Node<FlowNodeData>;
-          }
-        }
-        if (n.type === 'brandBatch') {
-          const bbData = n.data as BrandBatchNodeData;
-          const needsUpdate = !bbData.onRun || !handlersRef.current?.handleBrandBatchRun;
-          if (needsUpdate) {
-            hasChanges = true;
-            return {
-              ...n,
-              data: {
-                ...bbData,
-                onRun: handleBrandBatchRun,
-                onCancel: handleBrandBatchCancel,
-                onUpdateData: handleBrandBatchNodeDataUpdate,
-                onDeleteNode: handleDeleteNodeById,
-              } as BrandBatchNodeData,
-            } as Node<FlowNodeData>;
-          }
-        }
-        if (n.type === 'data') {
-          const dData = n.data as DataNodeData;
-          const needsUpdate = !dData.onUpdateData || !handlersRef.current?.handleDataNodeDataUpdate;
-          if (needsUpdate) {
-            hasChanges = true;
-            return {
-              ...n,
-              data: {
-                ...dData,
-                onUpdateData: handleDataNodeDataUpdate,
-                onDeleteNode: handleDeleteNodeById,
-              } as DataNodeData,
-            } as Node<FlowNodeData>;
-          }
-        }
-        if (n.type === 'variables') {
-          const varData = n.data as VariablesNodeData;
-          const needsUpdate =
-            !varData.onUpdateData || !handlersRef.current?.handleVariablesNodeDataUpdate;
-          if (needsUpdate) {
-            hasChanges = true;
-            return {
-              ...n,
-              data: {
-                ...varData,
-                onUpdateData: handleVariablesNodeDataUpdate,
-                onDeleteNode: handleDeleteNodeById,
-              } as VariablesNodeData,
-            } as Node<FlowNodeData>;
-          }
-        }
-        if (n.type === 'chat') {
-          const chatData = n.data as ChatNodeData;
-          const needsUpdate =
-            !chatData.onSendMessage ||
-            !chatData.onUpdateData ||
-            !chatData.onClearHistory ||
-            !chatData.onAddPromptNode ||
-            !chatData.onCreateNode ||
-            !chatData.onOpenSidebar ||
-            !handlersRef.current?.handleChatSendMessage ||
-            !handlersRef.current?.handleChatUpdateData;
-          if (needsUpdate) {
-            hasChanges = true;
-            return {
-              ...n,
-              data: {
-                ...chatData,
-                // Preserve existing messages and other data
-                messages: chatData.messages || [],
-                userMessageCount: chatData.userMessageCount || 0,
-                model: chatData.model || GEMINI_MODELS.TEXT,
-                isLoading: chatData.isLoading || false,
-                // Inject callbacks
-                onSendMessage:
-                  handlersRef.current?.handleChatSendMessage || (() => Promise.resolve()),
-                onUpdateData: handlersRef.current?.handleChatUpdateData || (() => {}),
-                onClearHistory: handlersRef.current?.handleChatClearHistory || (() => {}),
-                onAddPromptNode: handlersRef.current?.handleChatAddPromptNode || (() => {}),
-                onCreateNode: handlersRef.current?.handleChatCreateNode || (() => undefined),
-                onEditConnectedNode: handlersRef.current?.handleChatEditConnectedNode || (() => {}),
-                onAttachMedia: handlersRef.current?.handleChatAttachMedia || (() => undefined),
-                onOpenSidebar: handleChatOpenSidebar,
-                connectedNodeIds: [],
-                onDeleteNode: handleDeleteNodeById,
-              } as ChatNodeData,
-            } as Node<FlowNodeData>;
-          }
-        }
-        if (n.type === 'nodeBuilder') {
-          const d = n.data as NodeBuilderData;
-          if (!d.onSendMessage || !d.onSpawnCustomNode || !d.onUpdateData) {
-            hasChanges = true;
-            return {
-              ...n,
-              data: {
-                ...d,
-                onSendMessage: (nid: string, msg: string) =>
-                  handlersRef.current?.handleNodeBuilderSendMessage?.(nid, msg) ??
-                  Promise.resolve(),
-                onSpawnCustomNode: (nid: string, def: CustomNodeDefinition) =>
-                  handlersRef.current?.handleNodeBuilderSpawn?.(nid, def),
-                onUpdateData: handleNodeBuilderUpdateData,
-              } as NodeBuilderData,
-            } as Node<FlowNodeData>;
-          }
-        }
-        if (n.type === 'custom') {
-          const d = n.data as CustomNodeData;
-          // Sync connected images from edges
-          const imageHandleCount = (() => {
-            const cfg = d.definition?.behaviorConfig;
-            if (!cfg) return 0;
-            if (cfg.renderCategory === 'multi-input') return (cfg as any).inputCount ?? 1;
-            if (cfg.renderCategory === 'transform') return 1;
-            if (cfg.renderCategory === 'multi-output' && (cfg as MultiOutputConfig).acceptsImage)
-              return 1;
-            return 0;
-          })();
-          const syncedImages: string[] = [];
-          for (let i = 0; i < imageHandleCount; i++) {
-            const edge = edges.find((e) => e.target === n.id && e.targetHandle === `input-${i}`);
-            if (edge) {
-              const srcNode = nds.find((nd) => nd.id === edge.source);
-              const img = srcNode
-                ? (srcNode.data as any)?.resultImageBase64 ||
-                  (srcNode.data as any)?.resultImageUrl ||
-                  (srcNode.data as any)?.mockup?.imageUrl
-                : undefined;
-              if (img) syncedImages.push(img);
-            }
-          }
-          const imagesChanged =
-            JSON.stringify(syncedImages) !== JSON.stringify(d.connectedImages ?? []);
-          if (!d.onExecute || !d.onUpdateData || imagesChanged) {
-            hasChanges = true;
-            return {
-              ...n,
-              data: {
-                ...d,
-                connectedImages: syncedImages.length > 0 ? syncedImages : d.connectedImages,
-                onExecute: (nid: string) =>
-                  handlersRef.current?.handleCustomNodeExecute?.(nid) ?? Promise.resolve(),
-                onUpdateData: handlePromptNodeDataUpdate,
-              } as CustomNodeData,
-            } as Node<FlowNodeData>;
-          }
-        }
-        if (n.type === 'director') {
-          const directorData = n.data as DirectorNodeData;
-
-          // Sync connected image using helper
-          const newConnectedImage = syncConnectedImage(n.id, edges, nds);
-          const currentConnectedImage = directorData.connectedImage || undefined;
-          const connectedImageChanged = currentConnectedImage !== newConnectedImage;
-
-          // Find source image node ID for auto-connect
-          const sourceEdge = edges.find(
-            (e) => e.target === n.id && e.targetHandle === 'image-input'
-          );
-          const sourceImageNodeId = sourceEdge?.source;
-          const sourceNodeChanged = directorData.sourceImageNodeId !== sourceImageNodeId;
-
-          const needsUpdate =
-            !directorData.onAnalyze ||
-            !directorData.onGeneratePrompt ||
-            !directorData.onGenerateMockup ||
-            !directorData.onUpdateData ||
-            !directorData.onOpenSidePanel ||
-            connectedImageChanged ||
-            sourceNodeChanged;
-          if (needsUpdate) {
-            hasChanges = true;
-            return {
-              ...n,
-              data: {
-                ...directorData,
-                onAnalyze: handleDirectorAnalyze,
-                onGeneratePrompt: handleDirectorGeneratePrompt,
-                onGenerateMockup: handleDirectorGenerateMockup,
-                onUpdateData: handleDirectorNodeDataUpdate,
-                onOpenSidePanel: handleDirectorOpenSidebar,
-                onDelete: handleDeleteNodeById,
-                connectedImage: newConnectedImage,
-                sourceImageNodeId: sourceImageNodeId,
-              } as DirectorNodeData,
-            } as Node<FlowNodeData>;
-          }
-        }
-        if (n.type === 'brand') {
-          const brandData = n.data as BrandNodeData;
-          const needsHandlerUpdate =
-            !brandData.onAnalyze ||
-            !brandData.onUploadLogo ||
-            !brandData.onUpdateData ||
-            !handlersRef.current?.handleBrandAnalyze;
-
-          // Sync connected data from edges
-          const updates: Partial<BrandNodeData> = {};
-          let brandHasChanges = false;
-
-          // Helper para extrair imagem de um Node (prioriza URL do R2, fallback para base64)
-          const getImageFromNode = (
-            sourceNode: Node<FlowNodeData>
-          ): { url?: string; base64?: string } => {
-            if (sourceNode.type === 'image') {
-              const imageData = sourceNode.data as ImageNodeData;
-              // Priorizar URL do R2 se disponível
-              if (imageData.mockup) {
-                const imageUrl = getImageUrl(imageData.mockup);
-                if (
-                  imageUrl &&
-                  (imageUrl.startsWith('http://') || imageUrl.startsWith('https://'))
-                ) {
-                  return { url: imageUrl };
-                }
-                // Fallback para base64
-                const base64 = imageData.mockup.imageBase64;
-                if (base64) {
-                  const cleanBase64 = base64.startsWith('data:')
-                    ? base64.split(',')[1] || base64
-                    : base64;
-                  return { base64: cleanBase64 };
-                }
-              }
-            } else if (sourceNode.type === 'logo') {
-              const logoData = sourceNode.data as LogoNodeData;
-              // LogoNode pode ter logoImageUrl ou logoBase64
-              if (
-                logoData.logoImageUrl &&
-                (logoData.logoImageUrl.startsWith('http://') ||
-                  logoData.logoImageUrl.startsWith('https://'))
-              ) {
-                return { url: logoData.logoImageUrl };
-              }
-              const base64 = logoData.logoBase64;
-              if (base64) {
-                const cleanBase64 = base64.startsWith('data:')
-                  ? base64.split(',')[1] || base64
-                  : base64;
-                return { base64: cleanBase64 };
-              }
-            } else if (sourceNode.type === 'output') {
-              const outputData = sourceNode.data as OutputNodeData;
-              // Priorizar URL do R2 se disponível
-              if (
-                outputData.resultImageUrl &&
-                (outputData.resultImageUrl.startsWith('http://') ||
-                  outputData.resultImageUrl.startsWith('https://'))
-              ) {
-                return { url: outputData.resultImageUrl };
-              }
-              // Fallback para base64
-              if (outputData.resultImageBase64) {
-                const cleanBase64 = outputData.resultImageBase64.startsWith('data:')
-                  ? outputData.resultImageBase64.split(',')[1] || outputData.resultImageBase64
-                  : outputData.resultImageBase64;
-                return { base64: cleanBase64 };
-              }
-            }
-            return {};
-          };
-
-          // Logo connection (logo-input handle)
-          const logoEdge = edges.find((e) => e.target === n.id && e.targetHandle === 'logo-input');
-          if (logoEdge) {
-            const logoNode = nds.find((node) => node.id === logoEdge.source);
-            if (
-              logoNode &&
-              (logoNode.type === 'image' || logoNode.type === 'logo' || logoNode.type === 'output')
-            ) {
-              const imageData = getImageFromNode(logoNode);
-              // Armazenar URL ou base64 (prioriza URL para preview, mas mantém base64 para análise)
-              const logoValue = imageData.url || imageData.base64;
-              if (logoValue && brandData.connectedLogo !== logoValue) {
-                updates.connectedLogo = logoValue;
-                brandHasChanges = true;
-              }
-            }
-          } else {
-            if (brandData.connectedLogo) {
-              updates.connectedLogo = undefined;
-              brandHasChanges = true;
-            }
-          }
-
-          // Identity connection (identity-input handle)
-          const identityEdge = edges.find(
-            (e) => e.target === n.id && e.targetHandle === 'identity-input'
-          );
-          if (identityEdge) {
-            const identityNode = nds.find((node) => node.id === identityEdge.source);
-            if (identityNode?.type === 'pdf') {
-              const pdfData = identityNode.data as PDFNodeData;
-              if (
-                pdfData.pdfBase64 &&
-                (brandData.connectedIdentity !== pdfData.pdfBase64 ||
-                  brandData.connectedIdentityType !== 'pdf')
-              ) {
-                updates.connectedIdentity = pdfData.pdfBase64;
-                updates.connectedIdentityType = 'pdf';
-                brandHasChanges = true;
-              }
-            } else if (
-              identityNode &&
-              (identityNode.type === 'image' || identityNode.type === 'output')
-            ) {
-              // Identity guide PNG pode ser conectado via identity-input
-              const imageData = getImageFromNode(identityNode);
-              const imageValue = imageData.url || imageData.base64;
-              if (
-                imageValue &&
-                (brandData.connectedIdentity !== imageValue ||
-                  brandData.connectedIdentityType !== 'png')
-              ) {
-                updates.connectedIdentity = imageValue;
-                updates.connectedIdentityType = 'png';
-                brandHasChanges = true;
-              }
-            }
-          } else {
-            if (brandData.connectedIdentity) {
-              updates.connectedIdentity = undefined;
-              brandHasChanges = true;
-            }
-            if (brandData.connectedIdentityType) {
-              updates.connectedIdentityType = undefined;
-              brandHasChanges = true;
-            }
-          }
-
-          if (needsHandlerUpdate || brandHasChanges) {
-            hasChanges = true;
-            return {
-              ...n,
-              data: {
-                ...brandData,
-                ...updates,
-                onAnalyze: handlersRef.current?.handleBrandAnalyze || (() => Promise.resolve()),
-                onUploadLogo: handlersRef.current?.handleBrandLogoUpload || (() => {}),
-                onUploadPdf: handlersRef.current?.handleBrandPdfUpload || (() => {}),
-                onUpdateData: handlersRef.current?.handleBrandNodeDataUpdate || (() => {}),
-                onDeleteNode: handleDeleteNodeById,
-              } as BrandNodeData,
-            } as Node<FlowNodeData>;
-          }
-        }
-        if (n.type === 'strategy') {
-          const strategyData = n.data as StrategyNodeData;
-          const needsUpdate =
-            !strategyData.onOpenProjectModal ||
-            !strategyData.onGenerate ||
-            !strategyData.onGenerateSection ||
-            !strategyData.onGenerateAll ||
-            !strategyData.onInitialAnalysis ||
-            !strategyData.onCancelGeneration ||
-            !strategyData.onGeneratePDF ||
-            !strategyData.onSave ||
-            !strategyData.onUpdateData ||
-            !handlersRef.current?.handleStrategyNodeGenerate ||
-            !handlersRef.current?.handleStrategyNodeDataUpdate;
-          if (needsUpdate) {
-            hasChanges = true;
-            return {
-              ...n,
-              data: {
-                ...strategyData,
-                onOpenProjectModal: (nodeId: string) => {
-                  setProjectModalNodeId(nodeId);
-                  setShowProjectModal(true);
-                },
-                onGenerate:
-                  handlersRef.current?.handleStrategyNodeGenerate || (() => Promise.resolve()),
-                onGenerateSection:
-                  handlersRef.current?.handleStrategyNodeGenerateSection ||
-                  (() => Promise.resolve()),
-                onGenerateAll:
-                  handlersRef.current?.handleStrategyNodeGenerateAll || (() => Promise.resolve()),
-                onInitialAnalysis:
-                  handlersRef.current?.handleStrategyNodeInitialAnalysis ||
-                  (() => Promise.resolve()),
-                onCancelGeneration:
-                  handlersRef.current?.handleStrategyNodeCancelGeneration || (() => {}),
-                onGeneratePDF: handlersRef.current?.handleStrategyNodeGeneratePDF || (() => {}),
-                onSave:
-                  handlersRef.current?.handleStrategyNodeSave || (() => Promise.resolve(undefined)),
-                onUpdateData: handlersRef.current?.handleStrategyNodeDataUpdate || (() => {}),
-                onDeleteNode: handleDeleteNodeById,
-              } as StrategyNodeData,
-            } as Node<FlowNodeData>;
-          }
-        }
-        if (n.type === 'brandCore') {
-          const brandCoreData = n.data as BrandCoreData;
-          const updates: Partial<BrandCoreData> = {};
-          let brandCoreHasChanges = false;
-
-          // Helper para extrair imagem de um Node (prioriza URL do R2, fallback para base64)
-          // Retorna URL quando disponível (para preview), ou base64 para análise
-          const getImageFromNode = (
-            sourceNode: Node<FlowNodeData>
-          ): { url?: string; base64?: string } => {
-            if (sourceNode.type === 'image') {
-              const imageData = sourceNode.data as ImageNodeData;
-              // Priorizar URL do R2 se disponível
-              if (imageData.mockup) {
-                const imageUrl = getImageUrl(imageData.mockup);
-                if (
-                  imageUrl &&
-                  (imageUrl.startsWith('http://') || imageUrl.startsWith('https://'))
-                ) {
-                  return { url: imageUrl };
-                }
-                // Fallback para base64
-                const base64 = imageData.mockup.imageBase64;
-                if (base64) {
-                  const cleanBase64 = base64.startsWith('data:')
-                    ? base64.split(',')[1] || base64
-                    : base64;
-                  return { base64: cleanBase64 };
-                }
-              }
-            } else if (sourceNode.type === 'logo') {
-              const logoData = sourceNode.data as LogoNodeData;
-              // LogoNode pode ter logoImageUrl ou logoBase64
-              if (
-                logoData.logoImageUrl &&
-                (logoData.logoImageUrl.startsWith('http://') ||
-                  logoData.logoImageUrl.startsWith('https://'))
-              ) {
-                return { url: logoData.logoImageUrl };
-              }
-              const base64 = logoData.logoBase64;
-              if (base64) {
-                const cleanBase64 = base64.startsWith('data:')
-                  ? base64.split(',')[1] || base64
-                  : base64;
-                return { base64: cleanBase64 };
-              }
-            } else if (sourceNode.type === 'output') {
-              const outputData = sourceNode.data as OutputNodeData;
-              // Priorizar URL do R2 se disponível
-              if (
-                outputData.resultImageUrl &&
-                (outputData.resultImageUrl.startsWith('http://') ||
-                  outputData.resultImageUrl.startsWith('https://'))
-              ) {
-                return { url: outputData.resultImageUrl };
-              }
-              // Fallback para base64
-              if (outputData.resultImageBase64) {
-                const cleanBase64 = outputData.resultImageBase64.startsWith('data:')
-                  ? outputData.resultImageBase64.split(',')[1] || outputData.resultImageBase64
-                  : outputData.resultImageBase64;
-                return { base64: cleanBase64 };
-              }
-            }
-            return {};
-          };
-
-          // Logo connection (image-input handle) - prioriza logo, logoNode, output
-          const logoEdge = edges.find((e) => e.target === n.id && e.targetHandle === 'image-input');
-          if (logoEdge) {
-            const logoNode = nds.find((node) => node.id === logoEdge.source);
-            if (
-              logoNode &&
-              (logoNode.type === 'logo' || logoNode.type === 'image' || logoNode.type === 'output')
-            ) {
-              const imageData = getImageFromNode(logoNode);
-              // Armazenar URL ou base64 (prioriza URL para preview, mas mantém base64 para análise)
-              // Para compatibilidade, armazenamos URL se disponível, senão base64
-              const logoValue = imageData.url || imageData.base64;
-              if (logoValue && brandCoreData.connectedLogo !== logoValue) {
-                updates.connectedLogo = logoValue;
-                brandCoreHasChanges = true;
-              }
-            }
-          } else if (brandCoreData.connectedLogo) {
-            updates.connectedLogo = undefined;
-            brandCoreHasChanges = true;
-          }
-
-          // PDF connection (pdf-input handle)
-          const pdfEdge = edges.find((e) => e.target === n.id && e.targetHandle === 'pdf-input');
-          if (pdfEdge) {
-            const pdfNode = nds.find((node) => node.id === pdfEdge.source);
-            if (pdfNode?.type === 'pdf') {
-              const pdfData = pdfNode.data as PDFNodeData;
-              if (pdfData.pdfBase64 && brandCoreData.connectedPdf !== pdfData.pdfBase64) {
-                updates.connectedPdf = pdfData.pdfBase64;
-                brandCoreHasChanges = true;
-              }
-            } else if (pdfNode && (pdfNode.type === 'image' || pdfNode.type === 'output')) {
-              // Identity guide PNG pode ser conectado via pdf-input também
-              const imageData = getImageFromNode(pdfNode);
-              const imageValue = imageData.url || imageData.base64;
-              if (imageValue && brandCoreData.connectedImage !== imageValue) {
-                updates.connectedImage = imageValue;
-                brandCoreHasChanges = true;
-              }
-            }
-          } else {
-            if (brandCoreData.connectedPdf) {
-              updates.connectedPdf = undefined;
-              brandCoreHasChanges = true;
-            }
-            // Verificar se connectedImage deve ser limpo também
-            const imageEdgeForIdentity = edges.find(
-              (e) => e.target === n.id && e.targetHandle === 'pdf-input'
-            );
-            if (!imageEdgeForIdentity && brandCoreData.connectedImage) {
-              updates.connectedImage = undefined;
-              brandCoreHasChanges = true;
-            }
-          }
-
-          // Strategy connections
-          const strategyEdges = edges.filter(
-            (e) => e.target === n.id && e.targetHandle === 'strategy-input'
-          );
-          const connectedStrategies: any[] = [];
-          strategyEdges.forEach((edge) => {
-            const strategyNode = nds.find((node) => node.id === edge.source);
-            if (strategyNode?.type === 'strategy') {
-              const strategyData = strategyNode.data as StrategyNodeData;
-              if (strategyData.strategyData) {
-                connectedStrategies.push({
-                  nodeId: strategyNode.id,
-                  strategyType: strategyData.strategyType || 'all',
-                  data: strategyData.strategyData,
-                });
-              }
-            }
-          });
-
-          const strategiesChanged =
-            JSON.stringify(connectedStrategies) !==
-            JSON.stringify(brandCoreData.connectedStrategies || []);
-          if (strategiesChanged) {
-            updates.connectedStrategies = connectedStrategies;
-            brandCoreHasChanges = true;
-          }
-
-          // Verificar se precisa atualizar handlers ou dados
-          const needsUpdate =
-            brandCoreHasChanges ||
-            !brandCoreData.onAnalyze ||
-            !brandCoreData.onUpdateData ||
-            !brandCoreData.onUploadPdfToR2 ||
-            !brandCoreData.onCancelAnalyze ||
-            !brandCoreData.onGenerateVisualPrompts ||
-            !brandCoreData.onGenerateStrategicPrompts ||
-            !handlersRef.current?.handleBrandCoreAnalyze ||
-            !handlersRef.current?.handleBrandCoreDataUpdate ||
-            !handlersRef.current?.handleBrandCoreUploadPdfToR2 ||
-            !handlersRef.current?.handleBrandCoreCancelAnalyze ||
-            !handlersRef.current?.handleBrandCoreGenerateVisualPrompts ||
-            !handlersRef.current?.handleBrandCoreGenerateStrategicPrompts;
-
-          if (needsUpdate) {
-            // Handlers will be attached on next render cycle if not available yet
-            // Fallback handlers are provided below to prevent errors
-            hasChanges = true;
-            return {
-              ...n,
-              data: {
-                ...brandCoreData,
-                ...updates,
-                onAnalyze: handlersRef.current?.handleBrandCoreAnalyze || (() => Promise.resolve()),
-                onCancelAnalyze: handlersRef.current?.handleBrandCoreCancelAnalyze || (() => {}),
-                onGenerateVisualPrompts:
-                  handlersRef.current?.handleBrandCoreGenerateVisualPrompts ||
-                  (() => Promise.resolve()),
-                onGenerateStrategicPrompts:
-                  handlersRef.current?.handleBrandCoreGenerateStrategicPrompts ||
-                  (() => Promise.resolve()),
-                onUpdateData: handlersRef.current?.handleBrandCoreDataUpdate || (() => {}),
-                onUploadPdfToR2:
-                  handlersRef.current?.handleBrandCoreUploadPdfToR2 || (() => Promise.resolve('')),
-                onDeleteNode: handleDeleteNodeById,
-              } as BrandCoreData,
-            } as Node<FlowNodeData>;
-          }
-        }
-
-        return n;
-      });
-
-      // Only update if there are actual changes
-      if (hasChanges) {
-        isUpdatingRef.current = true;
-        // Update previous refs after state update completes
-        setTimeout(() => {
-          previousNodesRef.current = updatedNodes;
-          previousEdgesRef.current = edges;
-          isUpdatingRef.current = false;
-        }, 0);
-        return updatedNodes;
-      }
-
-      // Update refs even if no changes to track current state
-      previousNodesRef.current = nds;
-      previousEdgesRef.current = edges;
-      return nds;
-    });
-  }, [
-    nodes,
-    edges,
-    setNodes,
-    handleView,
-    handleEdit,
-    handleEditOutput,
-    handleDelete,
-    subscriptionStatus,
-    handlersRef,
-    handleMergeNodeDataUpdate,
-    handlePromptNodeDataUpdate,
-    handlePromptRemoveEdge,
-    userMockups,
-    handleBrandKit,
-    handleDeleteNodeById,
-    handleChatOpenSidebar,
-    handleDirectorOpenSidebar,
-    handleDirectorAnalyze,
-    handleDirectorGeneratePrompt,
-    handleDirectorGenerateMockup,
-    handleDirectorNodeDataUpdate,
-  ]);
+  // What nodes can do. Nodes read these from CanvasActionsContext by node id;
+  // `node.data` stays plain JSON (nothing to strip from history, nothing to
+  // re-inject after a load, undo or collaborative sync).
+  const canvasActions = useStableCanvasActions({
+    node: {
+      remove: handleDelete,
+      deleteWithConfirm: handleDeleteNodeById,
+      duplicate: handleDuplicate,
+      updateData: updateNodeData,
+      addTextNode,
+      brandKit: handleBrandKit,
+      viewFullscreen: (imageUrl, imageBase64, sliders) =>
+        setImageFullscreenModal({
+          imageUrl,
+          imageBase64,
+          title: sliders ? t('canvas.shaderEffect') : undefined,
+          sliders,
+        }),
+    },
+    image: {
+      view: handleView,
+      edit: handleEdit,
+      upload: nodeHandlers.handleUploadImage,
+      resize: nodeHandlers.handleImageNodeResize,
+      updateData: handleImageNodeDataUpdate,
+    },
+    output: { view: handleViewOutput, edit: handleEditOutput, updateData: updateNodeData },
+    logo: {
+      upload: nodeHandlers.handleLogoNodeUpload,
+      updateData: nodeHandlers.handleLogoNodeDataUpdate,
+    },
+    merge: { updateData: handleMergeNodeDataUpdate },
+    prompt: {
+      generate: nodeHandlers.handlePromptGenerate,
+      suggestPrompts: nodeHandlers.handlePromptSuggestPrompts,
+      savePrompt: handleSavePrompt,
+      updateData: handlePromptNodeDataUpdate,
+      removeEdge: handlePromptRemoveEdge,
+    },
+    mockup: {
+      generate: nodeHandlers.handleMockupGenerate,
+      updateData: nodeHandlers.handleMockupNodeDataUpdate,
+      addMockupNode: (nodeId) => {
+        const source = nodesRef.current.find((n) => n.id === nodeId);
+        if (!source) return;
+        // Right of the source node, slightly lower so the two read as a pair.
+        addMockupNode({ x: source.position.x + 370, y: source.position.y + 30 }, true);
+      },
+    },
+    angle: {
+      generate: nodeHandlers.handleAngleGenerate,
+      updateData: nodeHandlers.handleAngleNodeDataUpdate,
+    },
+    texture: {
+      generate: nodeHandlers.handleTextureGenerate,
+      updateData: nodeHandlers.handleTextureNodeDataUpdate,
+    },
+    ambience: {
+      generate: nodeHandlers.handleAmbienceGenerate,
+      updateData: nodeHandlers.handleAmbienceNodeDataUpdate,
+    },
+    luminance: {
+      generate: nodeHandlers.handleLuminanceGenerate,
+      updateData: nodeHandlers.handleLuminanceNodeDataUpdate,
+    },
+    shader: {
+      apply: nodeHandlers.handleShaderApply,
+      updateData: nodeHandlers.handleShaderNodeDataUpdate,
+    },
+    textureFilter: {
+      apply: nodeHandlers.handleTextureFilterApply,
+      updateData: nodeHandlers.handleTextureFilterNodeDataUpdate,
+    },
+    studio3d: {
+      apply: nodeHandlers.handleStudio3DApply,
+      updateData: nodeHandlers.handleStudio3DNodeDataUpdate,
+    },
+    upscaleBicubic: {
+      apply: nodeHandlers.handleUpscaleBicubicApply,
+      updateData: nodeHandlers.handleUpscaleBicubicNodeDataUpdate,
+    },
+    upscale: { upscale: handleUpscale, updateData: handleUpscaleNodeDataUpdate },
+    video: {
+      generate: nodeHandlers.handleVideoNodeGenerate,
+      updateData: nodeHandlers.handleVideoNodeDataUpdate,
+    },
+    videoInput: {
+      uploadVideo: nodeHandlers.handleVideoInputNodeUpload,
+      updateData: nodeHandlers.handleVideoInputNodeDataUpdate,
+    },
+    brand: {
+      analyze: nodeHandlers.handleBrandAnalyze,
+      uploadLogo: nodeHandlers.handleBrandLogoUpload,
+      uploadPdf: nodeHandlers.handleBrandPdfUpload,
+      updateData: nodeHandlers.handleBrandNodeDataUpdate,
+    },
+    pdf: {
+      uploadPdf: nodeHandlers.handlePDFNodeUpload,
+      updateData: nodeHandlers.handlePDFNodeDataUpdate,
+    },
+    colorExtractor: {
+      extract: nodeHandlers.handleColorExtractorExtract,
+      regenerateOne: nodeHandlers.handleColorExtractorRegenerateOne,
+      upload: nodeHandlers.handleColorExtractorUpload,
+      updateData: nodeHandlers.handleColorExtractorNodeDataUpdate,
+    },
+    strategy: {
+      generate: strategyHandlers.handleStrategyNodeGenerate,
+      generateSection: strategyHandlers.handleStrategyNodeGenerateSection,
+      generateAll: strategyHandlers.handleStrategyNodeGenerateAll,
+      initialAnalysis: strategyHandlers.handleStrategyNodeInitialAnalysis,
+      cancelGeneration: strategyHandlers.handleStrategyNodeCancelGeneration,
+      generatePDF: strategyHandlers.handleStrategyNodeGeneratePDF,
+      save: strategyHandlers.handleStrategyNodeSave,
+      updateData: strategyHandlers.handleStrategyNodeDataUpdate,
+      openProjectModal: (nodeId) => {
+        setProjectModalNodeId(nodeId);
+        setShowProjectModal(true);
+      },
+    },
+    brandCore: {
+      analyze: nodeHandlers.handleBrandCoreAnalyze,
+      cancelAnalyze: nodeHandlers.handleBrandCoreCancelAnalyze,
+      generateVisualPrompts: nodeHandlers.handleBrandCoreGenerateVisualPrompts,
+      generateStrategicPrompts: nodeHandlers.handleBrandCoreGenerateStrategicPrompts,
+      updateData: nodeHandlers.handleBrandCoreDataUpdate,
+      uploadPdfToR2: nodeHandlers.handleBrandCoreUploadPdfToR2,
+    },
+    text: { updateData: handleTextNodeDataUpdate },
+    data: { updateData: handleDataNodeDataUpdate },
+    variables: { updateData: handleVariablesNodeDataUpdate },
+    chat: {
+      sendMessage: chatHandlers.handleChatSendMessage,
+      updateData: chatHandlers.handleChatUpdateData,
+      clearHistory: chatHandlers.handleChatClearHistory,
+      addPromptNode: chatHandlers.handleChatAddPromptNode,
+      createNode: chatHandlers.handleChatCreateNode,
+      editConnectedNode: chatHandlers.handleChatEditConnectedNode,
+      attachMedia: chatHandlers.handleChatAttachMedia,
+      openSidebar: handleChatOpenSidebar,
+      removeEdge: handlePromptRemoveEdge,
+    },
+    director: {
+      analyze: handleDirectorAnalyze,
+      generatePrompt: handleDirectorGeneratePrompt,
+      generateMockup: handleDirectorGenerateMockup,
+      updateData: handleDirectorNodeDataUpdate,
+      openSidePanel: handleDirectorOpenSidebar,
+    },
+    nodeBuilder: {
+      sendMessage: handleNodeBuilderSendMessage,
+      spawnCustomNode: handleNodeBuilderSpawn,
+      updateData: handleNodeBuilderUpdateData,
+    },
+    custom: {
+      execute: handleCustomNodeExecute,
+      // Was wired to the prompt updater, which filters by type: every write was dropped.
+      updateData: updateNodeData,
+    },
+    batchRunner: {
+      run: handleBatchRun,
+      cancel: handleBatchCancel,
+      updateData: handleBatchNodeDataUpdate,
+    },
+    brandBatch: {
+      run: handleBrandBatchRun,
+      cancel: handleBrandBatchCancel,
+      updateData: handleBrandBatchNodeDataUpdate,
+      addReferences: nodeHandlers.handleBrandBatchAddReferences,
+    },
+  });
 
   // Validate and fix node positions to prevent NaN errors
   useEffect(() => {
@@ -4241,11 +2674,6 @@ export const CanvasPage: React.FC = () => {
             data: {
               type: 'image',
               mockup: mockup,
-              onView: handleView,
-              onEdit: handleEdit,
-              onDelete: handleDelete,
-              onUpload: handlersRef.current?.handleUploadImage || (() => {}),
-              addTextNode: addTextNode,
             } as ImageNodeData,
           };
 
@@ -4329,20 +2757,11 @@ export const CanvasPage: React.FC = () => {
     }
   }, [nodes, openChatNodeId]);
 
-  // Manage openDirectorNodeId - clear when deleted or deselected
+  // Close the Director panel when its node is deleted (never on deselection:
+  // the user opened it, the user closes it).
   useEffect(() => {
-    // Clear openDirectorNodeId if the node was deleted
     if (openDirectorNodeId && !nodes.find((n) => n.id === openDirectorNodeId)) {
       setOpenDirectorNodeId(null);
-      return;
-    }
-
-    // Clear openDirectorNodeId if the node is not selected
-    if (openDirectorNodeId) {
-      const directorNode = nodes.find((n) => n.id === openDirectorNodeId);
-      if (directorNode && !directorNode.selected) {
-        setOpenDirectorNodeId(null);
-      }
     }
   }, [nodes, openDirectorNodeId]);
 
@@ -4565,714 +2984,599 @@ export const CanvasPage: React.FC = () => {
     );
   }
 
+  // One prop set for both canvases (solo and collaborative); each adds only what is its own.
+  const sharedFlowProps = {
+    nodes,
+    edges,
+    onEdgesChange,
+    onConnect,
+    onConnectStart,
+    onConnectEnd,
+    onNodeDragStart,
+    onNodeDragStop,
+    onPaneContextMenu,
+    onNodeContextMenu,
+    onEdgeClick,
+    onEdgeContextMenu,
+    nodeTypes,
+    reactFlowWrapper,
+    initialViewport,
+    onViewportChangeEnd: persistViewport,
+    onViewportReady: handleViewportReady,
+    onDropImage: handleDropImage,
+    onDropNode: handleDropNode,
+    onAddColorExtractor: addColorExtractorNode,
+    strokeColor: drawing.drawingState.strokeColor,
+    strokeSize: drawing.drawingState.strokeSize,
+    isDrawingMode: drawing.drawingState.isDrawingMode,
+    drawingType: drawing.drawingState.drawingType,
+    onDrawingStart: drawing.startDrawing,
+    onDrawingMove: drawing.draw,
+    onDrawingEnd: handleStopDrawing,
+    currentPathData: drawing.currentPathData,
+    isDrawing: drawing.isDrawing,
+    drawings: drawing.drawings,
+    selectedDrawingIds: drawing.selectedDrawingIds,
+    selectionBox: drawing.selectionBox,
+    activeTool,
+    onSelectionBoxStart: drawing.startSelectionBox,
+    onSelectionBoxUpdate: drawing.updateSelectionBox,
+    onSelectionBoxEnd: drawing.endSelectionBox,
+    onDrawingClick: (id: string) => drawing.setSelectedDrawingId(id),
+    editingDrawingId: drawing.editingDrawingId,
+    onStartEditingText: drawing.startEditingText,
+    onUpdateDrawingText: handleUpdateDrawingText,
+    onStopEditingText: drawing.stopEditingText,
+    onCreateTextDrawing: (position: { x: number; y: number }) => {
+      addToHistory(nodes, edges, drawing.drawings);
+      drawing.createTextDrawing?.(position);
+    },
+    onMoveDrawings: (ids: Set<string>, delta: { x: number; y: number }) => {
+      drawing.moveDrawings?.(ids, delta);
+    },
+    onInteractionEnd: () => {
+      addToHistory(nodes, edges, drawing.drawings);
+    },
+    shapePreview:
+      drawing.drawingState.drawingType === 'shape' &&
+      drawing.isDrawing &&
+      drawing.startPosition &&
+      drawing.currentPosition
+        ? {
+            startPosition: drawing.startPosition,
+            currentPosition: drawing.currentPosition,
+            shapeType: drawing.drawingState.shapeType,
+            shapeColor: drawing.drawingState.shapeColor,
+            shapeStrokeColor: drawing.drawingState.shapeStrokeColor,
+            shapeStrokeWidth: drawing.drawingState.shapeStrokeWidth,
+            shapeFill: drawing.drawingState.shapeFill,
+          }
+        : null,
+  };
+
   return (
-    <PageShell
-      pageId="canvas-editor"
-      title={canvasHeader.projectName || t('canvas.seoTitle')}
-      width="full"
-      noBackground
-      seoTitle={canvasHeader.projectName || t('canvas.seoTitle')}
-      seoDescription={t('canvas.seoDescription')}
-      hideHeader
-      // `dark`: o canvas é sempre escuro; escopa os tokens escuros na subárvore.
-      contentClassName="p-0 sm:p-0 lg:p-0 dark text-foreground"
-    >
-      <div
-        className="flex flex-col h-screen relative overflow-hidden select-none bg-background"
-        onMouseMove={handleGlobalMouseMove}
-        onMouseUp={handleGlobalMouseUp}
-        onDragOver={(e) => {
-          e.preventDefault();
-          e.dataTransfer.dropEffect = 'copy';
-        }}
-        onDrop={handleCanvasDrop}
+    <CanvasActionsProvider actions={canvasActions} userMockups={userMockups}>
+      <PageShell
+        pageId="canvas-editor"
+        title={canvasHeader.projectName || t('canvas.seoTitle')}
+        width="full"
+        noBackground
+        seoTitle={canvasHeader.projectName || t('canvas.seoTitle')}
+        seoDescription={t('canvas.seoDescription')}
+        hideHeader
+        // `dark`: o canvas é sempre escuro; escopa os tokens escuros na subárvore.
+        contentClassName="p-0 sm:p-0 lg:p-0 dark text-foreground"
       >
-        <div className="flex-1 relative flex overflow-hidden">
-          {/* Main Canvas Area */}
-          <div className="flex-1 relative order-2 overflow-hidden flex flex-col">
-            <ErrorBoundary>
-              {isCollaborative && projectId && isAuthenticated && authService.getToken() ? (
-                <RoomProvider
-                  id={`canvas-${projectId}`}
-                  initialPresence={
-                    {
-                      cursor: null,
-                      selectedNodeId: null,
-                      nodePosition: null,
-                      isMoving: false,
-                      activeSection: '',
-                    } as any
-                  }
-                  initialStorage={{
-                    nodes: new LiveList([]) as any,
-                    edges: new LiveList([]) as any,
-                    guideline: null as any,
-                  }}
-                >
-                  <CollaborativeCanvas
-                    nodes={nodes}
-                    edges={edges}
-                    handleNodesChange={handleNodesChange}
-                    onEdgesChange={onEdgesChange}
-                    onConnect={onConnect}
-                    onConnectStart={onConnectStart}
-                    onConnectEnd={onConnectEnd}
-                    onNodeDragStart={onNodeDragStart}
-                    onNodeDragStop={onNodeDragStop}
-                    onPaneContextMenu={onPaneContextMenu}
-                    onNodeContextMenu={onNodeContextMenu}
-                    onEdgeClick={onEdgeClick}
-                    onEdgeContextMenu={onEdgeContextMenu}
-                    nodeTypes={nodeTypes}
-                    setReactFlowInstance={setReactFlowInstance}
-                    reactFlowWrapper={reactFlowWrapper}
-                    projectId={projectId}
-                    isCollaborative={isCollaborative}
-                    setNodes={setNodes}
-                    setEdges={setEdges}
-                    saveImmediately={saveImmediately}
-                    onOthersCountChange={setOthersCount}
-                    onDropImage={handleDropImage}
-                    onDropNode={handleDropNode}
-                    onAddColorExtractor={addColorExtractorNode}
-                    strokeColor={drawing.drawingState.strokeColor}
-                    strokeSize={drawing.drawingState.strokeSize}
-                    isDrawingMode={drawing.drawingState.isDrawingMode}
-                    drawingType={drawing.drawingState.drawingType}
-                    onDrawingStart={drawing.startDrawing}
-                    onDrawingMove={drawing.draw}
-                    onDrawingEnd={handleStopDrawing}
-                    currentPathData={drawing.currentPathData}
-                    isDrawing={drawing.isDrawing}
-                    drawings={drawing.drawings}
-                    selectedDrawingIds={drawing.selectedDrawingIds}
-                    selectionBox={drawing.selectionBox}
-                    activeTool={activeTool}
-                    onSelectionBoxStart={drawing.startSelectionBox}
-                    onSelectionBoxUpdate={drawing.updateSelectionBox}
-                    onSelectionBoxEnd={drawing.endSelectionBox}
-                    onDrawingClick={(id: string) => {
-                      drawing.setSelectedDrawingId(id);
+        <div
+          className="flex flex-col h-screen relative overflow-hidden select-none bg-background"
+          onMouseMove={handleGlobalMouseMove}
+          onMouseUp={handleGlobalMouseUp}
+          onDragOver={(e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'copy';
+          }}
+          onDrop={handleCanvasDrop}
+        >
+          <div className="flex-1 relative flex overflow-hidden">
+            {/* Main Canvas Area */}
+            <div className="flex-1 relative order-2 overflow-hidden flex flex-col">
+              <ErrorBoundary>
+                {isCollaborative && projectId && isAuthenticated && authService.getToken() ? (
+                  <RoomProvider
+                    id={`canvas-${projectId}`}
+                    initialPresence={
+                      {
+                        cursor: null,
+                        selectedNodeId: null,
+                        nodePosition: null,
+                        isMoving: false,
+                        activeSection: '',
+                      } as any
+                    }
+                    initialStorage={{
+                      nodes: new LiveList([]) as any,
+                      edges: new LiveList([]) as any,
+                      guideline: null as any,
                     }}
-                    editingDrawingId={drawing.editingDrawingId}
-                    onStartEditingText={drawing.startEditingText}
-                    onUpdateDrawingText={handleUpdateDrawingText}
-                    onStopEditingText={drawing.stopEditingText}
-                    onCreateTextDrawing={(position) => {
-                      addToHistory(nodes, edges, drawing.drawings);
-                      drawing.createTextDrawing?.(position);
-                    }}
+                  >
+                    <CollaborativeCanvas
+                      {...sharedFlowProps}
+                      handleNodesChange={handleNodesChange}
+                      setReactFlowInstance={setReactFlowInstance}
+                      projectId={projectId}
+                      isCollaborative={isCollaborative}
+                      setNodes={setNodes}
+                      setEdges={setEdges}
+                      saveImmediately={saveImmediately}
+                      onOthersCountChange={setOthersCount}
+                      onUpdateDrawingBounds={(id, bounds) => {
+                        addToHistory(nodes, edges, drawing.drawings);
+                        drawing.updateDrawingBounds?.(id, bounds);
+                      }}
+                    />
+                  </RoomProvider>
+                ) : (
+                  <CanvasFlow
+                    {...sharedFlowProps}
+                    onNodesChange={handleNodesChange}
+                    onInit={setReactFlowInstance}
+                    backgroundColor={backgroundColor}
+                    gridColor={gridColor}
+                    showGrid={showGrid}
+                    showMinimap={showMinimap}
+                    showControls={showControls}
+                    cursorColor={cursorColor}
+                    reactFlowInstance={reactFlowInstance}
+                    experimentalMode={experimentalMode}
+                    edgeStyle={edgeStyle}
+                    edgeStrokeWidth={edgeStrokeWidth}
                     onUpdateDrawingBounds={(id, bounds) => {
-                      addToHistory(nodes, edges, drawing.drawings);
                       drawing.updateDrawingBounds?.(id, bounds);
                     }}
-                    onMoveDrawings={(ids, delta) => {
-                      drawing.moveDrawings?.(ids, delta);
-                    }}
-                    onInteractionEnd={() => {
-                      addToHistory(nodes, edges, drawing.drawings);
-                    }}
-                    shapePreview={
-                      drawing.drawingState.drawingType === 'shape' &&
-                      drawing.isDrawing &&
-                      drawing.startPosition &&
-                      drawing.currentPosition
-                        ? {
-                            startPosition: drawing.startPosition,
-                            currentPosition: drawing.currentPosition,
-                            shapeType: drawing.drawingState.shapeType,
-                            shapeColor: drawing.drawingState.shapeColor,
-                            shapeStrokeColor: drawing.drawingState.shapeStrokeColor,
-                            shapeStrokeWidth: drawing.drawingState.shapeStrokeWidth,
-                            shapeFill: drawing.drawingState.shapeFill,
-                          }
-                        : null
-                    }
                   />
-                </RoomProvider>
-              ) : (
-                <CanvasFlow
-                  nodes={nodes}
-                  edges={edges}
-                  onNodesChange={handleNodesChange}
-                  onEdgesChange={onEdgesChange}
-                  onConnect={onConnect}
-                  onConnectStart={onConnectStart}
-                  onConnectEnd={onConnectEnd}
-                  onNodeDragStart={onNodeDragStart}
-                  onNodeDragStop={onNodeDragStop}
-                  onPaneContextMenu={onPaneContextMenu}
-                  onNodeContextMenu={onNodeContextMenu}
-                  onEdgeClick={onEdgeClick}
-                  onEdgeContextMenu={onEdgeContextMenu}
-                  nodeTypes={nodeTypes}
-                  onInit={setReactFlowInstance}
-                  reactFlowWrapper={reactFlowWrapper}
-                  backgroundColor={backgroundColor}
-                  gridColor={gridColor}
-                  showGrid={showGrid}
-                  showMinimap={showMinimap}
-                  showControls={showControls}
-                  cursorColor={cursorColor}
-                  onDropImage={handleDropImage}
-                  onDropNode={handleDropNode}
-                  reactFlowInstance={reactFlowInstance}
-                  experimentalMode={experimentalMode}
-                  edgeStyle={edgeStyle}
-                  edgeStrokeWidth={edgeStrokeWidth}
-                  onAddColorExtractor={addColorExtractorNode}
-                  strokeColor={drawing.drawingState.strokeColor}
-                  strokeSize={drawing.drawingState.strokeSize}
-                  isDrawingMode={drawing.drawingState.isDrawingMode}
-                  drawingType={drawing.drawingState.drawingType}
-                  onDrawingStart={drawing.startDrawing}
-                  onDrawingMove={drawing.draw}
-                  onDrawingEnd={handleStopDrawing}
-                  currentPathData={drawing.currentPathData}
-                  isDrawing={drawing.isDrawing}
-                  drawings={drawing.drawings}
-                  selectedDrawingIds={drawing.selectedDrawingIds}
-                  onDrawingClick={(id: string) => {
-                    drawing.setSelectedDrawingId(id);
-                  }}
-                  selectionBox={drawing.selectionBox}
-                  activeTool={activeTool}
-                  onSelectionBoxStart={drawing.startSelectionBox}
-                  onSelectionBoxUpdate={drawing.updateSelectionBox}
-                  onSelectionBoxEnd={drawing.endSelectionBox}
-                  editingDrawingId={drawing.editingDrawingId}
-                  onStartEditingText={drawing.startEditingText}
-                  onUpdateDrawingText={handleUpdateDrawingText}
-                  onStopEditingText={drawing.stopEditingText}
-                  onCreateTextDrawing={(position) => {
-                    addToHistory(nodes, edges, drawing.drawings);
-                    drawing.createTextDrawing?.(position);
-                  }}
-                  onUpdateDrawingBounds={(id, bounds) => {
-                    drawing.updateDrawingBounds?.(id, bounds);
-                  }}
-                  onMoveDrawings={(ids, delta) => {
-                    drawing.moveDrawings?.(ids, delta);
-                  }}
-                  onInteractionEnd={() => {
-                    addToHistory(nodes, edges, drawing.drawings);
-                  }}
-                  shapePreview={
-                    drawing.drawingState.drawingType === 'shape' &&
-                    drawing.isDrawing &&
-                    drawing.startPosition &&
-                    drawing.currentPosition
-                      ? {
-                          startPosition: drawing.startPosition,
-                          currentPosition: drawing.currentPosition,
-                          shapeType: drawing.drawingState.shapeType,
-                          shapeColor: drawing.drawingState.shapeColor,
-                          shapeStrokeColor: drawing.drawingState.shapeStrokeColor,
-                          shapeStrokeWidth: drawing.drawingState.shapeStrokeWidth,
-                          shapeFill: drawing.drawingState.shapeFill,
-                        }
-                      : null
-                  }
-                />
-              )}
-            </ErrorBoundary>
+                )}
+              </ErrorBoundary>
+            </div>
           </div>
+
+          {/* Bottom Toolbar */}
+          <CanvasBottomToolbar
+            activeTool={activeTool}
+            onToolChange={handleToolChange}
+            onToggleDrawing={() => {
+              drawing.setIsDrawingMode(!drawing.drawingState.isDrawingMode);
+              if (!drawing.drawingState.isDrawingMode) {
+                setActiveTool('draw');
+              } else {
+                setActiveTool('select');
+              }
+            }}
+            isDrawingMode={drawing.drawingState.isDrawingMode}
+            drawingType={drawing.drawingState.drawingType}
+            onDrawingTypeChange={handleDrawingTypeChange}
+            strokeColor={drawing.drawingState.strokeColor}
+            onColorChange={handleColorChange}
+            onShapeTypeChange={handleShapeTypeChange}
+            shapeType={drawing.drawingState.shapeType}
+            fontFamily={drawing.drawingState.fontFamily}
+            onFontFamilyChange={(fontFamily) => {
+              drawing.setFontFamily(fontFamily);
+            }}
+            onToggleToolbar={() => setIsToolbarCollapsed(!isToolbarCollapsed)}
+            isToolbarCollapsed={isToolbarCollapsed}
+            backgroundColor={backgroundColor}
+          />
+
+          {/* Full Screen Viewer */}
+          {selectedMockup && getImageUrl(selectedMockup) && (
+            <FullScreenViewer
+              base64Image={selectedMockup.imageBase64 || undefined}
+              imageUrl={selectedMockup.imageUrl || undefined}
+              isLoading={false}
+              onClose={handleCloseViewer}
+              onOpenInEditor={(imageBase64: string) => {
+                navigate(`/editor?image=${encodeURIComponent(imageBase64)}`);
+              }}
+              mockup={selectedMockup}
+              onDelete={
+                isAuthenticated && selectedMockup._id
+                  ? () => handleDeleteMockupPermanently(selectedMockup._id)
+                  : undefined
+              }
+              isDeleting={false}
+              isAuthenticated={isAuthenticated === true}
+            />
+          )}
+
+          {/* Image Fullscreen Modal */}
+          {imageFullscreenModal && (
+            <ImageFullscreenModal
+              imageUrl={imageFullscreenModal.imageUrl}
+              imageBase64={imageFullscreenModal.imageBase64}
+              onClose={() => setImageFullscreenModal(null)}
+              title={imageFullscreenModal.title}
+              sliders={imageFullscreenModal.sliders}
+            />
+          )}
+
+          {/* Context Menu */}
+          {contextMenu && (
+            <AddNodePalette
+              x={contextMenu.x}
+              y={contextMenu.y}
+              items={menuItems}
+              onSelect={addFromPalette}
+              sourceNodeId={contextMenu.sourceNodeId}
+              nodes={nodes}
+              onClose={() => setContextMenu(null)}
+              onExport={handleExport}
+              onPaste={handlePaste}
+              onToggleUI={() => canvasHeader.setShowControls(!canvasHeader.showControls)}
+            />
+          )}
+
+          {/* Edge Context Menu */}
+          {edgeContextMenu && (
+            <EdgeContextMenu
+              x={edgeContextMenu.x}
+              y={edgeContextMenu.y}
+              onClose={() => setEdgeContextMenu(null)}
+              onRemove={() => handleRemoveEdge(edgeContextMenu.edgeId)}
+            />
+          )}
+
+          {/* Image Context Menu */}
+          {imageContextMenu &&
+            (() => {
+              const node = nodes.find((n) => n.id === imageContextMenu.nodeId);
+              if (!node) return null;
+
+              const media = getMediaFromNodeForCopy(node);
+              if (!media) return null;
+
+              const imageUrl = media.mediaUrl;
+              const isLiked =
+                (node.data as any).isLiked || (node.data as any).mockup?.isLiked || false;
+
+              const isOutputNode = node.type === 'output';
+
+              const onLike = isOutputNode ? handleOutputLike : handleImageLike;
+              const onDownload = handleDownload;
+              const onExport = handleImageExport;
+              const onFullscreen = handleFullscreen;
+              const onCopy = handleCopy;
+              const onCopyPNG = handleCopyPNG;
+              const onEditWithPrompt = handleEditWithPrompt;
+              const onDelete = handleImageNodeDelete;
+              const onDuplicate = () => handleDuplicate(imageContextMenu.nodeId);
+              const onDescribe = isOutputNode ? undefined : handleImageDescribe;
+
+              return (
+                <ImageContextMenu
+                  x={imageContextMenu.x}
+                  y={imageContextMenu.y}
+                  onClose={() => setImageContextMenu(null)}
+                  onLike={onLike}
+                  onDownload={onDownload}
+                  onExport={onExport}
+                  onFullscreen={onFullscreen}
+                  onCopy={onCopy}
+                  onCopyPNG={onCopyPNG}
+                  onDescribe={onDescribe}
+                  onEditWithPrompt={onEditWithPrompt}
+                  onDelete={onDelete}
+                  onDuplicate={onDuplicate}
+                  imageUrl={imageUrl}
+                  isLiked={isLiked}
+                />
+              );
+            })()}
+
+          {/* Node Context Menu */}
+          {nodeContextMenu && (
+            <NodeContextMenu
+              x={nodeContextMenu.x}
+              y={nodeContextMenu.y}
+              onClose={() => setNodeContextMenu(null)}
+              onDuplicate={handleNodeDuplicate}
+              onDelete={() =>
+                nodeContextMenu?.nodeId && handleDeleteNodeById(nodeContextMenu.nodeId)
+              }
+            />
+          )}
+
+          {/* Migration Modal */}
+          <ConfirmationModal
+            isOpen={showMigrationModal}
+            onClose={handleMigrationDiscard}
+            onConfirm={handleMigrationSave}
+            title={t('canvas.saveCanvasProject')}
+            message={t('canvas.unsavedCanvasProject')}
+            confirmText={t('canvas.saveProject')}
+            cancelText={t('canvas.discard')}
+            variant="info"
+          />
+
+          {/* Delete ChatNode Confirmation Modal */}
+          <ConfirmationModal
+            isOpen={showDeleteChatNodeModal}
+            onClose={() => {
+              setShowDeleteChatNodeModal(false);
+              setChatNodeToDelete(null);
+            }}
+            onConfirm={async () => {
+              if (chatNodeToDelete) {
+                await performNodeDeletion(chatNodeToDelete);
+              }
+              setShowDeleteChatNodeModal(false);
+              setChatNodeToDelete(null);
+            }}
+            title={t('canvas.deleteChatNode')}
+            message={t('canvas.deleteChatNodeMessage')}
+            confirmText={t('canvas.delete')}
+            cancelText={t('canvas.cancel')}
+            variant="danger"
+          />
+
+          {/* Export Modal */}
+          <ExportModal
+            isOpen={!!exportPanel}
+            onClose={() => {
+              setExportPanel(null);
+              setExportCanvas(null);
+            }}
+            canvasRef={exportCanvasRef}
+            filenamePrefix={exportPanel?.nodeName || 'canvas-node'}
+          />
+
+          {/* JSON Import — hidden file input */}
+          <Input
+            ref={importJsonInputRef}
+            type="file"
+            accept=".json"
+            style={{ display: 'none' }}
+            onChange={handleImportFileChange}
+          />
+
+          {/* Workflow Modals */}
+          <SaveWorkflowDialog
+            isOpen={showSaveWorkflow}
+            onClose={() => setShowSaveWorkflow(false)}
+            onSave={handleSaveWorkflow}
+            nodes={nodes}
+            edges={edges}
+            t={t}
+          />
+
+          <StorageLimitModal
+            isOpen={storageLimitModal.isOpen}
+            onClose={() => setStorageLimitModal({ ...storageLimitModal, isOpen: false })}
+            usedMB={storageLimitModal.usedMB}
+            limitMB={storageLimitModal.limitMB}
+          />
+
+          <MultiExportModal
+            isOpen={showMultiExportModal}
+            onClose={() => setShowMultiExportModal(false)}
+            nodes={nodes}
+            projectName={projectName}
+          />
         </div>
 
-        {/* Bottom Toolbar */}
-        <CanvasBottomToolbar
-          activeTool={activeTool}
-          onToolChange={handleToolChange}
-          onToggleDrawing={() => {
-            drawing.setIsDrawingMode(!drawing.drawingState.isDrawingMode);
-            if (!drawing.drawingState.isDrawingMode) {
-              setActiveTool('draw');
-            } else {
-              setActiveTool('select');
-            }
-          }}
-          isDrawingMode={drawing.drawingState.isDrawingMode}
-          drawingType={drawing.drawingState.drawingType}
-          onDrawingTypeChange={handleDrawingTypeChange}
-          strokeColor={drawing.drawingState.strokeColor}
-          onColorChange={handleColorChange}
-          onShapeTypeChange={handleShapeTypeChange}
-          shapeType={drawing.drawingState.shapeType}
-          fontFamily={drawing.drawingState.fontFamily}
-          onFontFamilyChange={(fontFamily) => {
-            drawing.setFontFamily(fontFamily);
-          }}
-          onToggleToolbar={() => setIsToolbarCollapsed(!isToolbarCollapsed)}
-          isToolbarCollapsed={isToolbarCollapsed}
-          backgroundColor={backgroundColor}
-        />
-
-        {/* Full Screen Viewer */}
-        {selectedMockup && getImageUrl(selectedMockup) && (
-          <FullScreenViewer
-            base64Image={selectedMockup.imageBase64 || undefined}
-            imageUrl={selectedMockup.imageUrl || undefined}
-            isLoading={false}
-            onClose={handleCloseViewer}
-            onOpenInEditor={(imageBase64: string) => {
-              navigate(`/editor?image=${encodeURIComponent(imageBase64)}`);
+        {/* Branding Project Selection Modal */}
+        {projectModalNodeId && (
+          <BrandingProjectSelectModal
+            isOpen={showProjectModal}
+            onClose={() => {
+              setShowProjectModal(false);
+              setProjectModalNodeId(null);
             }}
-            mockup={selectedMockup}
-            onDelete={
-              isAuthenticated && selectedMockup._id
-                ? () => handleDelete(selectedMockup._id)
-                : undefined
-            }
-            isDeleting={false}
-            isAuthenticated={isAuthenticated === true}
-          />
-        )}
+            onSelectProject={async (projectId: string) => {
+              if (projectModalNodeId) {
+                const node = nodes.find((n) => n.id === projectModalNodeId);
+                if (node && node.type === 'strategy') {
+                  try {
+                    const { brandingApi } = await import('../services/brandingApi');
+                    const project = await brandingApi.getById(projectId);
 
-        {/* Image Fullscreen Modal */}
-        {imageFullscreenModal && (
-          <ImageFullscreenModal
-            imageUrl={imageFullscreenModal.imageUrl}
-            imageBase64={imageFullscreenModal.imageBase64}
-            onClose={() => setImageFullscreenModal(null)}
-            title={imageFullscreenModal.title}
-            sliders={imageFullscreenModal.sliders}
-          />
-        )}
-
-        {/* Context Menu */}
-        {contextMenu && (
-          <ContextMenu
-            x={contextMenu.x}
-            y={contextMenu.y}
-            sourceNodeId={contextMenu.sourceNodeId}
-            nodes={nodes}
-            onClose={() => setContextMenu(null)}
-            onExport={handleExport}
-            onAddImage={gated(() => handleAddNode(addImageNode))}
-            onAddText={gated(() => handleAddNode(addTextNode))}
-            onAddMerge={gated(() => handleAddNode(addMergeNode))}
-            onAddPrompt={() => handleAddNode(addPromptNode, { targetHandle: 'input-1' })}
-            onAddVideo={gated(() => handleAddNode(addVideoNode, { targetHandle: 'input-image' }))}
-            onAddBrand={gated(() => handleAddNode(addBrandNode))}
-            onAddUpscale={gated(() => handleAddNode(addUpscaleNode))}
-            onAddUpscaleBicubic={() => handleAddNode(addUpscaleBicubicNode)}
-            onAddMockup={gated(() => handleAddNode(addMockupNode))}
-            onAddAngle={gated(() => handleAddNode(addAngleNode))}
-            onAddTexture={gated(() => handleAddNode(addTextureNode))}
-            onAddAmbience={gated(() => handleAddNode(addAmbienceNode))}
-            onAddLuminance={gated(() => handleAddNode(addLuminanceNode))}
-            onAddShader={() => handleAddNode(addShaderNode)}
-            onAddTextureFilter={gated(() => handleAddNode(addTextureFilterNode))}
-            onAddStudio3D={gated(() => handleAddNode(addStudio3DNode))}
-            onAddColorExtractor={() =>
-              handleAddNode(addColorExtractorNode, { targetHandle: 'image-input' })
-            }
-            onAddBrandKit={gated(() => handleAddNode((pos) => addBrandKitNodes(pos)[0]))}
-            onAddPDF={gated(() => handleAddNode(addPDFNode))}
-            onAddVideoInput={gated(() => handleAddNode(addVideoInputNode))}
-            onAddStrategy={gated(() => handleAddNode(addStrategyNode))}
-            onAddBrandCore={gated(() => handleAddNode(addBrandCoreNode))}
-            onAddBrandBatch={() => handleAddNode(addBrandBatchNode)}
-            onAddChat={gated(() => handleAddNode(addChatNode))}
-            onAddNodeBuilder={gated(() => handleAddNode(addNodeBuilderNode))}
-            experimentalMode={experimentalMode}
-            onPaste={handlePaste}
-            onToggleUI={() => canvasHeader.setShowControls(!canvasHeader.showControls)}
-          />
-        )}
-
-        {/* Edge Context Menu */}
-        {edgeContextMenu && (
-          <EdgeContextMenu
-            x={edgeContextMenu.x}
-            y={edgeContextMenu.y}
-            onClose={() => setEdgeContextMenu(null)}
-            onRemove={() => handleRemoveEdge(edgeContextMenu.edgeId)}
-          />
-        )}
-
-        {/* Image Context Menu */}
-        {imageContextMenu &&
-          (() => {
-            const node = nodes.find((n) => n.id === imageContextMenu.nodeId);
-            if (!node) return null;
-
-            const media = getMediaFromNodeForCopy(node);
-            if (!media) return null;
-
-            const imageUrl = media.mediaUrl;
-            const isLiked =
-              (node.data as any).isLiked || (node.data as any).mockup?.isLiked || false;
-
-            const isOutputNode = node.type === 'output';
-
-            const onLike = isOutputNode ? handleOutputLike : handleImageLike;
-            const onDownload = handleDownload;
-            const onExport = handleImageExport;
-            const onFullscreen = handleFullscreen;
-            const onCopy = handleCopy;
-            const onCopyPNG = handleCopyPNG;
-            const onEditWithPrompt = handleEditWithPrompt;
-            const onDelete = handleImageNodeDelete;
-            const onDuplicate = () => handleDuplicate(imageContextMenu.nodeId);
-            const onDescribe = isOutputNode ? undefined : handleImageDescribe;
-
-            return (
-              <ImageContextMenu
-                x={imageContextMenu.x}
-                y={imageContextMenu.y}
-                onClose={() => setImageContextMenu(null)}
-                onLike={onLike}
-                onDownload={onDownload}
-                onExport={onExport}
-                onFullscreen={onFullscreen}
-                onCopy={onCopy}
-                onCopyPNG={onCopyPNG}
-                onDescribe={onDescribe}
-                onEditWithPrompt={onEditWithPrompt}
-                onDelete={onDelete}
-                onDuplicate={onDuplicate}
-                imageUrl={imageUrl}
-                isLiked={isLiked}
-              />
-            );
-          })()}
-
-        {/* Node Context Menu */}
-        {nodeContextMenu && (
-          <NodeContextMenu
-            x={nodeContextMenu.x}
-            y={nodeContextMenu.y}
-            onClose={() => setNodeContextMenu(null)}
-            onDuplicate={handleNodeDuplicate}
-            onDelete={() => nodeContextMenu?.nodeId && handleDeleteNodeById(nodeContextMenu.nodeId)}
-          />
-        )}
-
-        {/* Migration Modal */}
-        <ConfirmationModal
-          isOpen={showMigrationModal}
-          onClose={handleMigrationDiscard}
-          onConfirm={handleMigrationSave}
-          title={t('canvas.saveCanvasProject')}
-          message={t('canvas.unsavedCanvasProject')}
-          confirmText={t('canvas.saveProject')}
-          cancelText={t('canvas.discard')}
-          variant="info"
-        />
-
-        {/* Delete ChatNode Confirmation Modal */}
-        <ConfirmationModal
-          isOpen={showDeleteChatNodeModal}
-          onClose={() => {
-            setShowDeleteChatNodeModal(false);
-            setChatNodeToDelete(null);
-          }}
-          onConfirm={async () => {
-            if (chatNodeToDelete) {
-              await performNodeDeletion(chatNodeToDelete);
-            }
-            setShowDeleteChatNodeModal(false);
-            setChatNodeToDelete(null);
-          }}
-          title={t('canvas.deleteChatNode')}
-          message={t('canvas.deleteChatNodeMessage')}
-          confirmText={t('canvas.delete')}
-          cancelText={t('canvas.cancel')}
-          variant="danger"
-        />
-
-        {/* Export Modal */}
-        <ExportModal
-          isOpen={!!exportPanel}
-          onClose={() => {
-            setExportPanel(null);
-            setExportCanvas(null);
-          }}
-          canvasRef={exportCanvasRef}
-          filenamePrefix={exportPanel?.nodeName || 'canvas-node'}
-        />
-
-        {/* JSON Import — hidden file input */}
-        <Input
-          ref={importJsonInputRef}
-          type="file"
-          accept=".json"
-          style={{ display: 'none' }}
-          onChange={handleImportFileChange}
-        />
-
-        {/* Workflow Modals */}
-        <SaveWorkflowDialog
-          isOpen={showSaveWorkflow}
-          onClose={() => setShowSaveWorkflow(false)}
-          onSave={handleSaveWorkflow}
-          nodes={nodes}
-          edges={edges}
-          t={t}
-        />
-
-        <StorageLimitModal
-          isOpen={storageLimitModal.isOpen}
-          onClose={() => setStorageLimitModal({ ...storageLimitModal, isOpen: false })}
-          usedMB={storageLimitModal.usedMB}
-          limitMB={storageLimitModal.limitMB}
-        />
-
-        <MultiExportModal
-          isOpen={showMultiExportModal}
-          onClose={() => setShowMultiExportModal(false)}
-          nodes={nodes}
-          projectName={projectName}
-        />
-      </div>
-
-      {/* Branding Project Selection Modal */}
-      {projectModalNodeId && (
-        <BrandingProjectSelectModal
-          isOpen={showProjectModal}
-          onClose={() => {
-            setShowProjectModal(false);
-            setProjectModalNodeId(null);
-          }}
-          onSelectProject={async (projectId: string) => {
-            if (projectModalNodeId) {
-              const node = nodes.find((n) => n.id === projectModalNodeId);
-              if (node && node.type === 'strategy') {
-                const strategyData = node.data as StrategyNodeData;
-                try {
-                  const { brandingApi } = await import('../services/brandingApi');
-                  const project = await brandingApi.getById(projectId);
-
-                  const convertedStrategyData: any = {};
-                  if (
-                    typeof project.data.marketResearch === 'string' &&
-                    project.data.marketResearch.trim()
-                  ) {
-                    convertedStrategyData.marketResearch = project.data.marketResearch;
-                  } else if (
-                    typeof project.data.marketResearch === 'object' &&
-                    project.data.marketResearch !== null
-                  ) {
-                    convertedStrategyData.marketResearch = project.data.marketResearch;
-                  } else if (
-                    project.data.mercadoNicho ||
-                    project.data.publicoAlvo ||
-                    project.data.posicionamento ||
-                    project.data.insights
-                  ) {
-                    convertedStrategyData.marketResearch = {
-                      mercadoNicho: project.data.mercadoNicho || '',
-                      publicoAlvo: project.data.publicoAlvo || '',
-                      posicionamento: project.data.posicionamento || '',
-                      insights: project.data.insights || '',
-                    };
-                  }
-
-                  if (project.data.persona) {
-                    if (typeof project.data.persona === 'object' && project.data.persona !== null) {
-                      convertedStrategyData.persona = project.data.persona;
-                    }
-                  }
-
-                  if (project.data.archetypes) {
+                    const convertedStrategyData: any = {};
                     if (
-                      typeof project.data.archetypes === 'object' &&
-                      project.data.archetypes !== null
+                      typeof project.data.marketResearch === 'string' &&
+                      project.data.marketResearch.trim()
                     ) {
-                      convertedStrategyData.archetypes = project.data.archetypes;
+                      convertedStrategyData.marketResearch = project.data.marketResearch;
+                    } else if (
+                      typeof project.data.marketResearch === 'object' &&
+                      project.data.marketResearch !== null
+                    ) {
+                      convertedStrategyData.marketResearch = project.data.marketResearch;
+                    } else if (
+                      project.data.mercadoNicho ||
+                      project.data.publicoAlvo ||
+                      project.data.posicionamento ||
+                      project.data.insights
+                    ) {
+                      convertedStrategyData.marketResearch = {
+                        mercadoNicho: project.data.mercadoNicho || '',
+                        publicoAlvo: project.data.publicoAlvo || '',
+                        posicionamento: project.data.posicionamento || '',
+                        insights: project.data.insights || '',
+                      };
                     }
-                  }
 
-                  const arraySections = [
-                    'competitors',
-                    'references',
-                    'colorPalettes',
-                    'visualElements',
-                    'mockupIdeas',
-                  ] as const;
-                  arraySections.forEach((key) => {
-                    if (project.data[key] !== undefined && project.data[key] !== null) {
-                      if (Array.isArray(project.data[key]) && project.data[key].length > 0) {
-                        convertedStrategyData[key] = project.data[key];
+                    if (project.data.persona) {
+                      if (
+                        typeof project.data.persona === 'object' &&
+                        project.data.persona !== null
+                      ) {
+                        convertedStrategyData.persona = project.data.persona;
                       }
                     }
-                  });
 
-                  const objectSections = ['swot', 'moodboard'] as const;
-                  objectSections.forEach((key) => {
-                    if (project.data[key] !== undefined && project.data[key] !== null) {
-                      if (typeof project.data[key] === 'object') {
-                        convertedStrategyData[key] = project.data[key];
+                    if (project.data.archetypes) {
+                      if (
+                        typeof project.data.archetypes === 'object' &&
+                        project.data.archetypes !== null
+                      ) {
+                        convertedStrategyData.archetypes = project.data.archetypes;
                       }
                     }
-                  });
 
-                  if (strategyData.onUpdateData) {
-                    strategyData.onUpdateData(projectModalNodeId, {
+                    const arraySections = [
+                      'competitors',
+                      'references',
+                      'colorPalettes',
+                      'visualElements',
+                      'mockupIdeas',
+                    ] as const;
+                    arraySections.forEach((key) => {
+                      if (project.data[key] !== undefined && project.data[key] !== null) {
+                        if (Array.isArray(project.data[key]) && project.data[key].length > 0) {
+                          convertedStrategyData[key] = project.data[key];
+                        }
+                      }
+                    });
+
+                    const objectSections = ['swot', 'moodboard'] as const;
+                    objectSections.forEach((key) => {
+                      if (project.data[key] !== undefined && project.data[key] !== null) {
+                        if (typeof project.data[key] === 'object') {
+                          convertedStrategyData[key] = project.data[key];
+                        }
+                      }
+                    });
+
+                    strategyHandlers.handleStrategyNodeDataUpdate(projectModalNodeId, {
                       prompt: project.prompt || '',
                       name: project.name || '',
                       strategyData: convertedStrategyData,
                       projectId: project._id || (project as any).id,
                     });
-                  }
 
-                  toast.success(t('canvas.projectLoadedSuccessfully'));
-                } catch (error: any) {
-                  toast.error(error?.message || t('canvas.failedToLoadProject'), {
-                    duration: 3000,
-                  });
+                    toast.success(t('canvas.projectLoadedSuccessfully'));
+                  } catch (error: any) {
+                    toast.error(error?.message || t('canvas.failedToLoadProject'), {
+                      duration: 3000,
+                    });
+                  }
                 }
               }
-            }
-            setShowProjectModal(false);
-            setProjectModalNodeId(null);
-          }}
-          onCreateNew={() => {
-            if (projectModalNodeId) {
-              setNodes((nds) => {
-                return nds.map((n) => {
-                  if (n.id === projectModalNodeId && n.type === 'strategy') {
-                    const strategyData = n.data as StrategyNodeData;
-                    if (strategyData.onUpdateData) {
-                      setTimeout(() => {
-                        strategyData.onUpdateData?.(projectModalNodeId, {
+              setShowProjectModal(false);
+              setProjectModalNodeId(null);
+            }}
+            onCreateNew={() => {
+              if (projectModalNodeId) {
+                setNodes((nds) => {
+                  return nds.map((n) => {
+                    if (n.id === projectModalNodeId && n.type === 'strategy') {
+                      const strategyData = n.data as StrategyNodeData;
+                      return {
+                        ...n,
+                        data: {
+                          ...strategyData,
                           prompt: '',
                           strategyData: undefined,
                           projectId: undefined,
-                        });
-                      }, 0);
+                        } as StrategyNodeData,
+                      };
                     }
-                    return {
-                      ...n,
-                      data: {
-                        ...strategyData,
-                        prompt: '',
-                        strategyData: undefined,
-                        projectId: undefined,
-                      } as StrategyNodeData,
-                    };
-                  }
-                  return n;
+                    return n;
+                  });
                 });
-              });
-            }
-            setShowProjectModal(false);
-            setProjectModalNodeId(null);
-          }}
-        />
-      )}
+              }
+              setShowProjectModal(false);
+              setProjectModalNodeId(null);
+            }}
+          />
+        )}
 
-      {/* Auth Modal - shown when user is not authenticated, overlaid on canvas */}
-      {showAuthModal && (
-        <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center">
-          <AuthModal
-            isOpen={showAuthModal}
-            onClose={() => {
-              navigate('/canvas');
-            }}
-            onSuccess={() => {
-              setShowAuthModal(false);
-            }}
-            isSignUp={false}
+        {/* Auth Modal - shown when user is not authenticated, overlaid on canvas */}
+        {showAuthModal && (
+          <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center">
+            <AuthModal
+              isOpen={showAuthModal}
+              onClose={() => {
+                navigate('/canvas');
+              }}
+              onSuccess={() => {
+                setShowAuthModal(false);
+              }}
+              isSignUp={false}
+            />
+          </div>
+        )}
+
+        {/* Universal Side Panel */}
+        <UniversalSidePanel
+          selectedNodes={(() => {
+            const selected = nodes.filter((n) => n.selected);
+            // The node the user explicitly opened stays in the panel.
+            const pinned = openChatNodeId ? nodes.find((n) => n.id === openChatNodeId) : undefined;
+            if (pinned && !selected.find((n) => n.id === pinned.id)) {
+              return [pinned, ...selected];
+            }
+            return selected;
+          })()}
+          isOpen={isUniversalPanelOpen}
+          activeSidePanel={canvasHeader.activeSidePanel}
+          onImportCommunityPreset={handleImportCommunityPreset}
+          onClose={() => {
+            setIsUniversalPanelOpen(false);
+            setOpenChatNodeId(null);
+            canvasHeader.setActiveSidePanel(null);
+            setExportPanel(null);
+          }}
+          onUpdateNode={updateNodeData}
+          backgroundColor={backgroundColor}
+        />
+
+        {/* Director Side Panel */}
+        {openDirectorNodeId &&
+          (() => {
+            const directorNode = nodes.find(
+              (n) => n.id === openDirectorNodeId && n.type === 'director'
+            );
+            if (!directorNode) return null;
+            const directorData = directorNode.data as DirectorNodeData;
+            return (
+              <DirectorSidePanel
+                isOpen={true}
+                onClose={() => setOpenDirectorNodeId(null)}
+                nodeData={directorData}
+                nodeId={openDirectorNodeId}
+                onAnalyze={() => handleDirectorAnalyze(openDirectorNodeId)}
+                onGeneratePrompt={() => handleDirectorGeneratePrompt(openDirectorNodeId)}
+                onUpdateData={handleDirectorNodeDataUpdate}
+              />
+            );
+          })()}
+
+        {/* Save Prompt Modal */}
+        <SavePromptModal
+          isOpen={savePromptModalState.isOpen}
+          onClose={() => setSavePromptModalState((prev) => ({ ...prev, isOpen: false }))}
+          prompt={savePromptModalState.prompt}
+          initialData={savePromptModalState.initialData}
+        />
+
+        {/* Pipeline Inbox — floating above the toolbar (z-50 so its dropdown
+          opens over the toolbar, which sits right below at top-[105px]) */}
+        <div className="fixed left-4 top-[65px] z-50">
+          <PipelineInbox onUseAsset={handlePipelineAsset} />
+        </div>
+
+        {/* Canvas Toolbar - Always visible, independent from ShaderControlsSidebar */}
+        <div className="fixed left-4 top-[105px] z-40">
+          <CanvasToolbar
+            items={railItems}
+            onAdd={addFromRail}
+            onOpenPalette={openPaletteAtCenter}
+            isCollapsed={isToolbarCollapsed}
+            backgroundColor={backgroundColor}
           />
         </div>
-      )}
-
-      {/* Universal Side Panel */}
-      <UniversalSidePanel
-        selectedNodes={(() => {
-          const selected = nodes.filter((n) => n.selected);
-          const chatNode = nodes.find((n) => n.type === 'chat');
-          if (chatNode && !selected.find((n) => n.id === chatNode.id)) {
-            return [chatNode, ...selected];
-          }
-          return selected;
-        })()}
-        isOpen={isUniversalPanelOpen}
-        activeSidePanel={canvasHeader.activeSidePanel}
-        onImportCommunityPreset={canvasHeader.onImportCommunityPreset}
-        onClose={() => {
-          setIsUniversalPanelOpen(false);
-          canvasHeader.setActiveSidePanel(null);
-          setExportPanel(null);
-        }}
-        onUpdateNode={updateNodeData}
-        backgroundColor={backgroundColor}
-      />
-
-      {/* Director Side Panel */}
-      {openDirectorNodeId &&
-        (() => {
-          const directorNode = nodes.find(
-            (n) => n.id === openDirectorNodeId && n.type === 'director'
-          );
-          if (!directorNode) return null;
-          const directorData = directorNode.data as DirectorNodeData;
-          return (
-            <DirectorSidePanel
-              isOpen={true}
-              onClose={() => setOpenDirectorNodeId(null)}
-              nodeData={directorData}
-              nodeId={openDirectorNodeId}
-              onAnalyze={() => handleDirectorAnalyze(openDirectorNodeId)}
-              onGeneratePrompt={() => handleDirectorGeneratePrompt(openDirectorNodeId)}
-              onUpdateData={handleDirectorNodeDataUpdate}
-            />
-          );
-        })()}
-
-      {/* Save Prompt Modal */}
-      <SavePromptModal
-        isOpen={savePromptModalState.isOpen}
-        onClose={() => setSavePromptModalState((prev) => ({ ...prev, isOpen: false }))}
-        prompt={savePromptModalState.prompt}
-        initialData={savePromptModalState.initialData}
-      />
-
-      {/* Pipeline Inbox — floating, top-right of toolbar */}
-      <div className="fixed left-4 top-[65px] z-40 mb-2">
-        <PipelineInbox onUseAsset={handlePipelineAsset} />
-      </div>
-
-      {/* Canvas Toolbar - Always visible, independent from ShaderControlsSidebar */}
-      <div className="fixed left-4 top-[105px] z-40">
-        <CanvasToolbar
-          variant="stacked"
-          position="left"
-          selectedNodesCount={nodes.filter((n) => n.selected).length}
-          experimentalMode={experimentalMode}
-          onAddMerge={gated(toolbarActions.onAddMerge)}
-          onAddUpscale={gated(toolbarActions.onAddUpscale)}
-          onAddMockup={gated(toolbarActions.onAddMockup)}
-          onAddAngle={gated(toolbarActions.onAddAngle)}
-          onAddTexture={gated(toolbarActions.onAddTexture)}
-          onAddAmbience={gated(toolbarActions.onAddAmbience)}
-          onAddLuminance={gated(toolbarActions.onAddLuminance)}
-          onAddBrandKit={gated(toolbarActions.onAddBrandKit)}
-          onAddPDF={gated(toolbarActions.onAddPDF)}
-          onAddStrategy={gated(toolbarActions.onAddStrategy)}
-          onAddBrandCore={gated(toolbarActions.onAddBrandCore)}
-          onAddChat={gated(toolbarActions.onAddChat)}
-          onAddNodeBuilder={gated(() => handleAddNode(addNodeBuilderNode))}
-          onAddPrompt={toolbarActions.onAddPrompt}
-          onAddColorExtractor={toolbarActions.onAddColorExtractor}
-          onAddShader={toolbarActions.onAddShader}
-          onAddTextureFilter={gated(toolbarActions.onAddTextureFilter)}
-          onAddStudio3D={gated(toolbarActions.onAddStudio3D)}
-          onAddBrandBatch={() => handleAddNode(addBrandBatchNode)}
-          onAddDirector={gated(toolbarActions.onAddDirector)}
-          onToggleDrawing={() => {
-            drawing.setIsDrawingMode(!drawing.drawingState.isDrawingMode);
-          }}
-          isDrawingMode={drawing.drawingState.isDrawingMode}
-          isCollapsed={isToolbarCollapsed}
-          onCollapseChange={setIsToolbarCollapsed}
-          backgroundColor={backgroundColor}
-          onToggleToolbar={() => setIsToolbarCollapsed(!isToolbarCollapsed)}
-        />
-      </div>
-    </PageShell>
+      </PageShell>
+    </CanvasActionsProvider>
   );
 };
 

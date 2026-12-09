@@ -176,11 +176,11 @@ export const MediaKitGallery: React.FC<MediaKitGalleryProps> = ({
     const item = isLogo ? logos.find((l) => l.id === id) : media.find((m) => m.id === id);
     if (!item) return;
 
-    const newLabel = window.prompt('Enter new name for asset:', item.label || '');
+    const newLabel = window.prompt(t('mockup.mediaKit.renamePrompt'), item.label || '');
     if (newLabel !== null && newLabel.trim() !== '' && newLabel !== item.label) {
       handleRename(id, isLogo, newLabel.trim());
     }
-  }, [selectedIds, logos, media, readOnly]);
+  }, [selectedIds, logos, media, readOnly, t]);
 
   const handleRename = useCallback(
     async (id: string, isLogo: boolean, newLabel: string) => {
@@ -195,12 +195,12 @@ export const MediaKitGallery: React.FC<MediaKitGalleryProps> = ({
           onMediaChange(newMedia);
         }
         setSelectedIds(new Set());
-        toast.success('Asset renamed successfully');
+        toast.success(t('mockup.mediaKit.renamed'));
       } catch (error) {
-        toast.error('Failed to rename asset');
+        toast.error(t('mockup.mediaKit.renameFailed'));
       }
     },
-    [guidelineId, logos, media, onLogosChange, onMediaChange]
+    [guidelineId, logos, media, onLogosChange, onMediaChange, t]
   );
 
   const handleCategoryChange = useCallback(
@@ -210,10 +210,10 @@ export const MediaKitGallery: React.FC<MediaKitGalleryProps> = ({
       try {
         await brandGuidelineApi.update(guidelineId, { media: newMedia });
       } catch {
-        toast.error('Failed to update category');
+        toast.error(t('mockup.mediaKit.categoryFailed'));
       }
     },
-    [guidelineId, media, onMediaChange]
+    [guidelineId, media, onMediaChange, t]
   );
 
   const fileToBase64 = (file: File): Promise<string> => {
@@ -518,7 +518,7 @@ export const MediaKitGallery: React.FC<MediaKitGalleryProps> = ({
                             backgroundPosition: 'right 2px center',
                           }}
                         >
-                          <option value="">Tag</option>
+                          <option value="">{t('mockup.mediaKit.tag')}</option>
                           {MEDIA_CATEGORIES.map((c) => (
                             <option key={c.value} value={c.value}>
                               {c.label}

@@ -1,29 +1,31 @@
 import React, { useState, useEffect, memo, useRef, useCallback, useMemo } from 'react';
-import { Position, type NodeProps, useReactFlow, NodeResizer, useNodes } from '@xyflow/react';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
+import { Position, type NodeProps, useReactFlow } from '@xyflow/react';
 import {
   Clapperboard,
   Video as VideoIcon,
   Settings,
   ChevronRight,
-  Diamond,
   Volume2,
+  Copy,
+  Trash2,
 } from '@/lib/ui/icons';
 import { SeedControl } from './shared/SeedControl';
 import type { VideoNodeData, GenerateVideoParams } from '@/types/reactFlow';
 import { GenerationMode, type Resolution, type AspectRatio } from '@/types/types';
 import { cn } from '@/lib/utils';
-import { NodeContainer } from './shared/NodeContainer';
-import { NodeHeader } from './shared/node-header';
+import { NodeShell, type NodeMenuItem } from './shared/NodeShell';
+import { RunButton } from './shared/RunButton';
+import { PromptField } from './shared/PromptField';
+import { NodeSlider } from '@/components/ui/NodeSlider';
 import { NodeLabel } from './shared/node-label';
 import { Select } from '@/components/ui/select';
 import { LabeledHandle } from './shared/LabeledHandle';
-import { PromptInput } from '../PromptInput';
 import { AspectRatioSelector } from './shared/AspectRatioSelector';
 import { ResolutionSelector } from './shared/ResolutionSelector';
 import { useTranslation } from '@/hooks/useTranslation';
 import { Switch } from '@/components/ui/switch';
 import { ConnectedImagesDisplay } from './ConnectedImagesDisplay';
-import { GlitchLoader } from '@/components/ui/GlitchLoader';
 import { useNodeDataUpdater } from '@/hooks/canvas/useNodeDataUpdater';
 import { useNodeResize } from '@/hooks/canvas/useNodeResize';
 import { NodeButton } from './shared/node-button';
@@ -31,7 +33,6 @@ import { Input } from '@/components/ui/input';
 import { useBrandKit } from '@/contexts/BrandKitContext';
 import { toast } from 'sonner';
 import { useOutputDefaults } from '@/hooks/canvas/useOutputDefaults';
-import { Tooltip } from '@/components/ui/Tooltip';
 import { NodeMediaDisplay } from './shared/NodeMediaDisplay';
 import {
   VIDEO_MODEL_LIST,
@@ -81,10 +82,10 @@ const ALL_MODE_OPTIONS = [
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const VideoNode = memo(
-  ({ data, selected, id, dragging }: NodeProps<any>) => {
+  ({ data, selected, id, dragging, width }: NodeProps<any>) => {
+    const actions = useCanvasActions();
     const { t, tOr } = useTranslation();
-    const nodes = useNodes();
-    const { setNodes } = useReactFlow();
+    const { setNodes, getNode } = useReactFlow();
     const nodeData = data as VideoNodeData;
     const { handleResize: handleResizeWithDebounce, fitToContent } = useNodeResize();
     const [showOlderVideoModels, setShowOlderVideoModels] = useState(false);
@@ -118,7 +119,17 @@ export const VideoNode = memo(
     const [model, setModel] = useState<string>(
       nodeData.model || outputDefaults.model || DEFAULT_MODEL
     );
-    const [mode, setMode] = useState<GenerationMode>(nodeData.mode || GenerationMode.TEXT_TO_VIDEO);
+    // Saved nodes without `mode` still carry their inputs: infer the mode from them so the
+    // matching input handles render and their edges reconnect (data shape unchanged).
+    const [mode, setMode] = useState<GenerationMode>(() => {
+      if (nodeData.mode) return nodeData.mode;
+      const d = nodeData as VideoNodeData & { connectedImage?: string };
+      if (d.connectedImage3 || d.connectedImage4) return GenerationMode.REFERENCES;
+      if (d.connectedImage2) return GenerationMode.FRAMES_TO_VIDEO;
+      if (d.connectedVideo) return GenerationMode.EXTEND_VIDEO;
+      if (d.connectedImage1 || d.connectedImage) return GenerationMode.IMAGE_TO_VIDEO;
+      return GenerationMode.TEXT_TO_VIDEO;
+    });
     const [aspectRatio, setAspectRatio] = useState<AspectRatio>(
       nodeData.aspectRatio || outputDefaults.aspectRatio || DEFAULT_ASPECT_RATIO
     );
@@ -225,11 +236,11 @@ export const VideoNode = memo(
     ]);
 
     const { debouncedUpdate: debouncedUpdateData, immediateUpdate: updateData } =
-      useNodeDataUpdater<VideoNodeData>(nodeData.onUpdateData, id);
+      useNodeDataUpdater<VideoNodeData>(actions.video.updateData, id);
 
     // Handle generation
     const handleGenerate = useCallback(async () => {
-      if (!nodeData.onGenerate) return;
+      if (!actions.video.generate) return;
 
       // Validate required inputs based on mode
       if (mode === GenerationMode.FRAMES_TO_VIDEO && !nodeData.connectedImage1) {
@@ -282,7 +293,7 @@ export const VideoNode = memo(
             : undefined,
       };
 
-      await nodeData.onGenerate(params);
+      await actions.video.generate(params);
     }, [
       nodeData,
       id,
@@ -314,9 +325,9 @@ export const VideoNode = memo(
     // Resize handlers
     const handleResize = useCallback(
       (_: any, params: { width: number }) => {
-        handleResizeWithDebounce(id, params.width, 'auto', nodeData.onResize);
+        handleResizeWithDebounce(id, params.width, 'auto');
       },
-      [id, nodeData.onResize, handleResizeWithDebounce]
+      [id, handleResizeWithDebounce]
     );
 
     const handleFitToContent = useCallback(() => {
@@ -334,15 +345,15 @@ export const VideoNode = memo(
           targetHeight = targetHeight * ratio;
         }
 
-        fitToContent(id, Math.round(targetWidth), Math.round(targetHeight), nodeData.onResize);
+        fitToContent(id, Math.round(targetWidth), Math.round(targetHeight));
       }
-    }, [id, nodeData.imageWidth, nodeData.imageHeight, nodeData.onResize, fitToContent]);
+    }, [id, nodeData.imageWidth, nodeData.imageHeight, fitToContent]);
 
     // Brand Media Library handlers
     const handleAddToBoard = useCallback(
       (url: string, type: 'image' | 'logo') => {
         const newNodeId = `image-${Date.now()}`;
-        const currentNode = nodes.find((n) => n.id === id);
+        const currentNode = getNode(id);
         const x = currentNode ? currentNode.position.x + 450 : 0;
         const y = currentNode ? currentNode.position.y : 0;
 
@@ -361,15 +372,15 @@ export const VideoNode = memo(
                 brandingTags: [],
                 aspectRatio: '1:1',
               },
-              label: type === 'logo' ? 'Brand Logo' : 'Brand Asset',
-              onUpdateData: nodeData.onUpdateData,
-              onDelete: nodeData.onDelete,
-              onResize: nodeData.onResize,
+              label:
+                type === 'logo'
+                  ? t('canvasNodes.shared.brandLogoLabel')
+                  : t('canvasNodes.shared.brandAssetLabel'),
             } as any,
           })
         );
       },
-      [id, nodes, setNodes, nodeData]
+      [id, getNode, setNodes, nodeData, t]
     );
 
     const handleSelectAsset = useCallback(
@@ -423,26 +434,68 @@ export const VideoNode = memo(
     const isGenerateDisabled =
       isLoading || (!prompt && !connectedText && !nodeData.connectedImage1);
 
+    const generateDisabledReason =
+      !prompt && !connectedText && !nodeData.connectedImage1
+        ? t('canvasNodes.videoNode.needsPromptOrImage')
+        : undefined;
+
+    const menu: NodeMenuItem[] = [
+      ...(actions.node.duplicate
+        ? [
+            {
+              label: t('canvasNodes.shared.duplicate'),
+              icon: Copy,
+              onSelect: () => actions.node.duplicate(id),
+            },
+          ]
+        : []),
+      ...(actions.node.remove
+        ? [
+            {
+              label: t('canvasNodes.shared.delete'),
+              icon: Trash2,
+              destructive: true,
+              separated: true,
+              onSelect: () => actions.node.remove(id),
+            },
+          ]
+        : []),
+    ];
+
     return (
-      <NodeContainer
+      <NodeShell
+        type="video"
         containerRef={containerRef}
         selected={selected}
         dragging={dragging}
+        width={width}
+        icon={Clapperboard}
+        title={modelCaps?.label ?? t('canvasNodes.videoNode.title')}
         onFitToContent={handleFitToContent}
-        className="min-w-[320px]"
-      >
-        {/* Resizer */}
-        {selected && !dragging && (
-          <NodeResizer
-            color="var(--brand-cyan)"
-            isVisible={selected}
-            minWidth={320}
-            minHeight={300}
-            keepAspectRatio={true}
-            onResize={handleResize}
+        resizer={{ keepAspectRatio: true, onResize: handleResize }}
+        isBrandActive={isBrandActive}
+        onToggleBrand={(active) => {
+          setIsBrandActive(active);
+          updateData({ isBrandActive: active } as any);
+        }}
+        onOpenMediaLibrary={() =>
+          openLibrary({ onSelectAsset: handleSelectAsset, onAddToBoard: handleAddToBoard })
+        }
+        menu={menu}
+        footer={
+          <RunButton
+            label={t('canvasNodes.videoNode.generateVideo')}
+            loadingLabel={t('canvasNodes.videoNode.generating')}
+            icon={VideoIcon}
+            isLoading={isLoading}
+            disabled={isGenerateDisabled}
+            disabledReason={generateDisabledReason}
+            credits={creditsRequired}
+            hint={`${t('canvasNodes.promptNode.creditsRequired')} ${creditsRequired} ${t('canvasNodes.promptNode.credits')}`}
+            onClick={handleGenerate}
           />
-        )}
-
+        }
+      >
         {/* Input Handles */}
         <LabeledHandle
           type="target"
@@ -496,21 +549,6 @@ export const VideoNode = memo(
           </>
         )}
 
-        {/* Header */}
-        <NodeHeader
-          icon={Clapperboard}
-          title={modelCaps?.label ?? 'Video'}
-          selected={selected}
-          isBrandActive={isBrandActive}
-          onToggleBrand={(active) => {
-            setIsBrandActive(active);
-            updateData({ isBrandActive: active } as any);
-          }}
-          onOpenMediaLibrary={() =>
-            openLibrary({ onSelectAsset: handleSelectAsset, onAddToBoard: handleAddToBoard })
-          }
-        />
-
         {/* Mode Selector */}
         <div className="node-margin">
           <NodeLabel>{t('canvasNodes.videoNode.generationMode')}</NodeLabel>
@@ -540,14 +578,13 @@ export const VideoNode = memo(
             </div>
           )}
 
-          <PromptInput
+          <PromptField
             value={prompt}
             onChange={handlePromptChange}
-            onSubmit={handleGenerate}
+            onSubmit={() => handleGenerate()}
             placeholder={t('canvasNodes.videoNode.describeVideo')}
             disabled={isLoading || hasTextConnection}
             textareaRef={textareaRef}
-            className="min-h-[80px]"
           />
         </div>
 
@@ -581,7 +618,10 @@ export const VideoNode = memo(
             <span>{t('canvasNodes.videoNode.advancedSettings')}</span>
             <ChevronRight
               size={12}
-              className={cn('transition-transform ml-auto', isAdvancedOpen && 'rotate-90')}
+              className={cn(
+                'ml-auto transition-transform duration-[var(--dur-fast)] ease-[var(--ease-out)]',
+                isAdvancedOpen && 'rotate-90'
+              )}
             />
           </NodeButton>
         </div>
@@ -623,9 +663,11 @@ export const VideoNode = memo(
                         e.stopPropagation();
                         setShowOlderVideoModels(!showOlderVideoModels);
                       }}
-                      className="w-full px-2 py-1.5 text-2xs text-neutral-500 hover:text-neutral-300 transition-colors text-center"
+                      className="w-full cursor-pointer px-2 py-1.5 text-2xs text-neutral-500 hover:text-neutral-300 transition-colors duration-[var(--dur-fast)] text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
                     >
-                      {showOlderVideoModels ? 'Hide older models' : 'Show older models'}
+                      {showOlderVideoModels
+                        ? t('canvasNodes.videoNode.hideOlderModels')
+                        : t('canvasNodes.videoNode.showOlderModels')}
                     </button>
                   ) : undefined
                 }
@@ -658,7 +700,7 @@ export const VideoNode = memo(
             )}
 
             {/* Aspect Ratio & Duration Grid */}
-            <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-3">
               <div>
                 <NodeLabel>{t('canvasNodes.videoNode.aspectRatio')}</NodeLabel>
                 <AspectRatioSelector
@@ -743,25 +785,21 @@ export const VideoNode = memo(
             {/* CFG Scale — Kling v1.x only */}
             {isKling && modelCaps?.supportsCfgScale && (
               <div>
-                <NodeLabel className="flex justify-between">
-                  <span>CFG Scale</span>
-                  <span className="text-neutral-500">{cfgScale.toFixed(2)}</span>
-                </NodeLabel>
-                <input
-                  type="range"
+                <NodeSlider
+                  label={t('canvasNodes.videoNode.cfgScale')}
+                  value={cfgScale}
                   min={0}
                   max={1}
                   step={0.05}
-                  value={cfgScale}
-                  onChange={(e) => {
-                    const v = parseFloat(e.target.value);
+                  resetValue={0.5}
+                  formatValue={(v) => v.toFixed(2)}
+                  onChange={(v) => {
                     setCfgScale(v);
                     updateData({ cfgScale: v });
                   }}
                   disabled={isLoading}
-                  className="w-full accent-brand-cyan"
                 />
-                <div className="flex justify-between text-2xs text-neutral-600">
+                <div className="mt-1 flex justify-between text-2xs text-neutral-600">
                   <span>{t('canvasNodes.videoNode.free')}</span>
                   <span>{t('canvasNodes.videoNode.strict')}</span>
                 </div>
@@ -798,44 +836,6 @@ export const VideoNode = memo(
           </div>
         )}
 
-        {/* Generate Button */}
-        <Tooltip
-          content={`${t(
-            'canvasNodes.promptNode.creditsRequired'
-          )} ${creditsRequired} ${t('canvasNodes.promptNode.credits')}`}
-          delay={500}
-        >
-          <NodeButton
-            variant="primary"
-            size="full"
-            onClick={(e) => {
-              e.stopPropagation();
-              handleGenerate();
-            }}
-            onMouseDown={(e) => e.stopPropagation()}
-            disabled={isGenerateDisabled}
-            className="node-interactive group/gen"
-          >
-            {isLoading ? (
-              <div className="flex items-center justify-center gap-2">
-                <GlitchLoader size={14} />
-                <span>{t('canvasNodes.videoNode.generating')}</span>
-              </div>
-            ) : (
-              <div className="flex items-center justify-center gap-2">
-                <VideoIcon size={14} className="group-hover/gen:rotate-12 transition-transform" />
-                <span className="font-medium tracking-tight">
-                  {t('canvasNodes.videoNode.generateVideo')}
-                </span>
-                <div className="flex items-center gap-1 ml-1 px-1.5 py-0.5 rounded-full bg-background/50 text-2xs text-foreground">
-                  <Diamond size={10} className="opacity-50 fill-current" />
-                  {creditsRequired}
-                </div>
-              </div>
-            )}
-          </NodeButton>
-        </Tooltip>
-
         {/* Result Preview */}
         {(nodeData.resultVideoUrl || nodeData.resultVideoBase64) && (
           <div className="node-margin">
@@ -852,7 +852,7 @@ export const VideoNode = memo(
               isLoading={isLoading}
               dragging={dragging}
               onMediaLoad={(width, height) => {
-                nodeData.onUpdateData?.(String(id), {
+                actions.video.updateData?.(String(id), {
                   imageWidth: width,
                   imageHeight: height,
                 });
@@ -869,7 +869,7 @@ export const VideoNode = memo(
           handleType="video"
           style={{ top: '50%' }}
         />
-      </NodeContainer>
+      </NodeShell>
     );
   },
   (prevProps, nextProps) => {
@@ -880,6 +880,8 @@ export const VideoNode = memo(
     // Re-render on relevant prop changes
     return (
       prevProps.selected === nextProps.selected &&
+      prevProps.dragging === nextProps.dragging &&
+      prevProps.width === nextProps.width &&
       prevData.isLoading === nextData.isLoading &&
       prevData.prompt === nextData.prompt &&
       prevData.negativePrompt === nextData.negativePrompt &&

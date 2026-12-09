@@ -1,28 +1,27 @@
 import React, { memo, useState, useCallback } from 'react';
-import { type NodeProps, type Node, NodeResizer } from '@xyflow/react';
-import { Maximize2, Diamond } from '@/lib/ui/icons';
-import { Tooltip } from '@/components/ui/Tooltip';
-import { GlitchLoader } from '@/components/ui/GlitchLoader';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
+import { type NodeProps, type Node } from '@xyflow/react';
+import { Maximize2, Copy, Trash2 } from '@/lib/ui/icons';
+import { GeneratingImageCard } from '@/components/ui/GeneratingImageCard';
 import type { UpscaleNodeData } from '@/types/reactFlow';
 import type { Resolution, GeminiModel } from '@/types/types';
-import { cn } from '@/lib/utils';
 import { Select } from '@/components/ui/select';
 import { mockupApi } from '@/services/mockupApi';
 import { toast } from 'sonner';
 import { ConnectedImagesDisplay } from './ConnectedImagesDisplay';
 import { NodeHandles } from './shared/NodeHandles';
-import { NodeContainer } from './shared/NodeContainer';
-import { NodeHeader } from './shared/node-header';
+import { NodeShell, type NodeMenuItem } from './shared/NodeShell';
+import { RunButton } from './shared/RunButton';
 import { NodeLabel } from './shared/node-label';
 import { useTranslation } from '@/hooks/useTranslation';
 import { getCreditsRequired } from '@/utils/creditCalculator';
 import { GEMINI_MODELS } from '@/constants/geminiModels';
-import { NodeButton } from './shared/node-button';
 import { useNodeResize } from '@/hooks/canvas/useNodeResize';
 import { NodeMediaDisplay } from './shared/NodeMediaDisplay';
 
 export const UpscaleNode: React.FC<NodeProps<Node<UpscaleNodeData>>> = memo(
-  ({ data, selected, id, dragging }) => {
+  ({ data, selected, id, dragging, width }) => {
+    const actions = useCanvasActions();
     const { t } = useTranslation();
     const { handleResize: handleResizeWithDebounce, fitToContent } = useNodeResize();
     const isLoading = data.isLoading || false;
@@ -37,7 +36,7 @@ export const UpscaleNode: React.FC<NodeProps<Node<UpscaleNodeData>>> = memo(
     const creditsRequired = getCreditsRequired(upscaleModel, targetResolution);
 
     const handleUpscale = async () => {
-      if (!data.onUpscale) {
+      if (!actions.upscale.upscale) {
         console.warn('Upscale handler not available');
         return;
       }
@@ -46,7 +45,7 @@ export const UpscaleNode: React.FC<NodeProps<Node<UpscaleNodeData>>> = memo(
       const connectedImageFromData = (data as any).connectedImage as string | undefined;
 
       try {
-        await data.onUpscale(id, connectedImageFromData || '', targetResolution);
+        await actions.upscale.upscale(id, connectedImageFromData || '', targetResolution);
       } catch (error) {
         console.error('Error in handleUpscale:', error);
       }
@@ -84,45 +83,73 @@ export const UpscaleNode: React.FC<NodeProps<Node<UpscaleNodeData>>> = memo(
 
     const handleResize = useCallback(
       (_: any, params: { width: number }) => {
-        handleResizeWithDebounce(id, params.width, 'auto', data.onResize);
+        handleResizeWithDebounce(id, params.width, 'auto');
       },
-      [id, data.onResize, handleResizeWithDebounce]
+      [id, handleResizeWithDebounce]
     );
 
     const handleFitToContent = useCallback(() => {
-      fitToContent(id, 'auto', 'auto', data.onResize);
-    }, [id, data.onResize, fitToContent]);
+      fitToContent(id, 'auto', 'auto');
+    }, [id, fitToContent]);
+
+    const menu: NodeMenuItem[] = [
+      ...(actions.node.duplicate
+        ? [
+            {
+              label: t('canvasNodes.shared.duplicate'),
+              icon: Copy,
+              onSelect: () => actions.node.duplicate?.(id),
+            },
+          ]
+        : []),
+      ...(actions.node.remove
+        ? [
+            {
+              label: t('canvasNodes.shared.delete'),
+              icon: Trash2,
+              destructive: true,
+              separated: true,
+              onSelect: () => actions.node.remove?.(id),
+            },
+          ]
+        : []),
+    ];
+
+    const resultUrl =
+      data.resultImageUrl ||
+      (data.resultImageBase64
+        ? data.resultImageBase64.startsWith('data:')
+          ? data.resultImageBase64
+          : `data:image/png;base64,${data.resultImageBase64}`
+        : null);
 
     return (
-      <NodeContainer
+      <NodeShell
+        type="upscale"
         selected={selected}
         dragging={dragging}
+        width={width}
+        title={t('canvasNodes.upscaleNode.title')}
+        icon={Maximize2}
+        menu={menu}
         warning={data.oversizedWarning}
         onFitToContent={handleFitToContent}
-        className="min-w-[240px]"
-        onContextMenu={(e) => {
-          // Allow ReactFlow to handle the context menu event
-        }}
-      >
-        {selected && !dragging && (
-          <NodeResizer
-            color="var(--brand-cyan)"
-            isVisible={selected}
-            minWidth={240}
-            minHeight={200}
-            maxWidth={2000}
-            maxHeight={2000}
-            onResize={handleResize}
+        resizer={{ onResize: handleResize }}
+        footer={
+          <RunButton
+            label={t('canvasNodes.upscaleNode.upscale')}
+            loadingLabel={t('canvasNodes.upscaleNode.upscaling')}
+            icon={Maximize2}
+            isLoading={isLoading}
+            credits={creditsRequired}
+            hint={`${t('canvasNodes.promptNode.creditsRequired')} ${creditsRequired} ${t('canvasNodes.promptNode.credits')}`}
+            disabled={!actions.upscale.upscale || !hasConnectedImage}
+            disabledReason={t('canvasNodes.upscaleNode.connectImageNode')}
+            onClick={handleUpscale}
           />
-        )}
+        }
+      >
         <NodeHandles />
-
-        {/* Header */}
-        <NodeHeader
-          icon={Maximize2}
-          title={t('canvasNodes.upscaleNode.title')}
-          selected={selected}
-        />
 
         {/* Connected Image Thumbnail - unified component */}
         <ConnectedImagesDisplay
@@ -132,108 +159,44 @@ export const UpscaleNode: React.FC<NodeProps<Node<UpscaleNodeData>>> = memo(
         />
 
         {!hasConnectedImage && (
-          <div className="mb-4">
-            <span className="text-xs text-neutral-500">
-              {t('canvasNodes.upscaleNode.connectImageNode')}
-            </span>
-          </div>
+          <p className="text-xs text-neutral-500">
+            {t('canvasNodes.upscaleNode.connectImageNode')}
+          </p>
         )}
 
         {/* Resolution Selector */}
         <div
-          className="mb-4"
+          className="node-interactive-z nodrag nopan"
           onMouseDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
         >
-          <NodeLabel className="text-neutral-500">
-            {t('canvasNodes.upscaleNode.targetResolution')}
-          </NodeLabel>
-          <div
+          <NodeLabel>{t('canvasNodes.upscaleNode.targetResolution')}</NodeLabel>
+          <Select
+            value={targetResolution}
+            onChange={(value) =>
+              actions.upscale.updateData?.(id, { targetResolution: value as Resolution })
+            }
+            options={[
+              { value: '2K', label: '2K' },
+              { value: '4K', label: '4K' },
+            ]}
+            disabled={isLoading || !actions.upscale.updateData}
+            className="text-xs"
             onMouseDown={(e) => e.stopPropagation()}
-            onClick={(e) => e.stopPropagation()}
-            className="node-interactive-z"
-          >
-            <Select
-              value={targetResolution}
-              onChange={(value) => {
-                try {
-                  if (data.onUpdateData) {
-                    data.onUpdateData(id, { targetResolution: value as Resolution });
-                  }
-                } catch (error) {
-                  console.error('Error updating target resolution:', error);
-                }
-              }}
-              options={[
-                { value: '2K', label: '2K' },
-                { value: '4K', label: '4K' },
-              ]}
-              disabled={isLoading || !data.onUpdateData}
-              className="text-xs"
-              onMouseDown={(e) => e.stopPropagation()}
-            />
-          </div>
+          />
         </div>
 
-        {/* Result Display Section */}
-        {(data.resultImageUrl || data.resultImageBase64) && (
-          <div className="node-margin mb-4">
-            <NodeMediaDisplay
-              url={
-                data.resultImageUrl ||
-                (data.resultImageBase64
-                  ? data.resultImageBase64.startsWith('data:')
-                    ? data.resultImageBase64
-                    : `data:image/png;base64,${data.resultImageBase64}`
-                  : null)
-              }
-              isLoading={isLoading}
-              dragging={dragging}
-              alt={t('canvasNodes.upscaleNode.resultAlt')}
-            />
-          </div>
+        {/* Result / loading */}
+        {isLoading && !resultUrl && <GeneratingImageCard isLoading variant="inline" />}
+        {resultUrl && (
+          <NodeMediaDisplay
+            url={resultUrl}
+            isLoading={isLoading}
+            dragging={dragging}
+            alt={t('canvasNodes.upscaleNode.resultAlt')}
+          />
         )}
-
-        {/* Upscale Button */}
-        <Tooltip
-          content={`${t(
-            'canvasNodes.promptNode.creditsRequired'
-          )} ${creditsRequired} ${t('canvasNodes.promptNode.credits')}`}
-          delay={500}
-        >
-          <NodeButton
-            variant="primary"
-            size="full"
-            onClick={async (e) => {
-              e.stopPropagation();
-              if (!isLoading && data.onUpscale) {
-                await handleUpscale();
-              }
-            }}
-            onMouseDown={(e) => e.stopPropagation()}
-            disabled={isLoading || !data.onUpscale}
-            className="node-interactive group/gen"
-          >
-            {isLoading ? (
-              <div className="flex items-center justify-center gap-2">
-                <GlitchLoader size={14} />
-                <span>{t('canvasNodes.upscaleNode.upscaling')}</span>
-              </div>
-            ) : (
-              <div className="flex items-center justify-center gap-2">
-                <Maximize2 size={14} className="group-hover/gen:rotate-12 transition-transform" />
-                <span className="font-medium tracking-tight">
-                  {t('canvasNodes.upscaleNode.upscale')}
-                </span>
-                <div className="flex items-center gap-1 ml-1 px-1.5 py-0.5 rounded-full bg-background/50 text-2xs text-foreground">
-                  <Diamond size={10} className="opacity-50 fill-current" />
-                  {creditsRequired}
-                </div>
-              </div>
-            )}
-          </NodeButton>
-        </Tooltip>
-      </NodeContainer>
+      </NodeShell>
     );
   },
   (prevProps, nextProps) => {
@@ -249,6 +212,7 @@ export const UpscaleNode: React.FC<NodeProps<Node<UpscaleNodeData>>> = memo(
       prevProps.id === nextProps.id &&
       prevProps.selected === nextProps.selected &&
       prevProps.dragging === nextProps.dragging &&
+      prevProps.width === nextProps.width &&
       prevProps.data.isLoading === nextProps.data.isLoading &&
       prevProps.data.resultImageUrl === nextProps.data.resultImageUrl &&
       prevProps.data.resultImageBase64 === nextProps.data.resultImageBase64 &&

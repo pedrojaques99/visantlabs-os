@@ -1,9 +1,10 @@
-import React, { memo, useCallback, useRef } from 'react';
+import React, { memo, useCallback } from 'react';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
-import { Upload, ChevronLeft, ChevronRight, Table2, AlertCircle } from '@/lib/ui/icons';
+import { ChevronLeft, ChevronRight, Table2, AlertCircle } from '@/lib/ui/icons';
 import type { DataNodeData } from '@/types/reactFlow';
 import { NodeContainer } from './shared/NodeContainer';
-import { cn } from '@/lib/utils';
+import { MediaSlot } from './shared/MediaSlot';
 import { parseDataFile } from '@/utils/canvas/parseDataFile';
 import { toast } from 'sonner';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -11,9 +12,9 @@ import { useTranslation } from '@/hooks/useTranslation';
 const MAX_PREVIEW_COLS = 4;
 
 export const DataNode = memo(({ data, selected, id, dragging }: NodeProps<any>) => {
+  const actions = useCanvasActions();
   const { t } = useTranslation();
   const nodeData = data as DataNodeData;
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const { rows = [], columns = [], selectedRowIndex = 0, fileName } = nodeData;
   const totalRows = rows.length;
@@ -22,13 +23,12 @@ export const DataNode = memo(({ data, selected, id, dragging }: NodeProps<any>) 
   const hiddenCols = columns.length - MAX_PREVIEW_COLS;
 
   const update = useCallback(
-    (patch: Partial<DataNodeData>) => nodeData.onUpdateData?.(id, patch),
+    (patch: Partial<DataNodeData>) => actions.data.updateData?.(id, patch),
     [id, nodeData]
   );
 
   const handleFileChange = useCallback(
-    async (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
+    async (file: File | undefined) => {
       if (!file) return;
       const result = await parseDataFile(file);
       if (result.error) {
@@ -51,7 +51,6 @@ export const DataNode = memo(({ data, selected, id, dragging }: NodeProps<any>) 
           columns: result.columns.length,
         })
       );
-      e.target.value = '';
     },
     [update, t]
   );
@@ -65,7 +64,7 @@ export const DataNode = memo(({ data, selected, id, dragging }: NodeProps<any>) 
   }, [selectedRowIndex, totalRows, update]);
 
   return (
-    <NodeContainer selected={selected} dragging={dragging} className="min-w-[280px] max-w-[340px]">
+    <NodeContainer selected={selected} dragging={dragging} minWidth={280} className="max-w-[340px]">
       {/* Header */}
       <div className="flex items-center gap-2 px-3 py-2 border-b border-border">
         <Table2 size={13} className="text-foreground shrink-0" />
@@ -81,16 +80,13 @@ export const DataNode = memo(({ data, selected, id, dragging }: NodeProps<any>) 
 
       {/* Upload zone */}
       {!totalRows ? (
-        <button
-          onClick={() => fileInputRef.current?.click()}
-          className={cn(
-            'mx-3 my-3 flex flex-col items-center gap-2 rounded border-node border-dashed border-border',
-            'p-4 text-muted-foreground hover:border-neutral-700 hover:text-foreground transition-colors w-[calc(100%-24px)]'
-          )}
-        >
-          <Upload size={18} />
-          <span className="text-2xs">{t('canvasNodes.dataNode.upload')}</span>
-        </button>
+        <MediaSlot
+          className="px-3 py-3"
+          accept=".csv,.json"
+          size="md"
+          label={t('canvasNodes.dataNode.upload')}
+          onFiles={(files) => handleFileChange(files[0])}
+        />
       ) : (
         <>
           {/* Row preview table */}
@@ -148,12 +144,6 @@ export const DataNode = memo(({ data, selected, id, dragging }: NodeProps<any>) 
             >
               <ChevronRight size={13} />
             </button>
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              className="text-2xs text-muted-foreground hover:text-foreground transition-colors ml-1"
-            >
-              {t('canvasNodes.dataNode.replace')}
-            </button>
           </div>
 
           {/* Hint */}
@@ -164,16 +154,15 @@ export const DataNode = memo(({ data, selected, id, dragging }: NodeProps<any>) 
               <span className="font-mono text-muted-foreground">{`{{variables}}`}</span>
             </p>
           </div>
+          <MediaSlot
+            className="px-3 pb-3"
+            accept=".csv,.json"
+            size="sm"
+            label={t('canvasNodes.dataNode.replace')}
+            onFiles={(files) => handleFileChange(files[0])}
+          />
         </>
       )}
-
-      <input
-        ref={fileInputRef}
-        type="file"
-        accept=".csv,.json"
-        className="hidden"
-        onChange={handleFileChange}
-      />
 
       {/* Output handle */}
       <Handle

@@ -13,7 +13,7 @@ export const isArchived = (g: BrandGuideline): boolean => g.status === 'archived
 
 /**
  * Fluxo compartilhado de arquivar/reativar marca (billing por marca ativa).
- * SSoT entre o grid da BrandGuidelinesPage e o kebab do GuidelinesSidebar:
+ * SSoT entre o grid da BrandGuidelinesPage e outros menus de marca:
  * confirm dialog padrão antes de arquivar, e o 402 `brand_limit` do unarchive
  * abre o paywall de assinatura com contexto em vez de um toast genérico.
  *

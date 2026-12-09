@@ -669,16 +669,44 @@ router.get('/:id', apiRateLimiter, authenticate, async (req: AuthRequest, res) =
   }
 });
 
+/**
+ * Who may PATCH a brand: the owner, or a collaborator in `canEdit[]` — the SAME
+ * set that `GET /public/:slug` hands `canEdit: true` and that Liveblocks auth
+ * gives FULL_ACCESS. Before this, PUT filtered by owner only: a collaborator
+ * edited live, everyone saw it, and the save 404'd silently.
+ */
+export function canEditGuideline(
+  guideline: { userId: string; canEdit?: unknown },
+  userId: string
+): { canEdit: boolean; isOwner: boolean } {
+  const isOwner = guideline.userId === userId;
+  const editors = Array.isArray(guideline.canEdit) ? (guideline.canEdit as string[]) : [];
+  return { isOwner, canEdit: isOwner || editors.includes(userId) };
+}
+
+/** Sharing/ownership fields — only the owner changes these (share/delete stay owner-only). */
+const OWNER_ONLY_PATCH_FIELDS = ['isPublic', 'publicSlug', 'canEdit', 'canView', 'folder'] as const;
+
+/**
+ * A version snapshot per PUT turned the history into one entry per keystroke.
+ * Snapshot only when the last one is older than this, or when the client sends
+ * an explicit `changeNote` (a deliberate save).
+ */
+const VERSION_SNAPSHOT_MIN_INTERVAL_MS = 10 * 60 * 1000;
+
 // PUT /api/brand-guidelines/:id — partial update with version tracking
 router.put('/:id', apiRateLimiter, authenticate, async (req: AuthRequest, res) => {
   try {
     if (!req.userId) return res.status(401).json({ error: 'Unauthorized' });
 
-    const existing = await prisma.brandGuideline.findFirst({
-      where: { id: req.params.id, userId: req.userId },
+    const existing = await prisma.brandGuideline.findUnique({
+      where: { id: req.params.id },
     });
 
     if (!existing) return res.status(404).json({ error: 'Not found' });
+    const access = canEditGuideline(existing as any, req.userId);
+    // 404 (not 403) for strangers: don't confirm a private brand exists.
+    if (!access.canEdit) return res.status(404).json({ error: 'Not found' });
 
     // Archived brands are read-only (billing: archived = no slot, no edits, no generation).
     if ((existing as any).status === 'archived') {
@@ -729,12 +757,27 @@ router.put('/:id', apiRateLimiter, authenticate, async (req: AuthRequest, res) =
         (merged as any)[field] = (update as any)[field];
       }
     }
+    if (!access.isOwner) {
+      for (const field of OWNER_ONLY_PATCH_FIELDS) delete (merged as any)[field];
+    }
 
     // Calculate changed fields for version tracking
     const changedFields = calculateChangedFields(existing as any, merged as any);
 
-    // Only save version if something actually changed
-    if (changedFields.length > 0) {
+    // Throttle snapshots: one per window (or per explicit save with a changeNote).
+    let shouldSnapshot = changedFields.length > 0;
+    if (shouldSnapshot && !changeNote) {
+      const lastVersion = await prisma.brandGuidelineVersion.findFirst({
+        where: { guidelineId: existing.id },
+        orderBy: { createdAt: 'desc' },
+        select: { createdAt: true },
+      });
+      shouldSnapshot =
+        !lastVersion ||
+        Date.now() - new Date(lastVersion.createdAt).getTime() >= VERSION_SNAPSHOT_MIN_INTERVAL_MS;
+    }
+
+    if (shouldSnapshot) {
       const currentVersion = (existing as any).currentVersion || 1;
       const snapshot = createSnapshot(existing as any);
 
@@ -2610,25 +2653,30 @@ router.get('/public/:slug', publicRateLimiter, async (req: AuthRequest, res) => 
     if (!guideline)
       return res.status(404).json({ error: 'Brand guideline not found or not public' });
 
-    // Increment view count (non-blocking)
-    prisma.brandGuideline
-      .update({
-        where: { id: guideline.id },
-        data: { publicViews: { increment: 1 }, lastViewedAt: new Date() },
-      })
-      .catch(() => {});
+    // Count a VIEW only when the client says this is the visit's first load
+    // (`?view=1`). The page refetches by slug on focus/stale/after saves; each
+    // of those used to inflate publicViews.
+    if (req.query.view === '1') {
+      prisma.brandGuideline
+        .update({
+          where: { id: guideline.id },
+          data: { publicViews: { increment: 1 }, lastViewedAt: new Date() },
+        })
+        .catch(() => {});
+    }
 
-    // Resolve edit permission — owner or in canEdit[] array
-    const canEditList: string[] = (guideline as any).canEdit || [];
-    const canEdit =
-      requestUserId !== null &&
-      (guideline.userId === requestUserId || canEditList.includes(requestUserId));
+    // Resolve edit permission — SAME rule as PUT /:id (owner or in canEdit[]).
+    const access = requestUserId
+      ? canEditGuideline(guideline as any, requestUserId)
+      : { canEdit: false, isOwner: false };
 
-    // Strip userId for privacy; surface canEdit so the client can mount the editor room
+    // Strip userId for privacy; surface canEdit so the client can mount the editor room.
+    // isOwner gates owner-only UI (delete/share) — the server enforces it anyway.
     const { userId, ...publicData } = guideline as any;
     res.json({
       guideline: { ...publicData, _id: guideline.id },
-      canEdit,
+      canEdit: access.canEdit,
+      isOwner: access.isOwner,
     });
   } catch (error: any) {
     console.error('[Brand Public] Error:', error);

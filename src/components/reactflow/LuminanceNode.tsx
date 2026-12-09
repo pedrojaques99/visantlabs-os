@@ -5,6 +5,7 @@ import { LuminancePresetModal } from '../LuminancePresetModal';
 import { createUniversalPresetNode } from './shared/UniversalPresetNode';
 
 export const LuminanceNode = createUniversalPresetNode<LuminanceNodeData>({
+  nodeType: 'luminance',
   icon: Sun,
   title: 'Luminance',
   defaultPresetId: 'natural-light',

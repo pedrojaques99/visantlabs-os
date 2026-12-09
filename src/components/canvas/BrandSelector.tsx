@@ -4,6 +4,7 @@ import { Select, SelectOption } from '@/components/ui/select';
 import { Palette, Plus } from '@/lib/ui/icons';
 import { cn } from '@/lib/utils';
 import { BrandAvatar } from '@/components/brand/BrandAvatar';
+import { useTranslation } from '@/hooks/useTranslation';
 
 interface BrandSelectorProps {
   value: string | null | undefined;
@@ -18,10 +19,15 @@ export const BrandSelector: React.FC<BrandSelectorProps> = ({
   onAddClick,
   className,
 }) => {
+  const { t } = useTranslation();
   const { data: guidelines = [], isLoading } = useBrandGuidelines(true);
 
   if (isLoading) {
-    return <div className={cn('px-4 py-2 text-xs text-neutral-500', className)}>Loading...</div>;
+    return (
+      <div className={cn('px-4 py-2 text-xs text-muted-foreground', className)}>
+        {t('canvasHeader.brandLoading')}
+      </div>
+    );
   }
 
   // if (guidelines.length === 0) {
@@ -29,7 +35,7 @@ export const BrandSelector: React.FC<BrandSelectorProps> = ({
   // }
 
   const options: SelectOption[] = [
-    { value: 'none', label: 'No brand linked' },
+    { value: 'none', label: t('canvasHeader.noBrand') },
     ...guidelines.map((g) => ({
       value: g.id!,
       label: g.identity?.name || g.name || 'Untitled',
@@ -40,8 +46,8 @@ export const BrandSelector: React.FC<BrandSelectorProps> = ({
   if (onAddClick) {
     options.push({
       value: 'ADD_NEW',
-      label: 'Novo Brand DNA...',
-      icon: <Plus size={12} className="text-neutral-400" />,
+      label: t('canvasHeader.newBrand'),
+      icon: <Plus size={12} className="text-muted-foreground" />,
     });
   }
 
@@ -56,17 +62,17 @@ export const BrandSelector: React.FC<BrandSelectorProps> = ({
   return (
     <div
       className={cn(
-        'flex items-center px-1.5 bg-neutral-900/40 border border-border rounded-[10px] hover:bg-[#252525]/60 hover:border-border-hover transition-[color,background-color,border-color,box-shadow] duration-200 shadow-sm h-9',
+        'flex items-center px-1.5 bg-card border border-border rounded-[10px] hover:bg-accent hover:border-border-hover transition-[color,background-color,border-color] duration-[var(--dur-fast)] ease-[var(--ease-out)] h-9',
         className
       )}
     >
-      <Palette size={12} className="text-neutral-500 shrink-0 ml-1" />
+      <Palette size={12} className="text-muted-foreground shrink-0 ml-1" />
       <Select
         options={options}
         value={value || 'none'}
         onChange={handleSelect}
         variant="node"
-        className="h-full w-[130px] bg-transparent border-none text-xs hover:text-neutral-200 shadow-none focus:ring-0"
+        className="h-full w-[130px] bg-transparent border-none text-xs text-foreground shadow-none focus:ring-0"
       />
     </div>
   );

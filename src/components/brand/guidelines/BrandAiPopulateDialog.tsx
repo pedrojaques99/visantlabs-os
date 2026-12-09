@@ -24,25 +24,9 @@ interface Props {
   onSuccess?: () => void;
 }
 
-const SECTION_LABELS: Record<string, string> = {
-  'strategy.coreMessage': 'Mensagem Central',
-  'strategy.pillars': 'Pilares',
-  'strategy.manifesto': 'Manifesto',
-  'strategy.archetypes': 'Arquétipos',
-  'strategy.personas': 'Personas',
-  'strategy.voiceValues': 'Tom de Voz',
-  'strategy.positioning': 'Posicionamento',
-  'guidelines.voice': 'Voz da Marca',
-  'guidelines.dos': 'Boas Práticas',
-  'guidelines.donts': 'Evitar',
-  'guidelines.imagery': 'Imagens',
-  tags: 'Tags',
-  'identity.description': 'Descrição',
-  'identity.tagline': 'Tagline',
-};
-
+// Labels resolve through i18n: `brandAi.section.<key>` / `brandAi.group.<id>`.
 const SECTION_GROUPS: Record<string, string[]> = {
-  Estratégia: [
+  strategy: [
     'strategy.coreMessage',
     'strategy.pillars',
     'strategy.manifesto',
@@ -51,8 +35,8 @@ const SECTION_GROUPS: Record<string, string[]> = {
     'strategy.voiceValues',
     'strategy.positioning',
   ],
-  Diretrizes: ['guidelines.voice', 'guidelines.dos', 'guidelines.donts', 'guidelines.imagery'],
-  Identidade: ['identity.description', 'identity.tagline', 'tags'],
+  guidelines: ['guidelines.voice', 'guidelines.dos', 'guidelines.donts', 'guidelines.imagery'],
+  identity: ['identity.description', 'identity.tagline', 'tags'],
 };
 
 function getEmptySections(g: BrandGuideline): string[] {
@@ -118,7 +102,7 @@ export const BrandAiPopulateDialog: React.FC<Props> = ({
   onSuccess,
 }) => {
   const emptySections = useMemo(() => getEmptySections(guideline), [guideline]);
-  const { t } = useTranslation();
+  const { t, tOr } = useTranslation();
   const [selected, setSelected] = useState<Set<string>>(new Set(emptySections));
   const [loading, setLoading] = useState(false);
   const [patch, setPatch] = useState<Record<string, any> | null>(null);
@@ -148,7 +132,7 @@ export const BrandAiPopulateDialog: React.FC<Props> = ({
       const result = await brandGuidelineApi.aiPopulate(guideline.id!, Array.from(selected));
       setPatch(result.patch);
     } catch (err: any) {
-      toast.error(err.message || 'Erro ao gerar conteúdo');
+      toast.error(err.message || t('brandAi.populate.generateFailed'));
     } finally {
       setLoading(false);
     }
@@ -192,12 +176,12 @@ export const BrandAiPopulateDialog: React.FC<Props> = ({
 
     try {
       await updateMutation.mutateAsync({ id: guideline.id!, data: merged });
-      toast.success('Campos preenchidos com sucesso');
+      toast.success(t('brandAi.populate.applied'));
       onSuccess?.();
       onOpenChange(false);
       setPatch(null);
     } catch (err: any) {
-      toast.error(err.message || 'Erro ao aplicar');
+      toast.error(err.message || t('brandAi.populate.applyFailed'));
     }
   }, [patch, excluded, guideline, updateMutation, onSuccess, onOpenChange]);
 
@@ -239,7 +223,7 @@ export const BrandAiPopulateDialog: React.FC<Props> = ({
           <DialogBody>
             <div className="flex flex-col items-center gap-3 py-8">
               <Check size={24} className="text-success" />
-              <p className="text-xs text-neutral-400">Todos os campos já estão preenchidos.</p>
+              <p className="text-xs text-neutral-400">{t('brandAi.populate.allFilled')}</p>
             </div>
           </DialogBody>
         </DialogContent>
@@ -268,7 +252,9 @@ export const BrandAiPopulateDialog: React.FC<Props> = ({
                   onClick={toggleAll}
                   className="text-xs text-muted-foreground hover:text-foreground transition-colors"
                 >
-                  {selected.size === emptySections.length ? 'Desmarcar tudo' : 'Selecionar tudo'}
+                  {selected.size === emptySections.length
+                    ? t('brandAi.populate.deselectAll')
+                    : t('brandAi.populate.selectAll')}
                 </button>
                 <span className="text-2xs font-mono text-neutral-600">
                   {selected.size}/{emptySections.length}
@@ -281,7 +267,9 @@ export const BrandAiPopulateDialog: React.FC<Props> = ({
                   if (available.length === 0) return null;
                   return (
                     <div key={group}>
-                      <p className="text-xs font-medium text-muted-foreground mb-2">{group}</p>
+                      <p className="text-xs font-medium text-muted-foreground mb-2">
+                        {t(`brandAi.group.${group}`)}
+                      </p>
                       <div className="space-y-1">
                         {available.map((key) => (
                           <button
@@ -304,7 +292,7 @@ export const BrandAiPopulateDialog: React.FC<Props> = ({
                             >
                               {selected.has(key) && <Check size={9} className="text-black" />}
                             </div>
-                            <span className="text-xs">{SECTION_LABELS[key] || key}</span>
+                            <span className="text-xs">{tOr(`brandAi.section.${key}`, key)}</span>
                           </button>
                         ))}
                       </div>
@@ -329,7 +317,7 @@ export const BrandAiPopulateDialog: React.FC<Props> = ({
           {loading && (
             <div className="flex flex-col items-center justify-center gap-3 py-16">
               <GlitchLoader size={20} />
-              <p className="text-xs text-muted-foreground">Gerando conteúdo…</p>
+              <p className="text-xs text-muted-foreground">{t('brandAi.populate.generating')}</p>
             </div>
           )}
 
@@ -358,7 +346,7 @@ export const BrandAiPopulateDialog: React.FC<Props> = ({
                           className="flex items-center gap-2 text-xs font-medium text-neutral-200 hover:text-white"
                         >
                           {isExpanded ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-                          {SECTION_LABELS[key] || key}
+                          {tOr(`brandAi.section.${key}`, key)}
                         </button>
                         <button
                           onClick={() => toggleExclude(key)}

@@ -5,6 +5,7 @@ import { AnglePresetModal } from '../AnglePresetModal';
 import { createUniversalPresetNode } from './shared/UniversalPresetNode';
 
 export const AngleNode = createUniversalPresetNode<AngleNodeData>({
+  nodeType: 'angle',
   icon: Camera,
   title: 'Angle',
   defaultPresetId: 'eye-level',

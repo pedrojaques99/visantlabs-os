@@ -1,14 +1,17 @@
 import React, { useEffect, memo, useRef, useCallback, useState } from 'react';
-import { type NodeProps, type Node, NodeResizer, useReactFlow } from '@xyflow/react';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
+import { type NodeProps, type Node } from '@xyflow/react';
 import { useParams } from 'react-router-dom';
-import { Download, Maximize2, Upload, Video, Image as ImageIcon, X, Diamond } from '@/lib/ui/icons';
+import { Download, Maximize2, Image as ImageIcon, PanelRight, Copy, Trash2 } from '@/lib/ui/icons';
+import { openCanvasSidePanel } from '@/components/canvas/sidePanelEvents';
 import { GlitchLoader } from '@/components/ui/GlitchLoader';
-import { NodeHeader } from './shared/node-header';
+import { NodeHeaderIconButton } from './shared/node-header';
+import { NodeShell, type NodeMenuItem } from './shared/NodeShell';
+import { MediaSlot } from './shared/MediaSlot';
 import { Tooltip } from '@/components/ui/Tooltip';
 import type { ShaderNodeData } from '@/types/reactFlow';
 import { cn } from '@/lib/utils';
 import { NodeHandles } from './shared/NodeHandles';
-import { NodeContainer } from './shared/NodeContainer';
 import { NodePlaceholder } from './shared/NodePlaceholder';
 import { RealtimeShaderVideo } from './shared/RealtimeShaderVideo';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -18,9 +21,6 @@ import { canvasApi } from '@/services/canvasApi';
 import { toast } from 'sonner';
 import type { ShaderSettings } from '@/utils/shaders/shaderRenderer';
 import { useNodeResize } from '@/hooks/canvas/useNodeResize';
-import { NodeButton } from './shared/node-button';
-import { Input } from '@/components/ui/input';
-import { NodeLabel } from './shared/NodeLabel';
 
 import { Thumb } from '@/components/ui/Thumb';
 import { hoverReveal } from '@/lib/ui/hoverReveal';
@@ -30,9 +30,10 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
   selected,
   id,
   dragging,
+  width,
 }) => {
+  const actions = useCanvasActions();
   const { t } = useTranslation();
-  const { setNodes } = useReactFlow();
   const { handleResize: handleResizeWithDebounce, fitToContent } = useNodeResize();
   const { id: canvasId } = useParams<{ id: string }>();
   const isLoading = data.isLoading || false;
@@ -52,8 +53,6 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
   const previousConnectedImageRef = useRef<string | undefined>(undefined);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [isHovered, setIsHovered] = useState(false);
-  const [elapsedTime, setElapsedTime] = useState(0);
-  const loadingStartTimeRef = useRef<number | null>(null);
   const previousSettingsRef = useRef<
     | {
         shaderType: string;
@@ -199,10 +198,7 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
 
   // Handle file upload (image or video)
   const handleFileUpload = useCallback(
-    async (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-
+    async (file: File) => {
       const isImage = file.type.startsWith('image/');
       const isVideo = file.type.startsWith('video/');
 
@@ -219,8 +215,8 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
           const videoUrl = await canvasApi.uploadVideoToR2Direct(file, canvasId, id);
 
           // Update node with R2 URL only (no base64)
-          if (data.onUpdateData) {
-            data.onUpdateData(id, { connectedImage: videoUrl });
+          if (actions.shader.updateData) {
+            actions.shader.updateData(id, { connectedImage: videoUrl });
           }
 
           toast.success(t('common.videoUploadedSuccess'), { duration: 2000 });
@@ -238,8 +234,8 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
           }
 
           // Update node with uploaded file
-          if (data.onUpdateData) {
-            data.onUpdateData(id, { connectedImage: dataUrl });
+          if (actions.shader.updateData) {
+            actions.shader.updateData(id, { connectedImage: dataUrl });
           }
 
           toast.success(
@@ -250,11 +246,8 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
         console.error(`Error uploading ${isImage ? 'image' : 'video'}:`, error);
         toast.error(isImage ? t('common.failedToUploadImage') : t('common.failedToUploadVideo'));
       }
-
-      // Reset input to allow uploading the same file again
-      e.target.value = '';
     },
-    [data, id]
+    [data, id, canvasId, t]
   );
 
   // Auto-apply shader when image is connected or settings change
@@ -353,7 +346,7 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
     const shouldApply =
       currentConnectedImage &&
       !isLoading &&
-      data.onApply &&
+      actions.shader.apply &&
       ((isInitialMount && !hasResult) || // Initial mount: only if no result exists
         imageChanged || // Always reapply when image changes
         (settingsChanged && !isVideoInput)); // For images: reapply when settings change (videos use real-time rendering)
@@ -364,7 +357,7 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
       previousSettingsRef.current = currentSettings;
 
       // Apply shader immediately for both image and settings changes
-      data.onApply(id, currentConnectedImage).catch((error) => {
+      actions.shader.apply(id, currentConnectedImage).catch((error) => {
         console.error('[ShaderNode] Error auto-applying shader:', error);
       });
     } else if (!currentConnectedImage) {
@@ -377,7 +370,7 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
     }
   }, [
     data.connectedImage,
-    data.onApply,
+    actions.shader.apply,
     id,
     isLoading,
     hasResult,
@@ -414,7 +407,7 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
   ]);
 
   const handleApply = async () => {
-    if (!data.onApply) {
+    if (!actions.shader.apply) {
       return;
     }
 
@@ -424,7 +417,7 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
       return;
     }
 
-    await data.onApply(id, connectedImageFromData);
+    await actions.shader.apply(id, connectedImageFromData);
   };
 
   const handleFitToContent = useCallback(() => {
@@ -442,9 +435,9 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
         targetHeight = targetHeight * ratio;
       }
 
-      fitToContent(id, Math.round(targetWidth), Math.round(targetHeight), data.onResize);
+      fitToContent(id, Math.round(targetWidth), Math.round(targetHeight));
     }
-  }, [id, data.imageWidth, data.imageHeight, data.onResize, fitToContent]);
+  }, [id, data.imageWidth, data.imageHeight, fitToContent]);
 
   // Handle resize from NodeResizer (com debounce - aplica apenas quando soltar o mouse)
   const handleResize = useCallback(
@@ -454,33 +447,6 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
     },
     [id, handleResizeWithDebounce]
   );
-
-  // Timer for loading state (similar to OutputNode)
-  useEffect(() => {
-    if (isLoading) {
-      // Start timer when loading begins
-      if (loadingStartTimeRef.current === null) {
-        loadingStartTimeRef.current = Date.now();
-        setElapsedTime(0);
-      }
-
-      // Update timer every second
-      const interval = setInterval(() => {
-        if (loadingStartTimeRef.current !== null) {
-          const elapsed = Math.floor((Date.now() - loadingStartTimeRef.current) / 1000);
-          setElapsedTime(elapsed);
-        }
-      }, 1000);
-
-      return () => {
-        clearInterval(interval);
-      };
-    } else {
-      // Reset timer when loading ends
-      loadingStartTimeRef.current = null;
-      setElapsedTime(0);
-    }
-  }, [isLoading]);
 
   // Control video playback - auto-play connected video in loop, unmute on hover
   useEffect(() => {
@@ -507,72 +473,77 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
     }
   }, [isHovered, hasConnectedImage, isVideoInput, hasResult, hasVideoResult]);
 
+  const menu: NodeMenuItem[] = [
+    ...(actions.node.duplicate
+      ? [
+          {
+            label: t('canvasNodes.shared.duplicate'),
+            icon: Copy,
+            onSelect: () => actions.node.duplicate?.(id),
+          },
+        ]
+      : []),
+    ...(actions.node.remove
+      ? [
+          {
+            label: t('canvasNodes.shared.delete'),
+            icon: Trash2,
+            destructive: true,
+            separated: true,
+            onSelect: () => actions.node.remove?.(id),
+          },
+        ]
+      : []),
+  ];
+
   return (
-    <NodeContainer
+    <NodeShell
+      type="shader"
       selected={selected}
       dragging={dragging}
+      width={width}
+      title={t('canvasNodes.shaderNode.title')}
       warning={data.oversizedWarning}
       onFitToContent={handleFitToContent}
-      className="min-w-[320px] w-full h-full"
-      onContextMenu={(e) => {
-        // Allow ReactFlow to handle the context menu event
-      }}
+      className="h-full"
+      resizer={{ keepAspectRatio: true, onResize: handleResize }}
+      menu={menu}
+      isBrandActive={data.isBrandActive}
+      onToggleBrand={(active) => actions.shader.updateData?.(id, { isBrandActive: active })}
+      headerActions={
+        <Tooltip content={t('canvasNodes.shaderNode.openControls')} position="top">
+          <NodeHeaderIconButton
+            onClick={(e) => {
+              e.stopPropagation();
+              openCanvasSidePanel(id);
+            }}
+            aria-label={t('canvasNodes.shaderNode.openControls')}
+          >
+            <PanelRight size={14} />
+          </NodeHeaderIconButton>
+        </Tooltip>
+      }
     >
-      {selected && !dragging && (
-        <NodeResizer
-          color="var(--brand-cyan)"
-          isVisible={selected}
-          minWidth={320}
-          minHeight={200}
-          maxWidth={2000}
-          maxHeight={2000}
-          keepAspectRatio={true}
-          onResize={handleResize}
-        />
-      )}
       <NodeHandles />
-
-      {/* Header */}
-      <NodeHeader
-        icon={Diamond}
-        title={t('canvasNodes.shaderNode.title')}
-        selected={selected}
-        isBrandActive={data.isBrandActive}
-        onToggleBrand={(active) => {
-          if (data.onUpdateData) {
-            data.onUpdateData(id, { isBrandActive: active });
-          }
-        }}
-      />
 
       {/* Status/Info - Show manual apply option when ready (only for images, videos auto-process) */}
       {!isLoading && hasConnectedImage && !hasResult && !isVideoInput ? (
-        <div className="w-full px-4 py-3 bg-neutral-800/30 border-node border-neutral-700/30 rounded text-xs text-neutral-400 flex items-center justify-center gap-3">
-          <ImageIcon size={14} className="text-foreground" />
+        <div className="w-full px-4 py-3 bg-muted/40 border-node border-border rounded-md text-xs text-muted-foreground flex items-center justify-center gap-3">
+          <ImageIcon size={14} aria-hidden="true" />
           {t('canvasNodes.shaderNode.readyToProcess')}
         </div>
       ) : null}
 
       {!hasConnectedImage ? (
-        <div className="w-full space-y-[var(--node-gap-sm)]">
-          <div className="w-full px-4 py-3 bg-neutral-800/30 border-node border-neutral-700/30 rounded text-xs text-neutral-500 flex items-center justify-center gap-3 opacity-50">
-            <ImageIcon size={14} />
-            {t('canvasNodes.shaderNode.connectImage')}
-          </div>
-          <label className="w-full px-3 py-2 bg-brand-cyan/10 hover:bg-brand-cyan/20 border-node border-neutral-800 hover:border-neutral-700 rounded text-xs text-foreground flex items-center justify-center gap-2 cursor-pointer transition-[color,background-color,border-color,opacity]">
-            <Upload size={14} />
-            {t('canvasNodes.shaderNode.uploadImageOrVideo')}
-            <Input
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/ogg,video/quicktime,video/x-msvideo"
-              onChange={handleFileUpload}
-              className="hidden"
-            />
-          </label>
-        </div>
+        <MediaSlot
+          accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/ogg,video/quicktime,video/x-msvideo"
+          onFiles={(files) => files[0] && handleFileUpload(files[0])}
+          label={t('canvasNodes.shaderNode.uploadImageOrVideo')}
+          hint={t('canvasNodes.shaderNode.connectImage')}
+        />
       ) : hasConnectedImage && !hasResult && !isVideoInput && !isLoading ? (
-        <div className="w-full px-2 py-1.5 bg-neutral-800/30 border-node border-neutral-700/30 rounded text-xs text-neutral-400 flex items-center justify-center gap-3">
-          <ImageIcon size={14} className="text-foreground" />
+        <div className="w-full px-2 py-1.5 bg-muted/40 border-node border-border rounded-md text-xs text-muted-foreground flex items-center justify-center gap-3">
+          <ImageIcon size={14} aria-hidden="true" />
           <span>{t('canvasNodes.shaderNode.imageConnected')}</span>
         </div>
       ) : null}
@@ -586,7 +557,6 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                 isLoading={true}
                 emptyMessage={t('canvasNodes.shaderNode.processingVideo')}
                 emptySubmessage={t('canvasNodes.shaderNode.applyingShader')}
-                elapsedTime={elapsedTime}
               />
             </div>
           ) : (
@@ -630,8 +600,8 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                 onLoadedMetadata={(e) => {
                   const video = e.target as HTMLVideoElement;
                   if (video.videoWidth > 0 && video.videoHeight > 0) {
-                    if (data.onUpdateData) {
-                      data.onUpdateData(String(id), {
+                    if (actions.shader.updateData) {
+                      actions.shader.updateData(String(id), {
                         imageWidth: video.videoWidth,
                         imageHeight: video.videoHeight,
                       });
@@ -653,8 +623,8 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                 onLoad={(e) => {
                   const img = e.target as HTMLImageElement;
                   if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-                    if (data.onUpdateData) {
-                      data.onUpdateData(String(id), {
+                    if (actions.shader.updateData) {
+                      actions.shader.updateData(String(id), {
                         imageWidth: img.naturalWidth,
                         imageHeight: img.naturalHeight,
                       });
@@ -677,68 +647,72 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
           {/* Action Icons - appears on hover or when selected */}
           <div
             className={cn(
-              'absolute top-3 right-3 flex gap-1.5 transition-[color,background-color,border-color,box-shadow,opacity,filter] z-10',
+              'absolute top-3 right-3 flex gap-1.5 transition-opacity duration-[var(--dur-fast)] ease-[var(--ease-out)] z-10',
               selected ? 'opacity-100' : hoverReveal
             )}
           >
-            <NodeButton
-              variant="ghost"
-              size="xs"
+            <NodeHeaderIconButton
               onClick={(e) => {
                 e.stopPropagation();
-                if (data.onViewFullscreen) {
-                  const paletteNames = ['Monochrome', 'Gameboy', 'CRT Amber', 'CRT Green', 'Sepia'];
+                if (actions.node.viewFullscreen) {
+                  const paletteNames = [
+                    t('canvasNodes.shaderNode.palettes.monochrome'),
+                    t('canvasNodes.shaderNode.palettes.gameboy'),
+                    t('canvasNodes.shaderNode.palettes.crtAmber'),
+                    t('canvasNodes.shaderNode.palettes.crtGreen'),
+                    t('canvasNodes.shaderNode.palettes.sepia'),
+                  ];
                   const sliders =
                     shaderType === 'halftone'
                       ? [
                           {
-                            label: 'Dot Size',
+                            label: t('canvasNodes.shaderNode.sliders.dotSize'),
                             value: dotSize,
                             min: 0.1,
                             max: 20,
                             step: 0.1,
                             onChange: (value: number) => {
-                              if (data.onUpdateData) {
-                                data.onUpdateData(id, { dotSize: value });
+                              if (actions.shader.updateData) {
+                                actions.shader.updateData(id, { dotSize: value });
                               }
                             },
                             formatValue: (value: number) => value.toFixed(1),
                           },
                           {
-                            label: 'Angle',
+                            label: t('canvasNodes.shaderNode.sliders.angle'),
                             value: angle,
                             min: 0,
                             max: 360,
                             step: 1,
                             onChange: (value: number) => {
-                              if (data.onUpdateData) {
-                                data.onUpdateData(id, { angle: value });
+                              if (actions.shader.updateData) {
+                                actions.shader.updateData(id, { angle: value });
                               }
                             },
                             formatValue: (value: number) => `${Math.round(value)}°`,
                           },
                           {
-                            label: 'Contrast',
+                            label: t('canvasNodes.shaderNode.sliders.contrast'),
                             value: contrast,
                             min: 0,
                             max: 2,
                             step: 0.01,
                             onChange: (value: number) => {
-                              if (data.onUpdateData) {
-                                data.onUpdateData(id, { contrast: value });
+                              if (actions.shader.updateData) {
+                                actions.shader.updateData(id, { contrast: value });
                               }
                             },
                             formatValue: (value: number) => value.toFixed(2),
                           },
                           {
-                            label: 'Spacing',
+                            label: t('canvasNodes.shaderNode.sliders.spacing'),
                             value: spacing,
                             min: 0.5,
                             max: 5,
                             step: 0.1,
                             onChange: (value: number) => {
-                              if (data.onUpdateData) {
-                                data.onUpdateData(id, { spacing: value });
+                              if (actions.shader.updateData) {
+                                actions.shader.updateData(id, { spacing: value });
                               }
                             },
                             formatValue: (value: number) => value.toFixed(1),
@@ -747,97 +721,97 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                       : shaderType === 'dither'
                         ? [
                             {
-                              label: 'Dither Size',
+                              label: t('canvasNodes.shaderNode.sliders.ditherSize'),
                               value: ditherSize,
                               min: 1,
                               max: 16,
                               step: 1,
                               onChange: (value: number) => {
-                                if (data.onUpdateData) {
-                                  data.onUpdateData(id, { ditherSize: value });
+                                if (actions.shader.updateData) {
+                                  actions.shader.updateData(id, { ditherSize: value });
                                 }
                               },
                               formatValue: (value: number) => value.toFixed(0),
                             },
                             {
-                              label: 'Contrast',
+                              label: t('canvasNodes.shaderNode.sliders.contrast'),
                               value: ditherContrast,
                               min: 0.1,
                               max: 3,
                               step: 0.1,
                               onChange: (value: number) => {
-                                if (data.onUpdateData) {
-                                  data.onUpdateData(id, { ditherContrast: value });
+                                if (actions.shader.updateData) {
+                                  actions.shader.updateData(id, { ditherContrast: value });
                                 }
                               },
                               formatValue: (value: number) => value.toFixed(1),
                             },
                             {
-                              label: 'Offset',
+                              label: t('canvasNodes.shaderNode.sliders.offset'),
                               value: offset,
                               min: -0.5,
                               max: 0.5,
                               step: 0.01,
                               onChange: (value: number) => {
-                                if (data.onUpdateData) {
-                                  data.onUpdateData(id, { offset: value });
+                                if (actions.shader.updateData) {
+                                  actions.shader.updateData(id, { offset: value });
                                 }
                               },
                               formatValue: (value: number) => value.toFixed(2),
                             },
                             {
-                              label: 'Bit Depth',
+                              label: t('canvasNodes.shaderNode.sliders.bitDepth'),
                               value: bitDepth,
                               min: 1,
                               max: 8,
                               step: 1,
                               onChange: (value: number) => {
-                                if (data.onUpdateData) {
-                                  data.onUpdateData(id, { bitDepth: value });
+                                if (actions.shader.updateData) {
+                                  actions.shader.updateData(id, { bitDepth: value });
                                 }
                               },
                               formatValue: (value: number) => value.toFixed(0),
                             },
                             {
-                              label: 'Palette',
+                              label: t('canvasNodes.shaderNode.sliders.palette'),
                               value: palette,
                               min: 0,
                               max: 4,
                               step: 1,
                               onChange: (value: number) => {
-                                if (data.onUpdateData) {
-                                  data.onUpdateData(id, { palette: value });
+                                if (actions.shader.updateData) {
+                                  actions.shader.updateData(id, { palette: value });
                                 }
                               },
                               formatValue: (value: number) =>
-                                paletteNames[Math.floor(value)] || 'Monochrome',
+                                paletteNames[Math.floor(value)] || paletteNames[0],
                             },
                           ]
                         : shaderType === 'matrixDither'
                           ? [
                               {
-                                label: 'Matrix Size',
+                                label: t('canvasNodes.shaderNode.sliders.matrixSize'),
                                 value: matrixSize,
                                 min: 2,
                                 max: 8,
                                 step: 1,
                                 onChange: (value: number) => {
-                                  if (data.onUpdateData) {
-                                    data.onUpdateData(id, { matrixSize: value });
+                                  if (actions.shader.updateData) {
+                                    actions.shader.updateData(id, { matrixSize: value });
                                   }
                                 },
                                 formatValue: (value: number) =>
                                   `${value.toFixed(0)}x${value.toFixed(0)}`,
                               },
                               {
-                                label: 'Bias',
+                                label: t('canvasNodes.shaderNode.sliders.bias'),
                                 value: bias,
                                 min: -1,
                                 max: 1,
                                 step: 0.01,
                                 onChange: (value: number) => {
-                                  if (data.onUpdateData) {
-                                    data.onUpdateData(id, { bias: value });
+                                  if (actions.shader.updateData) {
+                                    actions.shader.updateData(id, { bias: value });
                                   }
                                 },
                                 formatValue: (value: number) => value.toFixed(2),
@@ -846,40 +820,40 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                           : shaderType === 'ascii'
                             ? [
                                 {
-                                  label: 'Character Size',
+                                  label: t('canvasNodes.shaderNode.sliders.charSize'),
                                   value: asciiCharSize,
                                   min: 2,
                                   max: 32,
                                   step: 1,
                                   onChange: (value: number) => {
-                                    if (data.onUpdateData) {
-                                      data.onUpdateData(id, { asciiCharSize: value });
+                                    if (actions.shader.updateData) {
+                                      actions.shader.updateData(id, { asciiCharSize: value });
                                     }
                                   },
                                   formatValue: (value: number) => `${value.toFixed(0)}px`,
                                 },
                                 {
-                                  label: 'Contrast',
+                                  label: t('canvasNodes.shaderNode.sliders.contrast'),
                                   value: asciiContrast,
                                   min: 0.1,
                                   max: 3,
                                   step: 0.1,
                                   onChange: (value: number) => {
-                                    if (data.onUpdateData) {
-                                      data.onUpdateData(id, { asciiContrast: value });
+                                    if (actions.shader.updateData) {
+                                      actions.shader.updateData(id, { asciiContrast: value });
                                     }
                                   },
                                   formatValue: (value: number) => value.toFixed(1),
                                 },
                                 {
-                                  label: 'Brightness',
+                                  label: t('canvasNodes.shaderNode.sliders.brightness'),
                                   value: asciiBrightness,
                                   min: -0.5,
                                   max: 0.5,
                                   step: 0.01,
                                   onChange: (value: number) => {
-                                    if (data.onUpdateData) {
-                                      data.onUpdateData(id, { asciiBrightness: value });
+                                    if (actions.shader.updateData) {
+                                      actions.shader.updateData(id, { asciiBrightness: value });
                                     }
                                   },
                                   formatValue: (value: number) => value.toFixed(2),
@@ -888,40 +862,40 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                             : shaderType === 'duotone'
                               ? [
                                   {
-                                    label: 'Intensity',
+                                    label: t('canvasNodes.shaderNode.sliders.intensity'),
                                     value: duotoneIntensity,
                                     min: 0,
                                     max: 1,
                                     step: 0.01,
                                     onChange: (value: number) => {
-                                      if (data.onUpdateData) {
-                                        data.onUpdateData(id, { duotoneIntensity: value });
+                                      if (actions.shader.updateData) {
+                                        actions.shader.updateData(id, { duotoneIntensity: value });
                                       }
                                     },
                                     formatValue: (value: number) => `${Math.round(value * 100)}%`,
                                   },
                                   {
-                                    label: 'Contrast',
+                                    label: t('canvasNodes.shaderNode.sliders.contrast'),
                                     value: duotoneContrast,
                                     min: 0.5,
                                     max: 2,
                                     step: 0.01,
                                     onChange: (value: number) => {
-                                      if (data.onUpdateData) {
-                                        data.onUpdateData(id, { duotoneContrast: value });
+                                      if (actions.shader.updateData) {
+                                        actions.shader.updateData(id, { duotoneContrast: value });
                                       }
                                     },
                                     formatValue: (value: number) => value.toFixed(2),
                                   },
                                   {
-                                    label: 'Brightness',
+                                    label: t('canvasNodes.shaderNode.sliders.brightness'),
                                     value: duotoneBrightness,
                                     min: -0.5,
                                     max: 0.5,
                                     step: 0.01,
                                     onChange: (value: number) => {
-                                      if (data.onUpdateData) {
-                                        data.onUpdateData(id, { duotoneBrightness: value });
+                                      if (actions.shader.updateData) {
+                                        actions.shader.updateData(id, { duotoneBrightness: value });
                                       }
                                     },
                                     formatValue: (value: number) => value.toFixed(2),
@@ -929,95 +903,97 @@ const ShaderNodeComponent: React.FC<NodeProps<Node<ShaderNodeData>>> = ({
                                 ]
                               : [
                                   {
-                                    label: 'Tape Wave',
+                                    label: t('canvasNodes.shaderNode.sliders.tapeWave'),
                                     value: tapeWaveIntensity,
                                     min: 0,
                                     max: 2,
                                     step: 0.01,
                                     onChange: (value: number) => {
-                                      if (data.onUpdateData) {
-                                        data.onUpdateData(id, { tapeWaveIntensity: value });
+                                      if (actions.shader.updateData) {
+                                        actions.shader.updateData(id, { tapeWaveIntensity: value });
                                       }
                                     },
                                     formatValue: (value: number) => value.toFixed(2),
                                   },
                                   {
-                                    label: 'Tape Crease',
+                                    label: t('canvasNodes.shaderNode.sliders.tapeCrease'),
                                     value: tapeCreaseIntensity,
                                     min: 0,
                                     max: 2,
                                     step: 0.01,
                                     onChange: (value: number) => {
-                                      if (data.onUpdateData) {
-                                        data.onUpdateData(id, { tapeCreaseIntensity: value });
+                                      if (actions.shader.updateData) {
+                                        actions.shader.updateData(id, {
+                                          tapeCreaseIntensity: value,
+                                        });
                                       }
                                     },
                                     formatValue: (value: number) => value.toFixed(2),
                                   },
                                   {
-                                    label: 'Switching Noise',
+                                    label: t('canvasNodes.shaderNode.sliders.switchingNoise'),
                                     value: switchingNoiseIntensity,
                                     min: 0,
                                     max: 2,
                                     step: 0.01,
                                     onChange: (value: number) => {
-                                      if (data.onUpdateData) {
-                                        data.onUpdateData(id, { switchingNoiseIntensity: value });
+                                      if (actions.shader.updateData) {
+                                        actions.shader.updateData(id, {
+                                          switchingNoiseIntensity: value,
+                                        });
                                       }
                                     },
                                     formatValue: (value: number) => value.toFixed(2),
                                   },
                                   {
-                                    label: 'Bloom',
+                                    label: t('canvasNodes.shaderNode.sliders.bloom'),
                                     value: bloomIntensity,
                                     min: 0,
                                     max: 2,
                                     step: 0.01,
                                     onChange: (value: number) => {
-                                      if (data.onUpdateData) {
-                                        data.onUpdateData(id, { bloomIntensity: value });
+                                      if (actions.shader.updateData) {
+                                        actions.shader.updateData(id, { bloomIntensity: value });
                                       }
                                     },
                                     formatValue: (value: number) => value.toFixed(2),
                                   },
                                   {
-                                    label: 'AC Beat',
+                                    label: t('canvasNodes.shaderNode.sliders.acBeat'),
                                     value: acBeatIntensity,
                                     min: 0,
                                     max: 2,
                                     step: 0.01,
                                     onChange: (value: number) => {
-                                      if (data.onUpdateData) {
-                                        data.onUpdateData(id, { acBeatIntensity: value });
+                                      if (actions.shader.updateData) {
+                                        actions.shader.updateData(id, { acBeatIntensity: value });
                                       }
                                     },
                                     formatValue: (value: number) => value.toFixed(2),
                                   },
                                 ];
 
-                  data.onViewFullscreen(resultImageUrl, data.resultImageBase64, sliders);
+                  actions.node.viewFullscreen(resultImageUrl, data.resultImageBase64, sliders);
                 }
               }}
-              onMouseDown={(e) => e.stopPropagation()}
-              className="p-1.5 rounded-md bg-neutral-950/60 hover:bg-neutral-950/80 text-neutral-300 hover:text-white border-node border-neutral-700/50 hover:border-neutral-600/70 transition-colors"
+              className="bg-background/80"
               title={t('common.viewFullscreen')}
+              aria-label={t('common.viewFullscreen')}
             >
               <Maximize2 size={14} strokeWidth={2} />
-            </NodeButton>
-            <NodeButton
-              variant="ghost"
-              size="xs"
+            </NodeHeaderIconButton>
+            <NodeHeaderIconButton
               onClick={handleDownload}
-              onMouseDown={(e) => e.stopPropagation()}
-              className="p-1.5 rounded-md bg-neutral-950/60 hover:bg-neutral-950/80 text-neutral-300 hover:text-white border-node border-neutral-700/50 hover:border-neutral-600/70 transition-colors"
+              className="bg-background/80"
               title={hasVideoResult ? t('common.downloadVideo') : t('common.downloadImage')}
+              aria-label={hasVideoResult ? t('common.downloadVideo') : t('common.downloadImage')}
             >
               <Download size={14} strokeWidth={2} />
-            </NodeButton>
+            </NodeHeaderIconButton>
           </div>
         </div>
       )}
-    </NodeContainer>
+    </NodeShell>
   );
 };
 
@@ -1167,6 +1143,9 @@ export const ShaderNode = memo(ShaderNodeComponent, (prevProps, nextProps) => {
     prevProps.id === nextProps.id &&
     prevProps.selected === nextProps.selected &&
     prevProps.dragging === nextProps.dragging &&
+    prevProps.width === nextProps.width &&
+    prevProps.data.isBrandActive === nextProps.data.isBrandActive &&
+    prevProps.data.resultVideoUrl === nextProps.data.resultVideoUrl &&
     prevProps.data.isLoading === nextProps.data.isLoading &&
     prevProps.data.resultImageUrl === nextProps.data.resultImageUrl &&
     prevProps.data.resultImageBase64 === nextProps.data.resultImageBase64

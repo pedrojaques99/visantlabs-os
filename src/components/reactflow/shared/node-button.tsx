@@ -4,7 +4,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { Button } from '@/components/ui/button';
 
 const nodeButtonVariants = cva(
-  'rounded-md text-sm transition-[color,background-color,border-color,box-shadow,opacity,filter] flex items-center justify-center gap-3 whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 nodrag nopan shadow-sm hover:shadow-md',
+  'rounded-md text-sm transition-[color,background-color,border-color,opacity] duration-[var(--dur-fast)] ease-[var(--ease-out)] flex items-center justify-center gap-3 whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 nodrag nopan focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
   {
     variants: {
       variant: {
@@ -23,7 +23,7 @@ const nodeButtonVariants = cva(
         success:
           'bg-neutral-800/40 hover:bg-success/20 border border-neutral-700/30 hover:border-success/50 text-neutral-400 hover:text-success',
         ghost:
-          'bg-transparent hover:bg-neutral-900/40 border-none text-neutral-400 hover:text-neutral-200 shadow-none hover:shadow-none',
+          'bg-transparent hover:bg-neutral-900/40 border-none text-neutral-400 hover:text-neutral-200',
       },
       size: {
         default: 'w-fit h-fit px-6 py-4',

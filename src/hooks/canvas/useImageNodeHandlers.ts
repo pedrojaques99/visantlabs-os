@@ -43,6 +43,7 @@ interface UseImageNodeHandlersParams {
   isAuthenticated: boolean | null;
   handleImageNodeDataUpdate?: (nodeId: string, newData: Partial<ImageNodeData>) => void;
   handleView?: (mockup: Mockup) => void;
+  handleViewOutput?: (imageUrl: string) => void;
   handleEdit?: (mockup: Mockup) => void;
   onDeleteMockup?: (id: string) => void;
   handlersRef?: React.MutableRefObject<any>;
@@ -69,6 +70,7 @@ export const useImageNodeHandlers = ({
   isAuthenticated,
   handleImageNodeDataUpdate,
   handleView,
+  handleViewOutput,
   handleEdit,
   onDeleteMockup,
   handlersRef,
@@ -246,22 +248,15 @@ export const useImageNodeHandlers = ({
     if (!imageUrl) return;
 
     if (node.type === 'image') {
-      const imageData = node.data as ImageNodeData;
-      if (imageData.onView) {
-        imageData.onView(imageData.mockup);
-      } else {
-        window.open(imageUrl, '_blank');
-      }
+      const mockup = (node.data as ImageNodeData).mockup;
+      if (handleView && mockup) handleView(mockup);
+      else window.open(imageUrl, '_blank');
+    } else if (handleViewOutput) {
+      handleViewOutput(imageUrl);
     } else {
-      // Generic viewer for other types
-      const nodeData = node.data as any;
-      if (nodeData.onView) {
-        nodeData.onView(imageUrl);
-      } else {
-        window.open(imageUrl, '_blank');
-      }
+      window.open(imageUrl, '_blank');
     }
-  }, [imageContextMenu, nodes, getImageUrlFromNode]);
+  }, [imageContextMenu, nodes, getImageUrlFromNode, handleView, handleViewOutput]);
 
   // Generic copy handler - supports all node types with media
   const handleCopy = useCallback(async () => {
@@ -466,11 +461,6 @@ export const useImageNodeHandlers = ({
         data: {
           ...imageData,
           mockup: duplicatedMockup,
-          onView: handleView,
-          onEdit: handleEdit,
-          onDelete: onDeleteMockup,
-          onUpload: handlersRef?.current?.handleUploadImage || (() => {}),
-          onUpdateData: handleImageNodeDataUpdate,
         } as ImageNodeData,
       };
 
@@ -498,12 +488,6 @@ export const useImageNodeHandlers = ({
           isGeneratingPrompt: false,
         } as any,
       };
-
-      if (node.type === 'output' && (duplicatedNode.data as OutputNodeData).onView) {
-        (duplicatedNode.data as OutputNodeData).onView = (imageUrl: string) => {
-          window.open(imageUrl, '_blank');
-        };
-      }
 
       setNodes((nds: Node<FlowNodeData>[]) => {
         const newNodes = [...nds, duplicatedNode];

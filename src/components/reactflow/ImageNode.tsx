@@ -1,6 +1,7 @@
 import React, { useRef, useState, useCallback, memo, useEffect } from 'react';
-import { type NodeProps, useNodes, useEdges, useReactFlow, NodeResizer } from '@xyflow/react';
-import { Upload, UploadCloud, Copy, X } from '@/lib/ui/icons';
+import { useCanvasActions, useCanvasUserMockups } from '@/components/canvas/CanvasActionsContext';
+import { type NodeProps, useReactFlow, useStore } from '@xyflow/react';
+import { Upload, Copy, X } from '@/lib/ui/icons';
 import type { ImageNodeData } from '@/types/reactFlow';
 import { getImageUrl } from '@/utils/imageUtils';
 import { cn } from '@/lib/utils';
@@ -9,11 +10,11 @@ import { aiApi } from '@/services/aiApi';
 import { normalizeImageToBase64 } from '@/services/reactFlowService';
 import { toast } from 'sonner';
 import { ConfirmationModal } from '../ConfirmationModal';
-import { Textarea } from '@/components/ui/textarea';
+import { PromptField } from './shared/PromptField';
+import { MediaSlot } from './shared/MediaSlot';
 import { NodeHandles } from './shared/NodeHandles';
-import { NodeLabel } from './shared/NodeLabel';
+import { NodeCaption, NodeShell } from './shared/NodeShell';
 import { NodePlaceholder } from './shared/NodePlaceholder';
-import { NodeContainer } from './shared/NodeContainer';
 import { NodeImageContainer } from './shared/NodeImageContainer';
 import { NodeActionBar } from './shared/NodeActionBar';
 import { ImageNodeActionButtons } from './shared/ImageNodeActionButtons';
@@ -23,27 +24,27 @@ import { MockupPresetModal } from '../MockupPresetModal';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useMockupLike } from '@/hooks/useMockupLike';
 import { NodeButton } from './shared/node-button';
+import { NodeLabel } from './shared/node-label';
 import { fileToBase64, validateFile } from '@/utils/fileUtils';
-import { useNodeResize } from '@/hooks/canvas/useNodeResize';
-import { NODE_LAYOUT, NODE_TYPES } from '@/constants/nodeLayout';
+import { NODE_TYPES } from '@/constants/nodeLayout';
 import { useBaseNode } from '@/hooks/canvas/useBaseNode';
 import { ImageEditor, type ImageEditorResult } from '@/components/image-editor/ImageEditor';
 
-import { Input } from '@/components/ui/input';
 import { copyToClipboard } from '@/utils/clipboard';
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const ImageNode = memo(({ data, selected, id, dragging }: NodeProps<any>) => {
+export const ImageNode = memo(({ data, selected, id, dragging, width }: NodeProps<any>) => {
+  const actions = useCanvasActions();
+  const userMockups = useCanvasUserMockups();
   const { t } = useTranslation();
-  const nodes = useNodes();
-  const edges = useEdges();
   const { setNodes, getNode, getZoom } = useReactFlow();
   const nodeData = data as ImageNodeData;
   const { handleResize: baseResize, handleFitToContent: baseFitToContent } = useBaseNode(
     id,
-    nodeData
+    nodeData,
+    actions.image.resize
   );
 
   const mockup = nodeData?.mockup ?? ({} as Mockup);
@@ -56,8 +57,6 @@ export const ImageNode = memo(({ data, selected, id, dragging }: NodeProps<any>)
 
   const containerRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
-  const descriptionTextareaRef = useRef<HTMLTextAreaElement>(null);
-  const imageInputRef = useRef<HTMLInputElement>(null);
   const prevDimensionsRef = useRef<{ width?: number; height?: number }>({});
 
   const [isSaving, setIsSaving] = useState(false);
@@ -71,25 +70,22 @@ export const ImageNode = memo(({ data, selected, id, dragging }: NodeProps<any>)
     mockupId: mockup._id || undefined,
     isLiked,
     onLikeStateChange: (newIsLiked) => {
-      nodeData.onUpdateData?.(String(id), {
+      actions.image.updateData?.(String(id), {
         mockup: { ...mockup, isLiked: newIsLiked },
       } as any);
     },
     translationKeyPrefix: 'canvasNodes.imageNode',
   });
 
-  // Check if image was generated from a generating node
-  const isGenerated =
-    imageUrl &&
-    edges?.length > 0 &&
-    nodes?.length > 0 &&
-    (() => {
-      const incomingEdge = edges.find((e) => e.target === id);
-      const sourceNode = incomingEdge ? nodes.find((n) => n.id === incomingEdge.source) : null;
-      return sourceNode
-        ? (NODE_TYPES.GENERATIVE as readonly string[]).includes(sourceNode.type || '')
-        : false;
-    })();
+  // Was the image produced by a generating node? Narrow selector: re-renders only when the
+  // boolean flips, never on drag frames.
+  const generatedBySource = useStore((s) => {
+    const incoming = s.edges.find((e) => e.target === id);
+    if (!incoming) return false;
+    const source = s.nodeLookup.get(incoming.source);
+    return (NODE_TYPES.GENERATIVE as readonly string[]).includes(source?.type || '');
+  });
+  const isGenerated = !!imageUrl && generatedBySource;
 
   // Sync local description with node data
   useEffect(() => {
@@ -97,15 +93,6 @@ export const ImageNode = memo(({ data, selected, id, dragging }: NodeProps<any>)
       setLocalDescription(nodeData.description);
     }
   }, [nodeData.description]);
-
-  // Auto-resize textarea
-  useEffect(() => {
-    const textarea = descriptionTextareaRef.current;
-    if (textarea) {
-      textarea.style.height = 'auto';
-      textarea.style.height = `${textarea.scrollHeight}px`;
-    }
-  }, [description]);
 
   // Auto-resize node to match image aspect ratio
   useEffect(() => {
@@ -140,7 +127,7 @@ export const ImageNode = memo(({ data, selected, id, dragging }: NodeProps<any>)
             : n
         )
       );
-      nodeData.onResize?.(id, currentWidth, newHeight);
+      actions.image.resize?.(id, currentWidth, newHeight);
     }
   }, [imageUrl, nodeData.imageWidth, nodeData.imageHeight, id, getNode, setNodes, nodeData]);
 
@@ -150,13 +137,16 @@ export const ImageNode = memo(({ data, selected, id, dragging }: NodeProps<any>)
 
     const { naturalWidth, naturalHeight } = img;
     if (naturalWidth > 0 && naturalHeight > 0) {
-      nodeData.onUpdateData?.(String(id), { imageWidth: naturalWidth, imageHeight: naturalHeight });
+      actions.image.updateData?.(String(id), {
+        imageWidth: naturalWidth,
+        imageHeight: naturalHeight,
+      });
     }
   }, [imageUrl, id, nodeData]);
 
   const handleResize = useCallback(
-    (_: any, params: { width: number; height: number }) => {
-      baseResize(params.width, params.height);
+    (w: number, h: number) => {
+      baseResize(w, h);
     },
     [baseResize]
   );
@@ -184,7 +174,7 @@ export const ImageNode = memo(({ data, selected, id, dragging }: NodeProps<any>)
         isLiked,
       });
 
-      nodeData.onUpdateData?.(String(id), {
+      actions.image.updateData?.(String(id), {
         mockup: { ...mockup, _id: savedMockup._id, imageUrl, isLiked },
       } as any);
 
@@ -200,7 +190,7 @@ export const ImageNode = memo(({ data, selected, id, dragging }: NodeProps<any>)
   }, [imageUrl, isSaving, isSaved, isLiked, nodeData, id, mockup, t]);
 
   const handleDescribe = useCallback(async () => {
-    if (!imageUrl || isDescribing || !nodeData.addTextNode) return;
+    if (!imageUrl || isDescribing || !actions.node.addTextNode) return;
 
     let imageInput: string | { base64: string; mimeType: string };
 
@@ -243,15 +233,15 @@ export const ImageNode = memo(({ data, selected, id, dragging }: NodeProps<any>)
       }
     }
 
-    nodeData.onUpdateData?.(String(id), { isDescribing: true });
+    actions.image.updateData?.(String(id), { isDescribing: true });
 
     try {
       const generatedDescription = await aiApi.describeImage(imageInput);
-      const currentNode = nodes.find((n) => n.id === id);
+      const currentNode = getNode(id);
 
       if (!currentNode) {
         toast.error(t('canvasNodes.imageNode.failedToFindCurrentNode'), { duration: 3000 });
-        nodeData.onUpdateData?.(String(id), { isDescribing: false });
+        actions.image.updateData?.(String(id), { isDescribing: false });
         return;
       }
 
@@ -267,11 +257,11 @@ export const ImageNode = memo(({ data, selected, id, dragging }: NodeProps<any>)
 
       if (isNaN(newNodePosition.x) || isNaN(newNodePosition.y)) {
         toast.error(t('canvasNodes.imageNode.invalidNodePosition'), { duration: 3000 });
-        nodeData.onUpdateData?.(String(id), { isDescribing: false });
+        actions.image.updateData?.(String(id), { isDescribing: false });
         return;
       }
 
-      const newNodeId = nodeData.addTextNode(newNodePosition, generatedDescription, true);
+      const newNodeId = actions.node.addTextNode(newNodePosition, generatedDescription, true);
       if (newNodeId) {
         toast.success(t('canvas.imageDescriptionGenerated'), { duration: 2000 });
       } else {
@@ -281,14 +271,14 @@ export const ImageNode = memo(({ data, selected, id, dragging }: NodeProps<any>)
       console.error('Failed to describe image:', error);
       toast.error(error?.message || t('canvas.failedToGenerateDescription'), { duration: 3000 });
     } finally {
-      nodeData.onUpdateData?.(String(id), { isDescribing: false });
+      actions.image.updateData?.(String(id), { isDescribing: false });
     }
-  }, [imageUrl, isDescribing, nodeData, id, nodes, mockup, t]);
+  }, [imageUrl, isDescribing, nodeData, id, getNode, mockup, t]);
 
   const handleDescriptionChange = useCallback(
     (value: string) => {
       setLocalDescription(value);
-      nodeData.onUpdateData?.(String(id), { description: value });
+      actions.image.updateData?.(String(id), { description: value });
     },
     [nodeData, id]
   );
@@ -301,14 +291,14 @@ export const ImageNode = memo(({ data, selected, id, dragging }: NodeProps<any>)
 
   const handleClearDescription = useCallback(() => {
     setLocalDescription('');
-    nodeData.onUpdateData?.(String(id), { description: undefined });
+    actions.image.updateData?.(String(id), { description: undefined });
     toast.success(t('canvasNodes.imageNode.descriptionCleared'), { duration: 2000 });
   }, [nodeData, id, t]);
 
   const handleImageEditorResult = useCallback(
     (result: ImageEditorResult) => {
       if (result.imageUrl) {
-        nodeData.onUpdateData?.(String(id), {
+        actions.image.updateData?.(String(id), {
           mockup: { ...mockup, imageUrl: result.imageUrl, imageBase64: result.base64 },
         } as any);
       }
@@ -317,19 +307,10 @@ export const ImageNode = memo(({ data, selected, id, dragging }: NodeProps<any>)
     [nodeData, id, mockup]
   );
 
-  const handleUploadClick = useCallback((e: React.MouseEvent) => {
-    e.stopPropagation();
-    imageInputRef.current?.click();
-  }, []);
-
-  const handleFileChange = useCallback(
-    async (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (!file || !nodeData.onUpload) return;
-
-      if (imageInputRef.current) {
-        imageInputRef.current.value = '';
-      }
+  const handleFiles = useCallback(
+    async (files: File[]) => {
+      const file = files[0];
+      if (!file || !actions.image.upload) return;
 
       const error = validateFile(file, 'image');
       if (error) {
@@ -344,7 +325,7 @@ export const ImageNode = memo(({ data, selected, id, dragging }: NodeProps<any>)
           toast.error(t('upload.couldNotProcess'), { duration: 3000 });
           return;
         }
-        nodeData.onUpload(id, b64);
+        actions.image.upload(id, b64);
         toast.success(t('canvasNodes.imageNode.uploadImageTitle'), { duration: 2000 });
       } catch (error: any) {
         toast.error(error?.message || t('upload.couldNotProcess'), {
@@ -376,12 +357,17 @@ export const ImageNode = memo(({ data, selected, id, dragging }: NodeProps<any>)
   };
 
   return (
-    <NodeContainer
+    <NodeShell
+      type="image"
+      hideHeader
       selected={selected}
       dragging={dragging}
+      width={width}
       containerRef={containerRef}
       warning={nodeData.oversizedWarning}
       onFitToContent={handleFitToContent}
+      resizer={{ keepAspectRatio: true }}
+      onResize={handleResize}
       className={cn('group', dragging ? 'node-dragging' : 'node-dragging-static')}
       style={
         imageUrl
@@ -389,19 +375,6 @@ export const ImageNode = memo(({ data, selected, id, dragging }: NodeProps<any>)
           : undefined
       }
     >
-      {selected && !dragging && (
-        <NodeResizer
-          color="var(--brand-cyan)"
-          isVisible={selected}
-          minWidth={NODE_LAYOUT.MIN_WIDTH}
-          minHeight={NODE_LAYOUT.MIN_HEIGHT}
-          maxWidth={NODE_LAYOUT.MAX_WIDTH}
-          maxHeight={NODE_LAYOUT.MAX_HEIGHT}
-          keepAspectRatio={true}
-          onResize={handleResize}
-        />
-      )}
-
       <NodeHandles />
 
       <NodeImageContainer
@@ -434,20 +407,14 @@ export const ImageNode = memo(({ data, selected, id, dragging }: NodeProps<any>)
             emptyMessage={t('canvasNodes.imageNode.noImage')}
             emptySubmessage={t('canvasNodes.imageNode.uploadImage')}
             uploadButton={
-              !isGenerating && nodeData.onUpload ? (
-                <>
-                  <Input
-                    ref={imageInputRef}
-                    type="file"
-                    accept="image/*"
-                    onChange={handleFileChange}
-                    className="hidden"
-                  />
-                  <NodeButton onClick={handleUploadClick}>
-                    <UploadCloud size={14} />
-                    {t('canvasNodes.imageNode.uploadImageTitle')}
-                  </NodeButton>
-                </>
+              !isGenerating && actions.image.upload ? (
+                <MediaSlot
+                  onFiles={handleFiles}
+                  accept="image/*"
+                  icon={Upload}
+                  label={t('canvasNodes.imageNode.uploadImageTitle')}
+                  hint={t('canvasNodes.imageNode.uploadHint')}
+                />
               ) : undefined
             }
           />
@@ -456,7 +423,7 @@ export const ImageNode = memo(({ data, selected, id, dragging }: NodeProps<any>)
 
       {imageUrl && (
         <div className="absolute top-0 left-0 w-full z-10 bg-gradient-to-b from-black/50 to-transparent pointer-events-none">
-          <NodeLabel label={nodeData.label} />
+          <NodeCaption label={nodeData.label} />
         </div>
       )}
 
@@ -468,9 +435,7 @@ export const ImageNode = memo(({ data, selected, id, dragging }: NodeProps<any>)
           )}
         >
           <div className="flex items-center justify-between mb-[var(--node-gap-sm)]">
-            <label className="text-xs text-neutral-400">
-              {t('canvasNodes.imageNode.description')}
-            </label>
+            <NodeLabel className="mb-0 text-xs">{t('canvasNodes.imageNode.description')}</NodeLabel>
             <div className="flex items-center gap-1">
               <NodeButton
                 variant="ghost"
@@ -478,8 +443,9 @@ export const ImageNode = memo(({ data, selected, id, dragging }: NodeProps<any>)
                   e.stopPropagation();
                   handleCopyDescription();
                 }}
-                className="p-1"
+                size="xs"
                 title={t('canvasNodes.imageNode.copyDescription')}
+                aria-label={t('canvasNodes.imageNode.copyDescription')}
                 onMouseDown={(e) => e.stopPropagation()}
               >
                 <Copy size={10} strokeWidth={2} />
@@ -490,29 +456,24 @@ export const ImageNode = memo(({ data, selected, id, dragging }: NodeProps<any>)
                   e.stopPropagation();
                   handleClearDescription();
                 }}
-                className="p-1"
+                size="xs"
                 title={t('canvasNodes.imageNode.clearDescription')}
+                aria-label={t('canvasNodes.imageNode.clearDescription')}
                 onMouseDown={(e) => e.stopPropagation()}
               >
                 <X size={10} strokeWidth={2} />
               </NodeButton>
             </div>
           </div>
-          <Textarea
-            ref={descriptionTextareaRef}
+          <PromptField
             value={description}
-            onChange={(e) => {
-              e.stopPropagation();
-              const textarea = e.currentTarget;
-              textarea.style.height = 'auto';
-              textarea.style.height = `${textarea.scrollHeight}px`;
-              handleDescriptionChange(e.target.value);
-            }}
-            onMouseDown={(e) => e.stopPropagation()}
+            onChange={handleDescriptionChange}
+            minHeight={24}
+            maxHeight={240}
             onClick={(e) => e.stopPropagation()}
-            className="text-xs resize-none nodrag nopan overflow-hidden"
+            onMouseDown={(e) => e.stopPropagation()}
+            className="text-xs"
             placeholder={t('canvasNodes.imageNode.imageDescriptionPlaceholder')}
-            style={{ minHeight: '24px' }}
           />
         </div>
       )}
@@ -520,15 +481,15 @@ export const ImageNode = memo(({ data, selected, id, dragging }: NodeProps<any>)
       {!dragging && imageUrl && (
         <NodeActionBar selected={selected} getZoom={getZoom}>
           <ImageNodeActionButtons
-            onView={() => nodeData.onView?.(mockup)}
-            showView={!!nodeData.onView}
+            onView={() => actions.image.view?.(mockup)}
+            showView={!!actions.image.view}
             onDownload={handleDownload}
             isDownloading={isDownloading}
             showDownload={isGenerated}
             onDelete={() => setShowDeleteModal(true)}
-            showDelete={!!nodeData.onDelete}
+            showDelete={!!actions.node.remove}
             onBrandKit={() => setShowBrandKitModal(true)}
-            showBrandKit={!!nodeData.onBrandKit}
+            showBrandKit={!!actions.node.brandKit}
             brandKitDisabled={!imageUrl}
             onLike={handleToggleLike}
             isLiked={isLiked}
@@ -555,22 +516,22 @@ export const ImageNode = memo(({ data, selected, id, dragging }: NodeProps<any>)
             })}
             rating={nodeData.feedbackRating ?? null}
             onRatingChange={(rating) =>
-              nodeData.onUpdateData?.(String(id), { feedbackRating: rating })
+              actions.image.updateData?.(String(id), { feedbackRating: rating })
             }
           />
         </NodeActionBar>
       )}
 
-      {nodeData.onBrandKit && (
+      {actions.node.brandKit && (
         <MockupPresetModal
           isOpen={showBrandKitModal}
           selectedPresetId=""
           onClose={() => setShowBrandKitModal(false)}
           onSelectPresets={(presetIds) => {
-            nodeData.onBrandKit?.(String(id), presetIds);
+            actions.node.brandKit?.(String(id), presetIds);
             setShowBrandKitModal(false);
           }}
-          userMockups={nodeData.userMockups || []}
+          userMockups={userMockups}
           isLoading={false}
           multiSelect={true}
           maxSelections={5}
@@ -591,7 +552,7 @@ export const ImageNode = memo(({ data, selected, id, dragging }: NodeProps<any>)
         isOpen={showDeleteModal}
         onClose={() => setShowDeleteModal(false)}
         onConfirm={() => {
-          nodeData.onDelete?.(mockup._id || '');
+          actions.node.remove?.(mockup._id || id);
           setShowDeleteModal(false);
         }}
         title={t('canvasNodes.imageNode.deleteMockup')}
@@ -600,6 +561,6 @@ export const ImageNode = memo(({ data, selected, id, dragging }: NodeProps<any>)
         cancelText={t('common.cancel')}
         variant="danger"
       />
-    </NodeContainer>
+    </NodeShell>
   );
 });

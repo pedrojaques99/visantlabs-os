@@ -410,7 +410,7 @@ export const AdminProductsPage: React.FC = () => {
     return (
       <div
         className={cn(
-          'flex items-center justify-center bg-neutral-950 text-white font-mono',
+          'flex items-center justify-center bg-background text-foreground font-mono',
           inShell ? 'min-h-full' : 'min-h-screen'
         )}
       >
@@ -424,7 +424,7 @@ export const AdminProductsPage: React.FC = () => {
       <SEO title={t('admin.products.admin_produtos')} noindex={true} />
       <div
         className={cn(
-          'bg-neutral-950 text-neutral-300 relative pb-20',
+          'bg-background text-foreground/80 relative pb-20',
           inShell ? 'min-h-full pt-6' : 'min-h-screen pt-14'
         )}
       >
@@ -449,11 +449,11 @@ export const AdminProductsPage: React.FC = () => {
 
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
             <div>
-              <h1 className="text-3xl font-bold text-neutral-100 flex items-center gap-3">
+              <h1 className="text-3xl font-bold text-foreground flex items-center gap-3">
                 <Package className="text-foreground h-8 w-8" />
                 Gestão de Produtos
               </h1>
-              <p className="text-neutral-500 mt-1">
+              <p className="text-muted-foreground mt-1">
                 {t('admin.products.gerencie_pacotes_de_crditos_e_plano')}
               </p>
             </div>
@@ -463,7 +463,7 @@ export const AdminProductsPage: React.FC = () => {
                 onClick={handleSeedDefaults}
                 variant="outline"
                 size="sm"
-                className="bg-neutral-900 border-neutral-800 hover:bg-neutral-800 text-neutral-400"
+                className="bg-card border-border hover:bg-muted text-muted-foreground"
               >
                 Semear Padrões
               </Button>
@@ -471,7 +471,7 @@ export const AdminProductsPage: React.FC = () => {
                 onClick={handleFetch}
                 variant="outline"
                 size="sm"
-                className="bg-neutral-900 border-neutral-800 hover:bg-neutral-800"
+                className="bg-card border-border hover:bg-muted"
               >
                 <RefreshCw className={cn('h-4 w-4 mr-2', isLoading && 'animate-spin')} />
                 Sincronizar
@@ -489,22 +489,22 @@ export const AdminProductsPage: React.FC = () => {
 
           <Tabs value={activeTab} onValueChange={(v: any) => setActiveTab(v)} className="w-full">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
-              <TabsList className="bg-neutral-900 border border-neutral-800 p-1">
+              <TabsList className="bg-card border border-border p-1">
                 <TabsTrigger
                   value="credit_package"
-                  className="data-[state=active]:bg-neutral-800 data-[state=active]:text-brand-cyan"
+                  className="data-[state=active]:bg-muted data-[state=active]:text-brand-cyan"
                 >
                   Pacotes de Créditos
                 </TabsTrigger>
                 <TabsTrigger
                   value="subscription_plan"
-                  className="data-[state=active]:bg-neutral-800 data-[state=active]:text-brand-cyan"
+                  className="data-[state=active]:bg-muted data-[state=active]:text-brand-cyan"
                 >
                   Assinaturas
                 </TabsTrigger>
                 <TabsTrigger
                   value="storage_plan"
-                  className="data-[state=active]:bg-neutral-800 data-[state=active]:text-brand-cyan"
+                  className="data-[state=active]:bg-muted data-[state=active]:text-brand-cyan"
                 >
                   Storage
                 </TabsTrigger>
@@ -516,7 +516,7 @@ export const AdminProductsPage: React.FC = () => {
                   onChange={setSearchQuery}
                   placeholder={t('admin.products.buscar_produto')}
                   iconSize={16}
-                  className="bg-neutral-900 border-neutral-800 focus:border-neutral-600"
+                  className="bg-card border-border focus:border-border"
                   containerClassName="w-full"
                 />
               </div>
@@ -526,12 +526,12 @@ export const AdminProductsPage: React.FC = () => {
               {filteredProducts.map((product) => (
                 <Card
                   key={product.id}
-                  className="bg-neutral-900 border-neutral-800 hover:border-neutral-700 transition-colors group"
+                  className="bg-card border-border hover:border-border transition-colors group"
                 >
                   <CardHeader className="pb-3 flex flex-row items-start justify-between space-y-0">
                     <div>
-                      <CardTitle className="text-xl text-neutral-100">{product.name}</CardTitle>
-                      <CardDescription className="font-mono text-xs text-neutral-500">
+                      <CardTitle className="text-xl text-foreground">{product.name}</CardTitle>
+                      <CardDescription className="font-mono text-xs text-muted-foreground">
                         ID: {product.productId}
                       </CardDescription>
                     </div>
@@ -540,21 +540,21 @@ export const AdminProductsPage: React.FC = () => {
                       className={cn(
                         product.isActive
                           ? 'bg-success/10 text-success border-success/20'
-                          : 'bg-neutral-800 text-neutral-500 border-neutral-700'
+                          : 'bg-muted text-muted-foreground border-border'
                       )}
                     >
                       {product.isActive ? 'Ativo' : 'Inativo'}
                     </Badge>
                   </CardHeader>
                   <CardContent className="space-y-4">
-                    <div className="flex items-center justify-between text-sm py-2 border-b border-white/10">
-                      <span className="text-neutral-500">{t('admin.products.preo_brl')}</span>
-                      <span className="text-neutral-200 font-bold">
+                    <div className="flex items-center justify-between text-sm py-2 border-b border-border">
+                      <span className="text-muted-foreground">{t('admin.products.preo_brl')}</span>
+                      <span className="text-foreground font-bold">
                         R$ {product.priceBRL.toFixed(2)}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between text-sm py-2 border-b border-white/10">
-                      <span className="text-neutral-500">{t('admin.products.crditos')}</span>
+                    <div className="flex items-center justify-between text-sm py-2 border-b border-border">
+                      <span className="text-muted-foreground">{t('admin.products.crditos')}</span>
                       <span className="text-foreground font-mono tabular-nums">
                         {product.credits}
                       </span>
@@ -569,7 +569,7 @@ export const AdminProductsPage: React.FC = () => {
                             <span className="text-2xs text-foreground font-bold uppercase">
                               {t('admin.products.unlimited')}
                             </span>
-                            <p className="text-2xs text-neutral-400">
+                            <p className="text-2xs text-muted-foreground">
                               {product.metadata.unlimitedModels?.length > 0 && 'NB2 '}
                               até{' '}
                               {
@@ -589,7 +589,7 @@ export const AdminProductsPage: React.FC = () => {
                           <CheckCircle2
                             className={cn(
                               'h-3 w-3',
-                              product.stripeProductId ? 'text-success' : 'text-neutral-700'
+                              product.stripeProductId ? 'text-success' : 'text-muted-foreground/70'
                             )}
                           />
                           <span className="text-2xs truncate max-w-full font-mono">
@@ -605,7 +605,9 @@ export const AdminProductsPage: React.FC = () => {
                           <Link2
                             className={cn(
                               'h-3 w-3',
-                              product.paymentLinkBRL ? 'text-brand-cyan' : 'text-neutral-700'
+                              product.paymentLinkBRL
+                                ? 'text-brand-cyan'
+                                : 'text-muted-foreground/70'
                             )}
                           />
                           <span className="text-2xs">
@@ -619,7 +621,7 @@ export const AdminProductsPage: React.FC = () => {
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="flex-1 bg-neutral-950 border border-neutral-800 hover:bg-neutral-800 hover:text-brand-cyan h-9"
+                        className="flex-1 bg-background border border-border hover:bg-muted hover:text-brand-cyan h-9"
                         onClick={() => handleEdit(product)}
                       >
                         <Edit2 className="h-4 w-4 mr-2" />
@@ -628,7 +630,7 @@ export const AdminProductsPage: React.FC = () => {
                       <Button
                         size="sm"
                         variant="ghost"
-                        className="bg-neutral-950 border border-neutral-800 hover:bg-destructive/10 hover:text-destructive hover:border-destructive/20 h-9"
+                        className="bg-background border border-border hover:bg-destructive/10 hover:text-destructive hover:border-destructive/20 h-9"
                         onClick={() => handleDelete(product.id)}
                       >
                         <Trash2 className="h-4 w-4" />
@@ -639,9 +641,9 @@ export const AdminProductsPage: React.FC = () => {
               ))}
 
               {filteredProducts.length === 0 && !isLoading && (
-                <div className="col-span-full py-12 text-center bg-neutral-900/50 border border-dashed border-neutral-800 rounded-xl">
-                  <Package className="h-12 w-12 text-neutral-700 mx-auto mb-4" />
-                  <p className="text-neutral-500">
+                <div className="col-span-full py-12 text-center bg-card/50 border border-dashed border-border rounded-xl">
+                  <Package className="h-12 w-12 text-muted-foreground/70 mx-auto mb-4" />
+                  <p className="text-muted-foreground">
                     {t('admin.products.nenhum_produto_encontrado_nesta_cat')}
                   </p>
                 </div>
@@ -653,14 +655,14 @@ export const AdminProductsPage: React.FC = () => {
 
       {/* Edit Modal / Slide-over */}
       {isEditModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-neutral-950/80 backdrop-blur-sm animate-in fade-in duration-300">
-          <div className="bg-neutral-950 border border-neutral-800 w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-md shadow-2xl slide-in-from-bottom duration-300">
-            <div className="p-6 border-b border-neutral-800 sticky top-0 bg-neutral-950 z-10 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in duration-300">
+          <div className="bg-background border border-border w-full max-w-4xl max-h-[90vh] overflow-y-auto rounded-md shadow-2xl slide-in-from-bottom duration-300">
+            <div className="p-6 border-b border-border sticky top-0 bg-background z-10 flex items-center justify-between">
               <div>
-                <h2 className="text-2xl font-bold text-neutral-100">
+                <h2 className="text-2xl font-bold text-foreground">
                   {isCreating ? 'Novo Produto' : 'Editar Produto'}
                 </h2>
-                <p className="text-neutral-500 text-sm">
+                <p className="text-muted-foreground text-sm">
                   {t('admin.products.preencha_os_detalhes_do_produto_e_l')}
                 </p>
               </div>
@@ -679,18 +681,18 @@ export const AdminProductsPage: React.FC = () => {
               {/* Basic Info */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2">
-                  <label className="text-xs font-bold text-neutral-500 uppercase ">
+                  <label className="text-xs font-bold text-muted-foreground uppercase ">
                     {t('admin.products.id_do_produto_nico')}
                   </label>
                   <Input
                     placeholder={t('admin.products.ex_credits20_planpro')}
                     value={formData.productId}
                     onChange={(e) => setFormData({ ...formData, productId: e.target.value })}
-                    className="bg-neutral-900 border-neutral-800 font-mono"
+                    className="bg-card border-border font-mono"
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-xs font-bold text-neutral-500 uppercase ">
+                  <label className="text-xs font-bold text-muted-foreground uppercase ">
                     {t('admin.products.tipo')}
                   </label>
                   <Select
@@ -701,35 +703,35 @@ export const AdminProductsPage: React.FC = () => {
                       { value: 'subscription_plan', label: 'Plano de Assinatura' },
                       { value: 'storage_plan', label: 'Plano de Storage' },
                     ]}
-                    className="bg-neutral-900 border-neutral-800"
+                    className="bg-card border-border"
                   />
                 </div>
                 <div className="space-y-2 md:col-span-2">
-                  <label className="text-xs font-bold text-neutral-500 uppercase ">
+                  <label className="text-xs font-bold text-muted-foreground uppercase ">
                     {t('admin.products.nome_comercial')}
                   </label>
                   <Input
                     placeholder={t('admin.products.ex_pacote_gamer')}
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="bg-neutral-900 border-neutral-800"
+                    className="bg-card border-border"
                   />
                 </div>
                 <div className="space-y-2 md:col-span-2">
-                  <label className="text-xs font-bold text-neutral-500 uppercase ">
+                  <label className="text-xs font-bold text-muted-foreground uppercase ">
                     {t('admin.products.descrio')}
                   </label>
                   <Textarea
                     placeholder={t('admin.products.descrio_breve_do_que_este_produto_o')}
                     value={formData.description}
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                    className="bg-neutral-900 border-neutral-800 min-h-[80px]"
+                    className="bg-card border-border min-h-[80px]"
                   />
                 </div>
                 {formData.type === 'subscription_plan' && (
                   <>
                     <div className="space-y-2 md:col-span-2">
-                      <label className="text-xs font-bold text-neutral-500 uppercase ">
+                      <label className="text-xs font-bold text-muted-foreground uppercase ">
                         {t('admin.products.benefcios_um_por_linha_para_lista_e')}
                       </label>
                       <Textarea
@@ -750,23 +752,23 @@ export const AdminProductsPage: React.FC = () => {
                             },
                           })
                         }
-                        className="bg-neutral-900 border-neutral-800 min-h-[120px] font-manrope"
+                        className="bg-card border-border min-h-[120px] font-manrope"
                       />
                     </div>
 
                     {/* Unlimited Settings */}
-                    <div className="md:col-span-2 p-4 bg-neutral-900/50 border border-neutral-800 rounded-xl space-y-4">
+                    <div className="md:col-span-2 p-4 bg-card/50 border border-border rounded-xl space-y-4">
                       <h4 className="text-sm font-bold text-foreground flex items-center gap-2">
                         <span className="text-lg">∞</span> Configuração de Unlimited
                       </h4>
-                      <p className="text-xs text-neutral-500">
+                      <p className="text-xs text-muted-foreground">
                         Defina quais modelos/resoluções são ilimitados (não consomem créditos) para
                         este plano.
                       </p>
 
                       <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
-                          <label className="text-xs font-bold text-neutral-500 uppercase">
+                          <label className="text-xs font-bold text-muted-foreground uppercase">
                             {t('admin.products.tier_id')}
                           </label>
                           <Input
@@ -778,11 +780,11 @@ export const AdminProductsPage: React.FC = () => {
                                 metadata: { ...formData.metadata, tier: e.target.value },
                               })
                             }
-                            className="bg-neutral-900 border-neutral-800 font-mono text-sm"
+                            className="bg-card border-border font-mono text-sm"
                           />
                         </div>
                         <div className="space-y-2">
-                          <label className="text-xs font-bold text-neutral-500 uppercase">
+                          <label className="text-xs font-bold text-muted-foreground uppercase">
                             {t('admin.products.storage_gb')}
                           </label>
                           <Input
@@ -798,13 +800,13 @@ export const AdminProductsPage: React.FC = () => {
                                 },
                               })
                             }
-                            className="bg-neutral-900 border-neutral-800 font-mono text-sm"
+                            className="bg-card border-border font-mono text-sm"
                           />
                         </div>
                       </div>
 
                       <div className="space-y-3">
-                        <label className="text-xs font-bold text-neutral-500 uppercase">
+                        <label className="text-xs font-bold text-muted-foreground uppercase">
                           {t('admin.products.resolues_unlimited_nb2')}
                         </label>
                         <div className="flex flex-wrap gap-2">
@@ -818,7 +820,7 @@ export const AdminProductsPage: React.FC = () => {
                                   'flex items-center gap-2 px-3 py-2 rounded-md border cursor-pointer transition-colors',
                                   isChecked
                                     ? 'bg-brand-cyan/10 border-brand-cyan/40 text-brand-cyan'
-                                    : 'bg-neutral-900 border-neutral-700 text-neutral-400 hover:border-neutral-600'
+                                    : 'bg-card border-border text-muted-foreground hover:border-border'
                                 )}
                               >
                                 <input
@@ -844,14 +846,14 @@ export const AdminProductsPage: React.FC = () => {
                             );
                           })}
                         </div>
-                        <p className="text-2xs text-neutral-600">
+                        <p className="text-2xs text-muted-foreground/70">
                           Marque as resoluções que não consomem créditos para assinantes deste
                           plano.
                         </p>
                       </div>
 
                       <div className="space-y-3">
-                        <label className="text-xs font-bold text-neutral-500 uppercase">
+                        <label className="text-xs font-bold text-muted-foreground uppercase">
                           {t('admin.products.modelos_unlimited')}
                         </label>
                         <div className="flex flex-wrap gap-2">
@@ -876,7 +878,7 @@ export const AdminProductsPage: React.FC = () => {
                                   'flex items-center gap-2 px-3 py-2 rounded-md border cursor-pointer transition-colors',
                                   isChecked
                                     ? 'bg-brand-cyan/10 border-brand-cyan/40 text-brand-cyan'
-                                    : 'bg-neutral-900 border-neutral-700 text-neutral-400 hover:border-neutral-600'
+                                    : 'bg-card border-border text-muted-foreground hover:border-border'
                                 )}
                               >
                                 <input
@@ -905,7 +907,7 @@ export const AdminProductsPage: React.FC = () => {
                       </div>
 
                       <div className="space-y-2">
-                        <label className="text-xs font-bold text-neutral-500 uppercase">
+                        <label className="text-xs font-bold text-muted-foreground uppercase">
                           {t('admin.products.intervalo')}
                         </label>
                         <Select
@@ -920,24 +922,24 @@ export const AdminProductsPage: React.FC = () => {
                             { value: 'month', label: 'Mensal' },
                             { value: 'year', label: 'Anual' },
                           ]}
-                          className="bg-neutral-900 border-neutral-800 w-48"
+                          className="bg-card border-border w-48"
                         />
                       </div>
                     </div>
 
                     {/* Rate Limits */}
-                    <div className="md:col-span-2 p-4 bg-neutral-900/50 border border-neutral-800 rounded-xl space-y-4">
+                    <div className="md:col-span-2 p-4 bg-card/50 border border-border rounded-xl space-y-4">
                       <h4 className="text-sm font-bold text-orange-400 flex items-center gap-2">
                         <span className="text-lg">⏱️</span> Limites de Uso
                       </h4>
-                      <p className="text-xs text-neutral-500">
+                      <p className="text-xs text-muted-foreground">
                         Defina limites para proteger contra abuso, especialmente com unlimited
                         ativado.
                       </p>
 
                       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                         <div className="space-y-2">
-                          <label className="text-xs font-bold text-neutral-500 uppercase">
+                          <label className="text-xs font-bold text-muted-foreground uppercase">
                             {t('admin.products.geraesdia')}
                           </label>
                           <Input
@@ -953,11 +955,11 @@ export const AdminProductsPage: React.FC = () => {
                                 },
                               })
                             }
-                            className="bg-neutral-900 border-neutral-800 font-mono text-sm"
+                            className="bg-card border-border font-mono text-sm"
                           />
                         </div>
                         <div className="space-y-2">
-                          <label className="text-xs font-bold text-neutral-500 uppercase">
+                          <label className="text-xs font-bold text-muted-foreground uppercase">
                             {t('admin.products.geraeshora')}
                           </label>
                           <Input
@@ -973,11 +975,11 @@ export const AdminProductsPage: React.FC = () => {
                                 },
                               })
                             }
-                            className="bg-neutral-900 border-neutral-800 font-mono text-sm"
+                            className="bg-card border-border font-mono text-sm"
                           />
                         </div>
                         <div className="space-y-2">
-                          <label className="text-xs font-bold text-neutral-500 uppercase">
+                          <label className="text-xs font-bold text-muted-foreground uppercase">
                             {t('admin.products.max_projetos')}
                           </label>
                           <Input
@@ -993,11 +995,11 @@ export const AdminProductsPage: React.FC = () => {
                                 },
                               })
                             }
-                            className="bg-neutral-900 border-neutral-800 font-mono text-sm"
+                            className="bg-card border-border font-mono text-sm"
                           />
                         </div>
                         <div className="space-y-2">
-                          <label className="text-xs font-bold text-neutral-500 uppercase">
+                          <label className="text-xs font-bold text-muted-foreground uppercase">
                             {t('admin.products.max_guidelines')}
                           </label>
                           <Input
@@ -1013,14 +1015,14 @@ export const AdminProductsPage: React.FC = () => {
                                 },
                               })
                             }
-                            className="bg-neutral-900 border-neutral-800 font-mono text-sm"
+                            className="bg-card border-border font-mono text-sm"
                           />
                         </div>
                       </div>
 
                       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                         <div className="space-y-2">
-                          <label className="text-xs font-bold text-neutral-500 uppercase">
+                          <label className="text-xs font-bold text-muted-foreground uppercase">
                             {t('admin.products.max_ref_images')}
                           </label>
                           <Input
@@ -1036,11 +1038,11 @@ export const AdminProductsPage: React.FC = () => {
                                 },
                               })
                             }
-                            className="bg-neutral-900 border-neutral-800 font-mono text-sm"
+                            className="bg-card border-border font-mono text-sm"
                           />
                         </div>
                         <div className="space-y-2">
-                          <label className="text-xs font-bold text-neutral-500 uppercase">
+                          <label className="text-xs font-bold text-muted-foreground uppercase">
                             {t('admin.products.max_vdeo_seg')}
                           </label>
                           <Input
@@ -1056,11 +1058,11 @@ export const AdminProductsPage: React.FC = () => {
                                 },
                               })
                             }
-                            className="bg-neutral-900 border-neutral-800 font-mono text-sm"
+                            className="bg-card border-border font-mono text-sm"
                           />
                         </div>
                         <div className="space-y-2">
-                          <label className="text-xs font-bold text-neutral-500 uppercase">
+                          <label className="text-xs font-bold text-muted-foreground uppercase">
                             {t('admin.products.resoluo_max')}
                           </label>
                           <Select
@@ -1077,11 +1079,11 @@ export const AdminProductsPage: React.FC = () => {
                               { value: '2K', label: '2K' },
                               { value: '4K', label: '4K' },
                             ]}
-                            className="bg-neutral-900 border-neutral-800"
+                            className="bg-card border-border"
                           />
                         </div>
                         <div className="space-y-2">
-                          <label className="text-xs font-bold text-neutral-500 uppercase">
+                          <label className="text-xs font-bold text-muted-foreground uppercase">
                             {t('admin.products.prioridade_fila')}
                           </label>
                           <Select
@@ -1097,18 +1099,18 @@ export const AdminProductsPage: React.FC = () => {
                               { value: 'normal', label: 'Normal' },
                               { value: 'high', label: 'Alta' },
                             ]}
-                            className="bg-neutral-900 border-neutral-800"
+                            className="bg-card border-border"
                           />
                         </div>
                       </div>
                     </div>
 
                     {/* Feature Flags */}
-                    <div className="md:col-span-2 p-4 bg-neutral-900/50 border border-neutral-800 rounded-xl space-y-4">
+                    <div className="md:col-span-2 p-4 bg-card/50 border border-border rounded-xl space-y-4">
                       <h4 className="text-sm font-bold text-purple-400 flex items-center gap-2">
                         <span className="text-lg">🎛️</span> Features do Plano
                       </h4>
-                      <p className="text-xs text-neutral-500">
+                      <p className="text-xs text-muted-foreground">
                         Ative ou desative funcionalidades específicas para este plano.
                       </p>
 
@@ -1131,7 +1133,7 @@ export const AdminProductsPage: React.FC = () => {
                                 'flex items-center gap-2 px-3 py-2.5 rounded-md border cursor-pointer transition-colors',
                                 isChecked
                                   ? 'bg-purple-500/10 border-purple-500/40 text-purple-400'
-                                  : 'bg-neutral-900 border-neutral-700 text-neutral-400 hover:border-neutral-600'
+                                  : 'bg-card border-border text-muted-foreground hover:border-border'
                               )}
                             >
                               <input
@@ -1154,7 +1156,7 @@ export const AdminProductsPage: React.FC = () => {
 
                       <div className="grid grid-cols-2 gap-4 pt-2">
                         <div className="space-y-2">
-                          <label className="text-xs font-bold text-neutral-500 uppercase">
+                          <label className="text-xs font-bold text-muted-foreground uppercase">
                             {t('admin.products.max_membros_time')}
                           </label>
                           <Input
@@ -1170,11 +1172,11 @@ export const AdminProductsPage: React.FC = () => {
                                 },
                               })
                             }
-                            className="bg-neutral-900 border-neutral-800 font-mono text-sm"
+                            className="bg-card border-border font-mono text-sm"
                           />
                         </div>
                         <div className="space-y-2">
-                          <label className="text-xs font-bold text-neutral-500 uppercase">
+                          <label className="text-xs font-bold text-muted-foreground uppercase">
                             {t('admin.products.reteno_histrico_dias')}
                           </label>
                           <Input
@@ -1190,24 +1192,24 @@ export const AdminProductsPage: React.FC = () => {
                                 },
                               })
                             }
-                            className="bg-neutral-900 border-neutral-800 font-mono text-sm"
+                            className="bg-card border-border font-mono text-sm"
                           />
                         </div>
                       </div>
                     </div>
 
                     {/* Commercial Settings */}
-                    <div className="md:col-span-2 p-4 bg-neutral-900/50 border border-neutral-800 rounded-xl space-y-4">
+                    <div className="md:col-span-2 p-4 bg-card/50 border border-border rounded-xl space-y-4">
                       <h4 className="text-sm font-bold text-success flex items-center gap-2">
                         <span className="text-lg">💰</span> Configurações Comerciais
                       </h4>
-                      <p className="text-xs text-neutral-500">
+                      <p className="text-xs text-muted-foreground">
                         Badges, trials e configurações de marketing.
                       </p>
 
                       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                         <div className="space-y-2">
-                          <label className="text-xs font-bold text-neutral-500 uppercase">
+                          <label className="text-xs font-bold text-muted-foreground uppercase">
                             {t('admin.products.trial_dias')}
                           </label>
                           <Input
@@ -1223,11 +1225,11 @@ export const AdminProductsPage: React.FC = () => {
                                 },
                               })
                             }
-                            className="bg-neutral-900 border-neutral-800 font-mono text-sm"
+                            className="bg-card border-border font-mono text-sm"
                           />
                         </div>
                         <div className="space-y-2">
-                          <label className="text-xs font-bold text-neutral-500 uppercase">
+                          <label className="text-xs font-bold text-muted-foreground uppercase">
                             {t('admin.products.desconto_anual')}
                           </label>
                           <Input
@@ -1243,11 +1245,11 @@ export const AdminProductsPage: React.FC = () => {
                                 },
                               })
                             }
-                            className="bg-neutral-900 border-neutral-800 font-mono text-sm"
+                            className="bg-card border-border font-mono text-sm"
                           />
                         </div>
                         <div className="space-y-2">
-                          <label className="text-xs font-bold text-neutral-500 uppercase">
+                          <label className="text-xs font-bold text-muted-foreground uppercase">
                             {t('admin.products.rollover')}
                           </label>
                           <Input
@@ -1263,11 +1265,11 @@ export const AdminProductsPage: React.FC = () => {
                                 },
                               })
                             }
-                            className="bg-neutral-900 border-neutral-800 font-mono text-sm"
+                            className="bg-card border-border font-mono text-sm"
                           />
                         </div>
                         <div className="space-y-2">
-                          <label className="text-xs font-bold text-neutral-500 uppercase">
+                          <label className="text-xs font-bold text-muted-foreground uppercase">
                             {t('admin.products.sla_horas')}
                           </label>
                           <Input
@@ -1283,7 +1285,7 @@ export const AdminProductsPage: React.FC = () => {
                                 },
                               })
                             }
-                            className="bg-neutral-900 border-neutral-800 font-mono text-sm"
+                            className="bg-card border-border font-mono text-sm"
                           />
                         </div>
                       </div>
@@ -1302,7 +1304,7 @@ export const AdminProductsPage: React.FC = () => {
                                 'flex items-center justify-center gap-2 px-3 py-2.5 rounded-md border cursor-pointer transition-colors',
                                 isChecked
                                   ? `bg-${color}-500/10 border-${color}-500/40 text-${color}-400`
-                                  : 'bg-neutral-900 border-neutral-700 text-neutral-400 hover:border-neutral-600'
+                                  : 'bg-card border-border text-muted-foreground hover:border-border'
                               )}
                             >
                               <input
@@ -1326,7 +1328,7 @@ export const AdminProductsPage: React.FC = () => {
 
                       <div className="grid grid-cols-2 gap-4 pt-2">
                         <div className="space-y-2">
-                          <label className="text-xs font-bold text-neutral-500 uppercase">
+                          <label className="text-xs font-bold text-muted-foreground uppercase">
                             {t('admin.products.badge_customizado')}
                           </label>
                           <Input
@@ -1338,11 +1340,11 @@ export const AdminProductsPage: React.FC = () => {
                                 metadata: { ...formData.metadata, badgeText: e.target.value },
                               })
                             }
-                            className="bg-neutral-900 border-neutral-800 text-sm"
+                            className="bg-card border-border text-sm"
                           />
                         </div>
                         <div className="space-y-2">
-                          <label className="text-xs font-bold text-neutral-500 uppercase">
+                          <label className="text-xs font-bold text-muted-foreground uppercase">
                             {t('admin.products.cor_do_badge')}
                           </label>
                           <div className="flex gap-2">
@@ -1355,7 +1357,7 @@ export const AdminProductsPage: React.FC = () => {
                                   metadata: { ...formData.metadata, badgeColor: e.target.value },
                                 })
                               }
-                              className="w-12 h-9 p-1 bg-neutral-900 border-neutral-800 rounded cursor-pointer"
+                              className="w-12 h-9 p-1 bg-card border-border rounded cursor-pointer"
                             />
                             <Input
                               placeholder="#00D4FF"
@@ -1366,7 +1368,7 @@ export const AdminProductsPage: React.FC = () => {
                                   metadata: { ...formData.metadata, badgeColor: e.target.value },
                                 })
                               }
-                              className="flex-1 bg-neutral-900 border-neutral-800 font-mono text-sm"
+                              className="flex-1 bg-card border-border font-mono text-sm"
                             />
                           </div>
                         </div>
@@ -1376,12 +1378,12 @@ export const AdminProductsPage: React.FC = () => {
                 )}
               </div>
 
-              <div className="h-px bg-neutral-800 w-full" />
+              <div className="h-px bg-muted w-full" />
 
               {/* Values & Limits */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                 <div className="space-y-2">
-                  <label className="text-xs font-bold text-neutral-500 uppercase ">
+                  <label className="text-xs font-bold text-muted-foreground uppercase ">
                     {t('admin.products.crditos_2')}
                   </label>
                   <Input
@@ -1390,15 +1392,15 @@ export const AdminProductsPage: React.FC = () => {
                     onChange={(e) =>
                       setFormData({ ...formData, credits: parseInt(e.target.value) || 0 })
                     }
-                    className="bg-neutral-900 border-neutral-800 text-foreground font-bold"
+                    className="bg-card border-border text-foreground font-bold"
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-xs font-bold text-neutral-500 uppercase ">
+                  <label className="text-xs font-bold text-muted-foreground uppercase ">
                     {t('admin.products.preo_r_brl')}
                   </label>
                   <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
                       R$
                     </span>
                     <Input
@@ -1408,16 +1410,16 @@ export const AdminProductsPage: React.FC = () => {
                       onChange={(e) =>
                         setFormData({ ...formData, priceBRL: parseFloat(e.target.value) || 0 })
                       }
-                      className="bg-neutral-900 border-neutral-800 pl-9 font-bold text-success"
+                      className="bg-card border-border pl-9 font-bold text-success"
                     />
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-xs font-bold text-neutral-500 uppercase ">
+                  <label className="text-xs font-bold text-muted-foreground uppercase ">
                     {t('admin.products.preo_usd_opcional')}
                   </label>
                   <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-500">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground">
                       $
                     </span>
                     <Input
@@ -1425,18 +1427,18 @@ export const AdminProductsPage: React.FC = () => {
                       step="0.01"
                       value={formData.priceUSD}
                       onChange={(e) => setFormData({ ...formData, priceUSD: e.target.value })}
-                      className="bg-neutral-900 border-neutral-800 pl-7 text-neutral-300"
+                      className="bg-card border-border pl-7 text-foreground/80"
                     />
                   </div>
                 </div>
               </div>
 
-              <div className="h-px bg-neutral-800 w-full" />
+              <div className="h-px bg-muted w-full" />
 
               {/* Payment Settings */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-4">
-                  <h3 className="text-sm font-bold text-neutral-400 flex items-center gap-2">
+                  <h3 className="text-sm font-bold text-muted-foreground flex items-center gap-2">
                     <CheckCircle2 className="h-4 w-4 text-foreground" />
                     Plataformas & IDs
                   </h3>
@@ -1451,7 +1453,7 @@ export const AdminProductsPage: React.FC = () => {
                         onChange={(e) =>
                           setFormData({ ...formData, stripeProductId: e.target.value })
                         }
-                        className="bg-neutral-900 border-neutral-800 text-xs font-mono"
+                        className="bg-card border-border text-xs font-mono"
                       />
                     </div>
                     <div className="space-y-1">
@@ -1464,7 +1466,7 @@ export const AdminProductsPage: React.FC = () => {
                         onChange={(e) =>
                           setFormData({ ...formData, abacateProductId: e.target.value })
                         }
-                        className="bg-neutral-900 border-neutral-800 text-xs font-mono"
+                        className="bg-card border-border text-xs font-mono"
                       />
                     </div>
                     <div className="space-y-1">
@@ -1477,14 +1479,14 @@ export const AdminProductsPage: React.FC = () => {
                         onChange={(e) =>
                           setFormData({ ...formData, abacateBillId: e.target.value })
                         }
-                        className="bg-neutral-900 border-neutral-800 text-xs font-mono"
+                        className="bg-card border-border text-xs font-mono"
                       />
                     </div>
                   </div>
                 </div>
 
                 <div className="space-y-4">
-                  <h3 className="text-sm font-bold text-neutral-400 flex items-center gap-2">
+                  <h3 className="text-sm font-bold text-muted-foreground flex items-center gap-2">
                     <Link2 className="h-4 w-4 text-foreground" />
                     Checkout Links
                   </h3>
@@ -1499,7 +1501,7 @@ export const AdminProductsPage: React.FC = () => {
                         onChange={(e) =>
                           setFormData({ ...formData, paymentLinkBRL: e.target.value })
                         }
-                        className="bg-neutral-900 border-neutral-800 text-xs"
+                        className="bg-card border-border text-xs"
                       />
                     </div>
                     <div className="space-y-1">
@@ -1512,14 +1514,14 @@ export const AdminProductsPage: React.FC = () => {
                         onChange={(e) =>
                           setFormData({ ...formData, paymentLinkUSD: e.target.value })
                         }
-                        className="bg-neutral-900 border-neutral-800 text-xs"
+                        className="bg-card border-border text-xs"
                       />
                     </div>
                   </div>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between pt-6 border-t border-neutral-800">
+              <div className="flex items-center justify-between pt-6 border-t border-border">
                 <div className="flex items-center gap-6">
                   <div className="flex items-center gap-2">
                     <input
@@ -1529,19 +1531,21 @@ export const AdminProductsPage: React.FC = () => {
                       onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
                       className="w-4 h-4 accent-brand-cyan"
                     />
-                    <label htmlFor="isActive" className="text-sm text-neutral-400">
+                    <label htmlFor="isActive" className="text-sm text-muted-foreground">
                       {t('admin.products.produto_ativo')}
                     </label>
                   </div>
                   <div className="flex items-center gap-2">
-                    <label className="text-sm text-neutral-400">{t('admin.products.ordem')}</label>
+                    <label className="text-sm text-muted-foreground">
+                      {t('admin.products.ordem')}
+                    </label>
                     <Input
                       type="number"
                       value={formData.displayOrder}
                       onChange={(e) =>
                         setFormData({ ...formData, displayOrder: parseInt(e.target.value) || 0 })
                       }
-                      className="w-20 bg-neutral-900 border-neutral-800 h-8 text-center"
+                      className="w-20 bg-card border-border h-8 text-center"
                     />
                   </div>
                 </div>

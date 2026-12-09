@@ -164,6 +164,95 @@ describe('PUT /api/brand-guidelines/:id', () => {
     expect(res.status).toBe(200);
     expect((res.body.guideline.identity as any).name).toBe('New Name');
   });
+
+  // The public page grants canEdit to collaborators in canEdit[]; the PUT must
+  // authorize the same set, or their edits show live and never persist.
+  it('200 when a collaborator in canEdit[] updates', async () => {
+    const { user: owner } = await createUser();
+    const { user: editor, token } = await seedUser();
+    const { guideline } = await createBrandGuideline({ userId: owner.id, canEdit: [editor.id] });
+
+    const res = await (
+      await request()
+    )
+      .put(`${BASE}/${guideline._id}`)
+      .set('Authorization', bearer(token))
+      .send({ identity: { name: 'Edited by collaborator' } });
+
+    expect(res.status).toBe(200);
+    expect((res.body.guideline.identity as any).name).toBe('Edited by collaborator');
+  });
+
+  it('collaborator cannot change sharing fields (owner-only)', async () => {
+    const { user: owner } = await createUser();
+    const { user: editor, token } = await seedUser();
+    const { guideline } = await createBrandGuideline({ userId: owner.id, canEdit: [editor.id] });
+
+    const res = await (
+      await request()
+    )
+      .put(`${BASE}/${guideline._id}`)
+      .set('Authorization', bearer(token))
+      .send({ isPublic: true, canEdit: [], identity: { name: 'X' } });
+
+    expect(res.status).toBe(200);
+    expect(res.body.guideline.isPublic).toBe(false);
+    expect(res.body.guideline.canEdit).toEqual([editor.id]);
+  });
+
+  it('404 for a viewer-only collaborator (canView[])', async () => {
+    const { user: owner } = await createUser();
+    const { user: viewer, token } = await seedUser();
+    const { guideline } = await createBrandGuideline({ userId: owner.id, canView: [viewer.id] });
+
+    const res = await (
+      await request()
+    )
+      .put(`${BASE}/${guideline._id}`)
+      .set('Authorization', bearer(token))
+      .send({ identity: { name: 'Nope' } });
+    expect(res.status).toBe(404);
+  });
+
+  it('collaborator still cannot DELETE (owner-only)', async () => {
+    const { user: owner } = await createUser();
+    const { user: editor, token } = await seedUser();
+    const { guideline } = await createBrandGuideline({ userId: owner.id, canEdit: [editor.id] });
+
+    const res = await (await request())
+      .delete(`${BASE}/${guideline._id}`)
+      .set('Authorization', bearer(token));
+    expect(res.status).toBe(404);
+  });
+
+  // One snapshot per keystroke made the history useless: rapid saves inside the
+  // window collapse into one version; an explicit changeNote always snapshots.
+  it('throttles version snapshots; explicit changeNote always snapshots', async () => {
+    const { user, token } = await seedUser();
+    const { guideline } = await createBrandGuideline({ userId: user.id, name: 'A' });
+
+    for (const name of ['Ab', 'Abc', 'Abcd']) {
+      const r = await (await request())
+        .put(`${BASE}/${guideline._id}`)
+        .set('Authorization', bearer(token))
+        .send({ identity: { name } });
+      expect(r.status).toBe(200);
+    }
+    const { prisma } = await import('../../../server/db/prisma.js');
+    expect(await prisma.brandGuidelineVersion.count({ where: { guidelineId: guideline.id } })).toBe(
+      1
+    );
+
+    await (
+      await request()
+    )
+      .put(`${BASE}/${guideline._id}`)
+      .set('Authorization', bearer(token))
+      .send({ identity: { name: 'Final' }, changeNote: 'Manual save' });
+    expect(await prisma.brandGuidelineVersion.count({ where: { guidelineId: guideline.id } })).toBe(
+      2
+    );
+  });
 });
 
 // ─── DELETE /:id ───────────────────────────────────────────────────────────────

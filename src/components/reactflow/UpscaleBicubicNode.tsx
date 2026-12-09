@@ -1,15 +1,7 @@
 import React, { useEffect, memo, useRef, useCallback, useState } from 'react';
+import { useCanvasActions, useCanvasUserMockups } from '@/components/canvas/CanvasActionsContext';
 import { type NodeProps, type Node, NodeResizer, useReactFlow } from '@xyflow/react';
-import {
-  Maximize2,
-  Download,
-  Upload,
-  Diamond,
-  Trash2,
-  Palette,
-  FileText,
-  Heart,
-} from '@/lib/ui/icons';
+import { Maximize2, Download, Trash2, Palette, FileText, Heart } from '@/lib/ui/icons';
 import { NodeHeader } from './shared/node-header';
 import { GlitchLoader } from '@/components/ui/GlitchLoader';
 import type { UpscaleBicubicNodeData } from '@/types/reactFlow';
@@ -29,12 +21,15 @@ import { ConfirmationModal } from '../ConfirmationModal';
 import { MockupPresetModal } from '../MockupPresetModal';
 import { useNodeResize } from '@/hooks/canvas/useNodeResize';
 import { NodeButton } from './shared/node-button';
-import { Input } from '@/components/ui/input';
+import { NodeSlider } from '@/components/ui/NodeSlider';
+import { MediaSlot } from './shared/MediaSlot';
 
 import { Thumb } from '@/components/ui/Thumb';
 
 export const UpscaleBicubicNode: React.FC<NodeProps<Node<UpscaleBicubicNodeData>>> = memo(
   ({ data, selected, id, dragging }) => {
+    const actions = useCanvasActions();
+    const userMockups = useCanvasUserMockups();
     const { t } = useTranslation();
     const { setNodes, getZoom, getNode } = useReactFlow();
     const { handleResize: handleResizeWithDebounce, fitToContent } = useNodeResize();
@@ -82,8 +77,8 @@ export const UpscaleBicubicNode: React.FC<NodeProps<Node<UpscaleBicubicNodeData>
       isLiked,
       onLikeStateChange: (newIsLiked) => {
         setIsLiked(newIsLiked);
-        if (data.onUpdateData) {
-          data.onUpdateData(id, {
+        if (actions.upscaleBicubic.updateData) {
+          actions.upscaleBicubic.updateData(id, {
             isLiked: newIsLiked,
           });
         }
@@ -123,8 +118,8 @@ export const UpscaleBicubicNode: React.FC<NodeProps<Node<UpscaleBicubicNodeData>
         setIsLiked(true);
 
         // Update node data with saved mockup info
-        if (data.onUpdateData) {
-          data.onUpdateData(id, {
+        if (actions.upscaleBicubic.updateData) {
+          actions.upscaleBicubic.updateData(id, {
             savedMockupId: mockupId,
             isLiked: true,
           });
@@ -137,11 +132,19 @@ export const UpscaleBicubicNode: React.FC<NodeProps<Node<UpscaleBicubicNodeData>
       } finally {
         setIsSaving(false);
       }
-    }, [resultImageUrl, isSaving, savedMockupId, handleToggleLike, data.onUpdateData, id, t]);
+    }, [
+      resultImageUrl,
+      isSaving,
+      savedMockupId,
+      handleToggleLike,
+      actions.upscaleBicubic.updateData,
+      id,
+      t,
+    ]);
 
     const handleView = useCallback(() => {
-      if (resultImageUrl && data.onView) {
-        data.onView(resultImageUrl);
+      if (resultImageUrl && actions.output.view) {
+        actions.output.view(resultImageUrl);
       }
     }, [resultImageUrl, data]);
 
@@ -153,14 +156,14 @@ export const UpscaleBicubicNode: React.FC<NodeProps<Node<UpscaleBicubicNodeData>
       if (!imageInput) return;
 
       setIsDescribing(true);
-      if (data.onUpdateData) {
-        data.onUpdateData(id, { isDescribing: true });
+      if (actions.upscaleBicubic.updateData) {
+        actions.upscaleBicubic.updateData(id, { isDescribing: true });
       }
 
       try {
         const generatedDescription = await aiApi.describeImage(imageInput);
 
-        if (data.addTextNode) {
+        if (actions.node.addTextNode) {
           const currentNode = getNode(id);
           if (currentNode) {
             const currentHeight =
@@ -176,7 +179,7 @@ export const UpscaleBicubicNode: React.FC<NodeProps<Node<UpscaleBicubicNodeData>
               y: currentNode.position.y + currentHeight + GAP,
             };
 
-            data.addTextNode(newNodePosition, generatedDescription, true);
+            actions.node.addTextNode(newNodePosition, generatedDescription, true);
             toast.success(t('canvasNodes.outputNode.imageDescriptionGenerated'), {
               duration: 2000,
             });
@@ -184,8 +187,8 @@ export const UpscaleBicubicNode: React.FC<NodeProps<Node<UpscaleBicubicNodeData>
             toast.error(t('canvasNodes.shared.failedToFindNodePosition'));
           }
         } else {
-          if (data.onUpdateData) {
-            data.onUpdateData(id, {
+          if (actions.upscaleBicubic.updateData) {
+            actions.upscaleBicubic.updateData(id, {
               description: generatedDescription,
             });
           }
@@ -193,15 +196,15 @@ export const UpscaleBicubicNode: React.FC<NodeProps<Node<UpscaleBicubicNodeData>
         }
 
         setIsDescribing(false);
-        if (data.onUpdateData) {
-          data.onUpdateData(id, { isDescribing: false });
+        if (actions.upscaleBicubic.updateData) {
+          actions.upscaleBicubic.updateData(id, { isDescribing: false });
         }
       } catch (error: any) {
         console.error('Failed to describe image:', error);
         toast.error(error?.message || t('canvas.failedToGenerateDescription'), { duration: 3000 });
         setIsDescribing(false);
-        if (data.onUpdateData) {
-          data.onUpdateData(id, { isDescribing: false });
+        if (actions.upscaleBicubic.updateData) {
+          actions.upscaleBicubic.updateData(id, { isDescribing: false });
         }
       }
     }, [resultImageUrl, isDescribing, data, id, t, getNode]);
@@ -211,18 +214,25 @@ export const UpscaleBicubicNode: React.FC<NodeProps<Node<UpscaleBicubicNodeData>
       setLocalSharpening(data.sharpening ?? 0.3);
     }, [data.sharpening]);
 
-    // Handle sharpening change
-    const handleSharpeningChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-      const value = parseFloat(e.target.value);
-      setLocalSharpening(value);
-    }, []);
-
-    // Commit sharpening change on mouse up or change end
-    const handleSharpeningCommit = useCallback(() => {
-      if (data.onUpdateData && localSharpening !== sharpening) {
-        data.onUpdateData(id, { sharpening: localSharpening });
-      }
-    }, [data, id, localSharpening, sharpening]);
+    // Sharpening: the row moves at once; the node data (which re-renders the result)
+    // gets the LAST value once the slider rests for 250ms.
+    const sharpeningCommitRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    useEffect(
+      () => () => {
+        if (sharpeningCommitRef.current) clearTimeout(sharpeningCommitRef.current);
+      },
+      []
+    );
+    const handleSharpeningChange = useCallback(
+      (value: number) => {
+        setLocalSharpening(value);
+        if (sharpeningCommitRef.current) clearTimeout(sharpeningCommitRef.current);
+        sharpeningCommitRef.current = setTimeout(() => {
+          actions.upscaleBicubic.updateData?.(id, { sharpening: value });
+        }, 250);
+      },
+      [data, id]
+    );
 
     // Custom download handler that prioritizes R2 URL for maximum quality
     const handleDownload = useCallback(
@@ -319,10 +329,7 @@ export const UpscaleBicubicNode: React.FC<NodeProps<Node<UpscaleBicubicNodeData>
 
     // Handle image upload
     const handleImageUpload = useCallback(
-      async (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (!file) return;
-
+      async (file: File) => {
         const error = validateFile(file, 'image');
         if (error) {
           toast.error(error);
@@ -336,8 +343,8 @@ export const UpscaleBicubicNode: React.FC<NodeProps<Node<UpscaleBicubicNodeData>
           const dataUrl = `data:${imageData.mimeType};base64,${imageData.base64}`;
 
           // Update node with uploaded image
-          if (data.onUpdateData) {
-            data.onUpdateData(id, { connectedImage: dataUrl });
+          if (actions.upscaleBicubic.updateData) {
+            actions.upscaleBicubic.updateData(id, { connectedImage: dataUrl });
           }
 
           toast.success(t('common.imageUploadedSuccess'));
@@ -345,11 +352,8 @@ export const UpscaleBicubicNode: React.FC<NodeProps<Node<UpscaleBicubicNodeData>
           console.error('Error uploading image:', error);
           toast.error(t('common.uploadFailed'));
         }
-
-        // Reset input to allow uploading the same file again
-        e.target.value = '';
       },
-      [data, id]
+      [data, id, t]
     );
 
     // Auto-apply upscale when image is connected
@@ -369,7 +373,7 @@ export const UpscaleBicubicNode: React.FC<NodeProps<Node<UpscaleBicubicNodeData>
       const shouldApply =
         currentConnectedImage &&
         !isLoading &&
-        data.onApply &&
+        actions.upscaleBicubic.apply &&
         ((isInitialMount && !hasResult) || // Initial mount: only if no result exists
           imageChanged); // Always reapply when image changes
 
@@ -378,17 +382,17 @@ export const UpscaleBicubicNode: React.FC<NodeProps<Node<UpscaleBicubicNodeData>
         previousConnectedImageRef.current = currentConnectedImage;
 
         // Apply upscale immediately
-        data.onApply(id, currentConnectedImage).catch((error) => {
+        actions.upscaleBicubic.apply(id, currentConnectedImage).catch((error) => {
           console.error('[UpscaleBicubicNode] Error auto-applying upscale:', error);
         });
       } else if (!currentConnectedImage) {
         // Clear ref when image is disconnected
         previousConnectedImageRef.current = undefined;
       }
-    }, [data.connectedImage, data.onApply, id, isLoading, hasResult]);
+    }, [data.connectedImage, actions.upscaleBicubic.apply, id, isLoading, hasResult]);
 
     const handleApply = async () => {
-      if (!data.onApply) {
+      if (!actions.upscaleBicubic.apply) {
         return;
       }
 
@@ -398,7 +402,7 @@ export const UpscaleBicubicNode: React.FC<NodeProps<Node<UpscaleBicubicNodeData>
         return;
       }
 
-      await data.onApply(id, connectedImageFromData);
+      await actions.upscaleBicubic.apply(id, connectedImageFromData);
     };
 
     const handleFitToContent = useCallback(() => {
@@ -416,9 +420,9 @@ export const UpscaleBicubicNode: React.FC<NodeProps<Node<UpscaleBicubicNodeData>
           targetHeight = targetHeight * ratio;
         }
 
-        fitToContent(id, Math.round(targetWidth), Math.round(targetHeight), data.onResize);
+        fitToContent(id, Math.round(targetWidth), Math.round(targetHeight));
       }
-    }, [id, data.imageWidth, data.imageHeight, data.onResize, fitToContent]);
+    }, [id, data.imageWidth, data.imageHeight, fitToContent]);
 
     // Handle resize from NodeResizer (com debounce - aplica apenas quando soltar o mouse)
     const handleResize = useCallback(
@@ -430,8 +434,8 @@ export const UpscaleBicubicNode: React.FC<NodeProps<Node<UpscaleBicubicNodeData>
     );
 
     const handleDuplicate = () => {
-      if (data.onDuplicate) {
-        data.onDuplicate(id);
+      if (actions.node.duplicate) {
+        actions.node.duplicate(id);
       }
     };
 
@@ -441,7 +445,8 @@ export const UpscaleBicubicNode: React.FC<NodeProps<Node<UpscaleBicubicNodeData>
         dragging={dragging}
         warning={data.oversizedWarning}
         onFitToContent={handleFitToContent}
-        className="min-w-[320px] w-full h-full flex flex-col"
+        minWidth={320}
+        className="w-full h-full flex flex-col"
         onContextMenu={(e) => {
           // Allow ReactFlow to handle the context menu event
         }}
@@ -469,30 +474,15 @@ export const UpscaleBicubicNode: React.FC<NodeProps<Node<UpscaleBicubicNodeData>
 
         <div className="p-4 flex flex-col gap-[var(--node-gap)] flex-1 overflow-hidden">
           {/* Sharpening Control */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <Diamond size={12} className="text-foreground" />
-                <span className="text-2xs text-neutral-400">
-                  {t('canvasNodes.upscaleBicubicNode.sharpening')}
-                </span>
-              </div>
-              <span className="text-2xs font-mono text-neutral-500">
-                {Math.round(localSharpening * 100)}%
-              </span>
-            </div>
-            <input
-              type="range"
-              min="0"
-              max="1"
-              step="0.05"
-              value={localSharpening}
-              onChange={handleSharpeningChange}
-              onMouseUp={handleSharpeningCommit}
-              onTouchEnd={handleSharpeningCommit}
-              className="w-full h-1 bg-neutral-800 rounded-full appearance-none cursor-pointer accent-brand-cyan"
-            />
-          </div>
+          <NodeSlider
+            label={t('canvasNodes.upscaleBicubicNode.sharpening')}
+            value={localSharpening}
+            min={0}
+            max={1}
+            step={0.05}
+            onChange={handleSharpeningChange}
+            formatValue={(v) => `${Math.round(v * 100)}%`}
+          />
 
           {/* Status/Info */}
           {!isLoading && hasConnectedImage && !hasResult ? (
@@ -517,16 +507,12 @@ export const UpscaleBicubicNode: React.FC<NodeProps<Node<UpscaleBicubicNodeData>
                 <Maximize2 size={14} />
                 {t('canvasNodes.upscaleBicubicNode.connect')}
               </div>
-              <label className="w-full px-4 py-2.5 bg-neutral-900/50 hover:bg-neutral-800 border-node border-neutral-800 hover:border-neutral-700 rounded-md text-2xs font-medium text-foreground flex items-center justify-center gap-2 cursor-pointer transition-colors nodrag">
-                <Upload size={14} />
-                {t('canvasNodes.upscaleBicubicNode.upload')}
-                <Input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif"
-                  onChange={handleImageUpload}
-                  className="hidden"
-                />
-              </label>
+              <MediaSlot
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                size="sm"
+                onFiles={(files) => files[0] && handleImageUpload(files[0])}
+                label={t('canvasNodes.upscaleBicubicNode.upload')}
+              />
             </div>
           ) : null}
 
@@ -542,8 +528,8 @@ export const UpscaleBicubicNode: React.FC<NodeProps<Node<UpscaleBicubicNodeData>
                     onLoadedMetadata={(e) => {
                       const video = e.target as HTMLVideoElement;
                       if (video.videoWidth > 0 && video.videoHeight > 0) {
-                        if (data.onUpdateData) {
-                          data.onUpdateData(String(id), {
+                        if (actions.upscaleBicubic.updateData) {
+                          actions.upscaleBicubic.updateData(String(id), {
                             imageWidth: video.videoWidth,
                             imageHeight: video.videoHeight,
                           });
@@ -569,8 +555,8 @@ export const UpscaleBicubicNode: React.FC<NodeProps<Node<UpscaleBicubicNodeData>
                     onLoad={(e) => {
                       const img = e.target as HTMLImageElement;
                       if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-                        if (data.onUpdateData) {
-                          data.onUpdateData(String(id), {
+                        if (actions.upscaleBicubic.updateData) {
+                          actions.upscaleBicubic.updateData(String(id), {
                             imageWidth: img.naturalWidth,
                             imageHeight: img.naturalHeight,
                           });
@@ -591,7 +577,7 @@ export const UpscaleBicubicNode: React.FC<NodeProps<Node<UpscaleBicubicNodeData>
 
         {!dragging && (resultImageUrl || resultVideoUrl) && (
           <NodeActionBar selected={selected} getZoom={getZoom}>
-            {data.onView && (
+            {actions.output.view && (
               <NodeButton
                 variant="ghost"
                 size="xs"
@@ -645,7 +631,7 @@ export const UpscaleBicubicNode: React.FC<NodeProps<Node<UpscaleBicubicNodeData>
                 <Heart size={12} className={isLiked ? 'fill-current' : ''} strokeWidth={2} />
               )}
             </NodeButton>
-            {data.onDelete && savedMockupId && (
+            {actions.node.remove && savedMockupId && (
               <NodeButton
                 variant="ghost"
                 size="xs"
@@ -660,7 +646,7 @@ export const UpscaleBicubicNode: React.FC<NodeProps<Node<UpscaleBicubicNodeData>
                 <Trash2 size={12} strokeWidth={2} />
               </NodeButton>
             )}
-            {data.onBrandKit && (resultImageUrl || resultVideoUrl) && (
+            {actions.node.brandKit && (resultImageUrl || resultVideoUrl) && (
               <NodeButton
                 variant="ghost"
                 size="xs"
@@ -706,16 +692,16 @@ export const UpscaleBicubicNode: React.FC<NodeProps<Node<UpscaleBicubicNodeData>
         )}
 
         {/* Brand Kit Modal */}
-        {data.onBrandKit && (
+        {actions.node.brandKit && (
           <MockupPresetModal
             isOpen={showBrandKitModal}
             selectedPresetId=""
             onClose={() => setShowBrandKitModal(false)}
             onSelectPresets={(presetIds) => {
-              data.onBrandKit?.(String(id), presetIds);
+              actions.node.brandKit?.(String(id), presetIds);
               setShowBrandKitModal(false);
             }}
-            userMockups={data.userMockups || []}
+            userMockups={userMockups}
             isLoading={false}
             multiSelect={true}
             maxSelections={5}
@@ -728,7 +714,7 @@ export const UpscaleBicubicNode: React.FC<NodeProps<Node<UpscaleBicubicNodeData>
           onClose={() => setShowDeleteModal(false)}
           onConfirm={() => {
             if (savedMockupId) {
-              data.onDelete?.(savedMockupId);
+              actions.node.remove?.(savedMockupId);
             }
             setShowDeleteModal(false);
           }}

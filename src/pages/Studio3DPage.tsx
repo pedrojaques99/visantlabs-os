@@ -7,7 +7,7 @@ import React, {
   useSyncExternalStore,
 } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useHotkeys } from 'react-hotkeys-hook';
+import { useHotkeys } from '@/lib/ui/hotkeys';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { ToolEditorShell } from '@/components/shared/ToolEditorShell';

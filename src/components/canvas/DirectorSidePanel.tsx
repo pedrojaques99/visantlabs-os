@@ -545,7 +545,8 @@ export const DirectorSidePanel: React.FC<DirectorSidePanelProps> = ({
   return (
     <div
       ref={panelRef}
-      className="absolute right-0 top-0 h-full w-80 bg-neutral-950 border-l border-neutral-800/50 shadow-xl flex flex-col z-50 overflow-hidden"
+      // Below the 48px canvas header, never over it.
+      className="fixed right-0 top-12 bottom-0 w-80 bg-neutral-950 border-l border-neutral-800/50 shadow-xl flex flex-col z-40 overflow-hidden"
     >
       <div className="flex items-center justify-between p-4 border-b border-neutral-800/50">
         <div className="flex items-center gap-3">
@@ -557,6 +558,7 @@ export const DirectorSidePanel: React.FC<DirectorSidePanelProps> = ({
         <Button
           variant="ghost"
           onClick={onClose}
+          aria-label={t('common.close')}
           className="p-2 text-neutral-500 hover:text-white transition-colors rounded-md hover:bg-neutral-800/50"
         >
           <X size={18} />

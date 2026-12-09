@@ -38,6 +38,17 @@ const codedError = (body: any, fallback: string): CodedError => {
   return err;
 };
 
+/**
+ * Error carrying the HTTP status, so screens can tell 404/403 (expected) from
+ * 401 (sign in) and 5xx (retry) instead of collapsing everything into one copy.
+ */
+export type HttpError = Error & { status?: number };
+const httpError = (response: Response, message: string): HttpError => {
+  const err = new Error(message) as HttpError;
+  err.status = response.status;
+  return err;
+};
+
 export type CodedError = Error & {
   code?: string;
   used?: number;
@@ -91,7 +102,7 @@ export const brandGuidelineApi = {
       headers: getAuthHeaders(),
     });
 
-    if (!response.ok) throw new Error('Failed to fetch brand guideline');
+    if (!response.ok) throw httpError(response, 'Failed to fetch brand guideline');
     const data = await response.json();
     return data.guideline;
   },
@@ -172,7 +183,7 @@ export const brandGuidelineApi = {
       headers: getAuthHeaders(),
       body: JSON.stringify(guideline),
     });
-    if (!response.ok) throw new Error('Failed to update brand guideline');
+    if (!response.ok) throw httpError(response, 'Failed to update brand guideline');
     const result = await response.json();
     return result.guideline;
   },
@@ -195,7 +206,7 @@ export const brandGuidelineApi = {
       headers: getAuthHeaders(),
     });
 
-    if (!response.ok) throw new Error('Failed to delete brand guideline');
+    if (!response.ok) throw httpError(response, 'Failed to delete brand guideline');
   },
 
   async duplicate(id: string): Promise<BrandGuideline> {
@@ -720,14 +731,23 @@ export const brandGuidelineApi = {
     return response.json();
   },
 
-  async getPublic(slug: string): Promise<{ guideline: BrandGuideline; canEdit: boolean }> {
-    const response = await fetch(`${API_BASE_URL}/brand-guidelines/public/${slug}`, {
+  /** `countView` marks the visit's first load — only that one counts as a page view. */
+  async getPublic(
+    slug: string,
+    countView?: boolean
+  ): Promise<{ guideline: BrandGuideline; canEdit: boolean; isOwner: boolean }> {
+    const qs = countView ? '?view=1' : '';
+    const response = await fetch(`${API_BASE_URL}/brand-guidelines/public/${slug}${qs}`, {
       headers: getAuthHeaders(),
     });
 
-    if (!response.ok) throw new Error('Brand guideline not found or not public');
+    if (!response.ok) throw httpError(response, 'Brand guideline not found or not public');
     const data = await response.json();
-    return { guideline: data.guideline, canEdit: data.canEdit ?? false };
+    return {
+      guideline: data.guideline,
+      canEdit: data.canEdit ?? false,
+      isOwner: data.isOwner ?? false,
+    };
   },
 
   // ── Figma Integration ──

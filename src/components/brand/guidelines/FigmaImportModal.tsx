@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Swatch } from '@/components/brand/brandbook/Swatch';
 import {
   Dialog,
   DialogContent,
@@ -97,11 +98,12 @@ export const FigmaImportModal: React.FC<FigmaImportModalProps> = ({
             {importColors && previewData.colors.length > 0 && (
               <div className="flex flex-wrap gap-2 p-3 bg-neutral-950/50 rounded-xl border border-neutral-800/50">
                 {previewData.colors.slice(0, 12).map((color, idx) => (
-                  <div
+                  <Swatch
                     key={idx}
-                    className="w-8 h-8 rounded-md border border-border shadow-sm"
-                    style={{ backgroundColor: color.hex }}
-                    title={color.name}
+                    color={color}
+                    variant="dot"
+                    size={32}
+                    className="rounded-md ring-border"
                   />
                 ))}
                 {previewData.colors.length > 12 && (

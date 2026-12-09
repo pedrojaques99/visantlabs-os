@@ -1,4 +1,5 @@
 import React, { memo, useCallback } from 'react';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { Plus, Trash2, Braces } from '@/lib/ui/icons';
 import type { VariablesNodeData } from '@/types/reactFlow';
@@ -8,14 +9,15 @@ import { cn } from '@/lib/utils';
 import { useTranslation } from '@/hooks/useTranslation';
 
 export const VariablesNode = memo(({ data, selected, id, dragging }: NodeProps<any>) => {
+  const actions = useCanvasActions();
   const { t } = useTranslation();
   const nodeData = data as VariablesNodeData;
   const variables = nodeData.variables ?? [];
 
   const update = useCallback(
     (newVars: Array<{ key: string; value: string }>) => {
-      if (nodeData.onUpdateData) {
-        nodeData.onUpdateData(id, { variables: newVars });
+      if (actions.variables.updateData) {
+        actions.variables.updateData(id, { variables: newVars });
       }
     },
     [id, nodeData]
@@ -49,7 +51,7 @@ export const VariablesNode = memo(({ data, selected, id, dragging }: NodeProps<a
   );
 
   return (
-    <NodeContainer selected={selected} dragging={dragging} className="min-w-[260px]">
+    <NodeContainer selected={selected} dragging={dragging} minWidth={260}>
       {/* Header */}
       <div className="flex items-center gap-2 px-3 py-2 border-b border-border">
         <Braces size={13} className="text-foreground" />

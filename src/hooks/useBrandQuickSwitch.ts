@@ -1,4 +1,4 @@
-import { useHotkeys } from 'react-hotkeys-hook';
+import { useHotkeys } from '@/lib/ui/hotkeys';
 import { useActiveBrandSafe } from '@/contexts/ActiveBrandContext';
 
 /**

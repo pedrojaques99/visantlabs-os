@@ -3,28 +3,17 @@
  * Shared constants for the Canvas Flow component and related functionality
  */
 
-/**
- * Valid node types that can be dropped onto the canvas from the toolbar
- */
-export const DROPPABLE_NODE_TYPES = [
-  'prompt',
-  'mockup',
-  'shader',
-  'edit',
-  'angle',
-  'brandkit',
-  'logo',
-  'pdf',
-  'strategy',
-  'brandcore',
-  'text',
-  'chat',
-  'nodeBuilder',
-  'director',
-  'brandBatch',
-] as const;
+import { DROPPABLE_TYPES, type DroppableNodeType } from '@/components/canvas/nodeRegistry';
 
-export type DroppableNodeType = (typeof DROPPABLE_NODE_TYPES)[number];
+/**
+ * Ids that can be dragged from the rail onto the canvas.
+ * Derived from the node registry (`components/canvas/nodeRegistry.ts`), the
+ * single source of truth — never edit by hand. Ids are registry keys, not
+ * always ReactFlow node types (e.g. `brandkit` creates 5 mockup nodes).
+ */
+export const DROPPABLE_NODE_TYPES: readonly DroppableNodeType[] = DROPPABLE_TYPES;
+
+export type { DroppableNodeType };
 
 /**
  * Maximum file size for image uploads (10MB)

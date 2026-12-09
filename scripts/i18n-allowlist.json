@@ -96,7 +96,17 @@
     "miniTools.watermark.positions.${pos}",
     "inkBleed.motion.modes.${mode}",
     "inkBleed.paper.stocks.${stock.type}",
-    "inkBleed.presets.${preset.id}"
+    "inkBleed.presets.${preset.id}",
+    "brandAi.group.${group}",
+    "brandIngest.field.${item.field}",
+    "brandIngest.section.${key}",
+    "brandView.${k}",
+    "brandbook.apps.${b.labelKey}",
+    "brandbook.imagery.gs.${k}",
+    "brandbook.type.scale.${s.key}",
+    "brandbook.voice.copyType.${c.type}",
+    "canvasNodes.textureFilterNode.blend.${m.key}",
+    "canvasPalette.categories.${category}"
   ],
   "comments": {
     "${...}": "All ${...} entries are dynamic key construction — t('prefix.' + var). Their resolved keys must be defined in the locale (we can't validate that statically).",
@@ -112,6 +122,16 @@
     "miniTools.watermark.positions.${pos}": "9 posições do grid, existem",
     "inkBleed.motion.modes.${mode}": "Dynamic key: every value of the union exists in both locales.",
     "inkBleed.paper.stocks.${stock.type}": "Dynamic key: every value of the union exists in both locales.",
-    "inkBleed.presets.${preset.id}": "Dynamic key: every value of the union exists in both locales."
+    "inkBleed.presets.${preset.id}": "Dynamic key: every value of the union exists in both locales.",
+    "brandAi.group.${group}": "3 grupos fixos do populate IA, conferidos em en-US e pt-BR",
+    "brandIngest.field.${item.field}": "4 campos fixos do ingest",
+    "brandIngest.section.${key}": "9 seções fixas do ingest",
+    "brandView.${k}": "rótulos da capa do brandbook (manifesto/tagline…), 48 chaves nos dois locales",
+    "brandbook.apps.${b.labelKey}": "labelKey vem do catálogo de aplicações; todas existem",
+    "brandbook.imagery.gs.${k}": "3 subgrupos fixos de imagery",
+    "brandbook.type.scale.${s.key}": "6 degraus fixos da escala tipográfica",
+    "brandbook.voice.copyType.${c.type}": "4 tipos de copy fixos",
+    "canvasNodes.textureFilterNode.blend.${m.key}": "7 modos de mescla fixos",
+    "canvasPalette.categories.${category}": "categorias do nodeRegistry (6 usadas, 7 no locale)"
   }
 }

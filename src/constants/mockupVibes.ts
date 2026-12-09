@@ -74,7 +74,7 @@ const SEGMENT_BASES: Record<VibeSegment, Partial<VibeConfig>> = {
   },
   finance: {
     locationTags: [loc('Modern Office'), loc('Limestone Surfaces')],
-    lightingTags: [lit('Bright Sunlight')],
+    lightingTags: [lit('Direct Sunlight')],
   },
   fashion: {
     locationTags: [loc('Minimalist Studio'), loc('Urban City')],

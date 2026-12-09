@@ -1,4 +1,5 @@
 import React, { useEffect, memo, useRef, useCallback, useState } from 'react';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
 import { type NodeProps, type Node, NodeResizer } from '@xyflow/react';
 import { Download, Maximize2, Layers, Image as ImageIcon } from '@/lib/ui/icons';
 import { NodeHeader } from './shared/node-header';
@@ -11,20 +12,20 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { useNodeDownload } from './shared/useNodeDownload';
 import { useNodeResize } from '@/hooks/canvas/useNodeResize';
 import { NodeButton } from './shared/node-button';
-import { NodeSlider } from './shared/node-slider';
+import { NodeSlider } from '@/components/ui/NodeSlider';
 import { TEXTURE_FILTER_RENDER_DEFAULTS } from '@/utils/textureFilter/renderTextureFilter';
 import { FILTER_PRESETS } from '@/stores/textureFilterStore';
 
 import { NodeMediaDisplay } from './shared/NodeMediaDisplay';
 
 const BLEND_MODES = [
-  { id: 'multiply', label: 'Multiply' },
-  { id: 'screen', label: 'Screen' },
-  { id: 'overlay', label: 'Overlay' },
-  { id: 'soft-light', label: 'Soft Light' },
-  { id: 'hard-light', label: 'Hard Light' },
-  { id: 'color-burn', label: 'Burn' },
-  { id: 'color-dodge', label: 'Dodge' },
+  { id: 'multiply', key: 'multiply' },
+  { id: 'screen', key: 'screen' },
+  { id: 'overlay', key: 'overlay' },
+  { id: 'soft-light', key: 'softLight' },
+  { id: 'hard-light', key: 'hardLight' },
+  { id: 'color-burn', key: 'burn' },
+  { id: 'color-dodge', key: 'dodge' },
 ] as const;
 
 const TextureFilterNodeComponent: React.FC<NodeProps<Node<TextureFilterNodeData>>> = ({
@@ -33,6 +34,7 @@ const TextureFilterNodeComponent: React.FC<NodeProps<Node<TextureFilterNodeData>
   id,
   dragging,
 }) => {
+  const actions = useCanvasActions();
   const { t } = useTranslation();
   const { handleResize: handleResizeWithDebounce, fitToContent } = useNodeResize();
   const isLoading = data.isLoading || false;
@@ -50,7 +52,7 @@ const TextureFilterNodeComponent: React.FC<NodeProps<Node<TextureFilterNodeData>
 
   // Auto-apply when connected image arrives or settings change
   useEffect(() => {
-    if (!data.onApply || !hasConnectedImage) return;
+    if (!actions.textureFilter.apply || !hasConnectedImage) return;
 
     const imageChanged = data.connectedImage !== previousConnectedImageRef.current;
     const isInitialMount = previousConnectedImageRef.current === undefined;
@@ -59,15 +61,13 @@ const TextureFilterNodeComponent: React.FC<NodeProps<Node<TextureFilterNodeData>
     if (isInitialMount && hasResult && !imageChanged) return;
 
     if (imageChanged || !hasResult) {
-      data.onApply(id, data.connectedImage!).catch(console.error);
+      actions.textureFilter.apply(id, data.connectedImage!).catch(console.error);
     }
   }, [data.connectedImage]);
 
-  // Re-apply when settings change (only if we have an image and a result already)
-  useEffect(() => {
-    if (!data.onApply || !hasConnectedImage || !hasResult || isLoading) return;
-    data.onApply(id, data.connectedImage!).catch(console.error);
-  }, [
+  // Re-apply when settings change. A change made while a render is running is NOT dropped:
+  // `isLoading` is a dependency, so once the render ends the latest settings are applied.
+  const settingsKey = JSON.stringify([
     opacity,
     scale,
     blendMode,
@@ -83,6 +83,14 @@ const TextureFilterNodeComponent: React.FC<NodeProps<Node<TextureFilterNodeData>
     data.offsetX,
     data.offsetY,
   ]);
+  const appliedSettingsKeyRef = useRef(settingsKey);
+  useEffect(() => {
+    if (!actions.textureFilter.apply || !hasConnectedImage || !hasResult || isLoading) return;
+    if (appliedSettingsKeyRef.current === settingsKey) return;
+    appliedSettingsKeyRef.current = settingsKey;
+    actions.textureFilter.apply(id, data.connectedImage!).catch(console.error);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settingsKey, isLoading, hasResult, hasConnectedImage]);
 
   const { handleDownload } = useNodeDownload(resultImageUrl || null, 'texture-filter-result');
 
@@ -97,9 +105,9 @@ const TextureFilterNodeComponent: React.FC<NodeProps<Node<TextureFilterNodeData>
         tw = 1200;
         th = th * r;
       }
-      fitToContent(id, Math.round(tw), Math.round(th), data.onResize);
+      fitToContent(id, Math.round(tw), Math.round(th));
     }
-  }, [id, data.imageWidth, data.imageHeight, data.onResize, fitToContent]);
+  }, [id, data.imageWidth, data.imageHeight, fitToContent]);
 
   const handleResize = useCallback(
     (_: any, params: { width: number; height: number }) => {
@@ -110,9 +118,9 @@ const TextureFilterNodeComponent: React.FC<NodeProps<Node<TextureFilterNodeData>
 
   const updateSetting = useCallback(
     (key: string, value: any) => {
-      if (data.onUpdateData) data.onUpdateData(id, { [key]: value });
+      if (actions.textureFilter.updateData) actions.textureFilter.updateData(id, { [key]: value });
     },
-    [data.onUpdateData, id]
+    [actions.textureFilter.updateData, id]
   );
 
   return (
@@ -121,7 +129,8 @@ const TextureFilterNodeComponent: React.FC<NodeProps<Node<TextureFilterNodeData>
       dragging={dragging}
       warning={data.oversizedWarning}
       onFitToContent={handleFitToContent}
-      className="min-w-[320px] w-full h-full"
+      minWidth={320}
+      className="w-full h-full"
     >
       {selected && !dragging && (
         <NodeResizer
@@ -142,13 +151,15 @@ const TextureFilterNodeComponent: React.FC<NodeProps<Node<TextureFilterNodeData>
         title={t('canvasNodes.textureFilterNode.title')}
         selected={selected}
         isBrandActive={data.isBrandActive}
-        onToggleBrand={(active) => data.onUpdateData?.(id, { isBrandActive: active })}
+        onToggleBrand={(active) =>
+          actions.textureFilter.updateData?.(id, { isBrandActive: active })
+        }
       />
 
       {/* Empty state */}
       {!hasConnectedImage && (
-        <div className="w-full px-4 py-3 bg-neutral-800/30 border-node border-neutral-700/30 rounded text-xs text-neutral-500 flex items-center justify-center gap-3 opacity-50">
-          <ImageIcon size={14} />
+        <div className="w-full px-4 py-3 bg-muted/40 border-node border-border rounded-md text-xs text-muted-foreground flex items-center justify-center gap-3">
+          <ImageIcon size={14} aria-hidden="true" />
           {t('canvasNodes.textureFilterNode.connect')}
         </div>
       )}
@@ -172,18 +183,19 @@ const TextureFilterNodeComponent: React.FC<NodeProps<Node<TextureFilterNodeData>
           isLoading={isLoading}
           selected={selected}
           onMediaLoad={(width, height) =>
-            data.onUpdateData?.(id, { imageWidth: width, imageHeight: height })
+            actions.textureFilter.updateData?.(id, { imageWidth: width, imageHeight: height })
           }
           actions={
             <>
-              {data.onViewFullscreen && (
+              {actions.node.viewFullscreen && (
                 <NodeButton
                   variant="ghost"
                   size="xs"
                   onClick={(e) => {
                     e.stopPropagation();
-                    data.onViewFullscreen!(resultImageUrl, data.resultImageBase64);
+                    actions.node.viewFullscreen!(resultImageUrl, data.resultImageBase64);
                   }}
+                  aria-label={t('common.viewFullscreen')}
                 >
                   <Maximize2 size={14} />
                 </NodeButton>
@@ -208,12 +220,13 @@ const TextureFilterNodeComponent: React.FC<NodeProps<Node<TextureFilterNodeData>
           <div className="flex flex-wrap gap-1">
             {Object.keys(FILTER_PRESETS).map((name) => (
               <button
+                type="button"
                 key={name}
                 onClick={() => {
                   const preset = FILTER_PRESETS[name];
                   Object.entries(preset).forEach(([k, v]) => updateSetting(k, v));
                 }}
-                className="px-2 py-0.5 rounded text-2xs border-node transition-colors bg-neutral-800/50 text-neutral-400 border-neutral-700/30 hover:bg-neutral-800 hover:text-neutral-200"
+                className="nodrag cursor-pointer px-2 py-0.5 rounded text-2xs border-node transition-colors duration-[var(--dur-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring bg-neutral-800/50 text-neutral-400 border-neutral-700/30 hover:bg-neutral-800 hover:text-neutral-200"
               >
                 {name}
               </button>
@@ -223,9 +236,10 @@ const TextureFilterNodeComponent: React.FC<NodeProps<Node<TextureFilterNodeData>
           {/* Blend mode chips */}
           <div className="flex flex-wrap gap-1">
             <button
+              type="button"
               onClick={() => updateSetting('maskMode', !maskMode)}
               className={cn(
-                'px-2 py-0.5 rounded text-2xs border-node transition-colors',
+                'nodrag cursor-pointer px-2 py-0.5 rounded text-2xs border-node transition-colors duration-[var(--dur-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 maskMode
                   ? 'bg-accent text-foreground border-border-hover'
                   : 'bg-neutral-800/50 text-neutral-500 border-neutral-700/30 hover:bg-neutral-800'
@@ -236,16 +250,17 @@ const TextureFilterNodeComponent: React.FC<NodeProps<Node<TextureFilterNodeData>
             {!maskMode &&
               BLEND_MODES.map((m) => (
                 <button
+                  type="button"
                   key={m.id}
                   onClick={() => updateSetting('blendMode', m.id)}
                   className={cn(
-                    'px-2 py-0.5 rounded text-2xs border-node transition-colors',
+                    'nodrag cursor-pointer px-2 py-0.5 rounded text-2xs border-node transition-colors duration-[var(--dur-fast)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                     blendMode === m.id
                       ? 'bg-accent text-foreground border-border-hover'
                       : 'bg-neutral-800/50 text-neutral-500 border-neutral-700/30 hover:bg-neutral-800'
                   )}
                 >
-                  {m.label}
+                  {t(`canvasNodes.textureFilterNode.blend.${m.key}`)}
                 </button>
               ))}
           </div>
@@ -278,9 +293,10 @@ const TextureFilterNodeComponent: React.FC<NodeProps<Node<TextureFilterNodeData>
 
           {/* Tile toggle */}
           <button
+            type="button"
             onClick={() => updateSetting('tileMode', !tileMode)}
             className={cn(
-              'w-full px-2 py-1 rounded text-2xs border-node transition-colors text-center',
+              'nodrag cursor-pointer w-full px-2 py-1 rounded text-2xs border-node transition-colors duration-[var(--dur-fast)] text-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               tileMode
                 ? 'bg-accent text-foreground border-border-hover'
                 : 'bg-neutral-800/50 text-neutral-500 border-neutral-700/30 hover:bg-neutral-800'

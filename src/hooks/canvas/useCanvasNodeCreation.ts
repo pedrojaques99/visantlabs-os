@@ -96,7 +96,6 @@ export const useCanvasNodeCreation = (
     addStrategyNode?: (pos?: { x: number; y: number }) => string | undefined;
     addTextNode?: (pos?: { x: number; y: number }, text?: string) => string | undefined;
     addMergeNode?: (pos?: { x: number; y: number }) => string | undefined;
-    addEditNode?: (pos?: { x: number; y: number }) => string | undefined;
     addImageNode?: (pos?: { x: number; y: number }) => string | undefined;
   }>({});
 
@@ -129,54 +128,6 @@ export const useCanvasNodeCreation = (
     addPromptNode: (pos, data) => nodeCreatorsRef.current.addPromptNode?.(pos, data),
     linkedGuideline,
   });
-
-  // Atualiza handlersRef com os Strategy handlers
-  useEffect(() => {
-    handlersRef.current = {
-      ...handlersRef.current,
-      handleStrategyNodeGenerate,
-      handleStrategyNodeDataUpdate,
-      handleStrategyNodeGenerateSection,
-      handleStrategyNodeGenerateAll,
-      handleStrategyNodeInitialAnalysis,
-      handleStrategyNodeCancelGeneration,
-      handleStrategyNodeGeneratePDF,
-      handleStrategyNodeSave,
-    };
-  }, [
-    handleStrategyNodeGenerate,
-    handleStrategyNodeDataUpdate,
-    handleStrategyNodeGenerateSection,
-    handleStrategyNodeGenerateAll,
-    handleStrategyNodeInitialAnalysis,
-    handleStrategyNodeCancelGeneration,
-    handleStrategyNodeGeneratePDF,
-    handleStrategyNodeSave,
-  ]);
-
-  // Atualiza handlersRef com os Chat handlers
-  useEffect(() => {
-    handlersRef.current = {
-      ...handlersRef.current,
-      handleChatSendMessage,
-      handleChatUpdateData,
-      handleChatClearHistory,
-      handleChatAddPromptNode,
-      handleChatCreateNode,
-      handleChatEditConnectedNode,
-      getConnectedNodeIds,
-      handleChatAttachMedia,
-    };
-  }, [
-    handleChatSendMessage,
-    handleChatUpdateData,
-    handleChatClearHistory,
-    handleChatAddPromptNode,
-    handleChatCreateNode,
-    handleChatEditConnectedNode,
-    getConnectedNodeIds,
-    handleChatAttachMedia,
-  ]);
 
   const addMergeNode = useCallback(
     (customPosition?: { x: number; y: number }): string | undefined => {
@@ -216,11 +167,6 @@ export const useCanvasNodeCreation = (
           prompt: '',
           model: DEFAULT_MODEL,
           connectedImages: [],
-          onGenerate: handlersRef.current?.handleMergeGenerate || (() => Promise.resolve()),
-          onGeneratePrompt:
-            handlersRef.current?.handleMergeGeneratePrompt || (() => Promise.resolve()),
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
         } as MergeNodeData,
       };
 
@@ -278,13 +224,6 @@ export const useCanvasNodeCreation = (
           type: 'prompt',
           prompt: initialData?.prompt || '',
           model: initialData?.model || DEFAULT_MODEL,
-          onGenerate: handlersRef.current?.handlePromptGenerate || (() => Promise.resolve()),
-          onSuggestPrompts:
-            handlersRef.current?.handlePromptSuggestPrompts || (() => Promise.resolve()),
-          onSavePrompt: handlersRef.current?.handleSavePrompt || (() => {}),
-          onUpdateData: handlersRef.current?.handlePromptNodeDataUpdate || (() => {}),
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
         } as PromptNodeData,
       };
 
@@ -338,10 +277,6 @@ export const useCanvasNodeCreation = (
           type: 'video',
           prompt: '',
           model: 'veo-3.1-generate-preview',
-          onGenerate: handlersRef.current?.handleVideoNodeGenerate || (() => Promise.resolve()),
-          onUpdateData: handlersRef.current?.handleVideoNodeDataUpdate || (() => {}),
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
         } as VideoNodeData,
       };
 
@@ -394,12 +329,6 @@ export const useCanvasNodeCreation = (
         selectable: true,
         data: {
           type: 'brand',
-          onAnalyze: handlersRef.current?.handleBrandAnalyze || (() => Promise.resolve()),
-          onUploadLogo: handlersRef.current?.handleBrandLogoUpload || (() => {}),
-          onUploadPdf: handlersRef.current?.handleBrandPdfUpload || (() => {}),
-          onUpdateData: handlersRef.current?.handleBrandNodeDataUpdate || (() => {}),
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
         } as BrandNodeData,
       };
 
@@ -415,67 +344,6 @@ export const useCanvasNodeCreation = (
       return newNode.id;
     },
     [reactFlowInstance, nodes, edges, addToHistory, setNodes, handlersRef]
-  );
-
-  const addEditNode = useCallback(
-    (customPosition?: { x: number; y: number }): string | undefined => {
-      if (!reactFlowInstance) return;
-
-      const screenPos = customPosition || {
-        x: window.innerWidth / 2,
-        y: window.innerHeight / 2,
-      };
-
-      let position;
-      try {
-        position = reactFlowInstance.screenToFlowPosition(screenPos);
-        // Validate position
-        if (!position || isNaN(position.x) || isNaN(position.y)) {
-          position = { x: 0, y: 0 };
-        }
-      } catch (error) {
-        console.error('Error converting screen position to flow position:', error);
-        position = { x: 0, y: 0 };
-      }
-
-      addToHistory(nodes, edges);
-
-      const newNode: Node<FlowNodeData> = {
-        id: generateNodeId('edit'),
-        type: 'edit',
-        position,
-        draggable: true,
-        connectable: true,
-        selectable: true,
-        data: {
-          type: 'edit',
-          model: DEFAULT_MODEL,
-          resolution: '1K',
-          aspectRatio: DEFAULT_ASPECT_RATIO,
-          onApply: handlersRef.current?.handleEditApply || (() => Promise.resolve()),
-          onUpdateData: handlersRef.current?.handleEditNodeDataUpdate || (() => {}),
-          onGenerateSmartPrompt:
-            handlersRef.current?.handleEditNodeGenerateSmartPrompt || (() => Promise.resolve()),
-          onSuggestPrompts:
-            handlersRef.current?.handleEditNodeSuggestPrompts || (() => Promise.resolve()),
-          subscriptionStatus: subscriptionStatus,
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
-        } as EditNodeData,
-      };
-
-      setNodes((nds: Node<FlowNodeData>[]) => {
-        const newNodes = [...nds, newNode];
-        setTimeout(() => {
-          addToHistory(newNodes, edges);
-        }, 0);
-        return newNodes;
-      });
-
-      trackCanvasEvent('node_created', newNode.type, canvasId);
-      return newNode.id;
-    },
-    [reactFlowInstance, nodes, edges, addToHistory, setNodes, handlersRef, subscriptionStatus]
   );
 
   const addUpscaleNode = useCallback(
@@ -511,10 +379,6 @@ export const useCanvasNodeCreation = (
         data: {
           type: 'upscale',
           targetResolution: '4K',
-          onUpscale: handlersRef.current?.handleUpscale || (() => Promise.resolve()),
-          onUpdateData: handlersRef.current?.handleUpscaleNodeDataUpdate || (() => {}),
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
         } as UpscaleNodeData,
       };
 
@@ -575,14 +439,7 @@ export const useCanvasNodeCreation = (
         selectable: true,
         data: {
           type: 'mockup',
-          selectedPreset: 'cap', // Default to first preset
-          onGenerate: handlersRef.current?.handleMockupGenerate || (() => Promise.resolve()),
-          onUpdateData: handlersRef.current?.handleMockupNodeDataUpdate || (() => {}),
-          onAddMockupNode: () => {
-            // This will be set by CanvasPage when node is updated
-          },
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
+          selectedPreset: 'cap',
         } as MockupNodeData,
       };
 
@@ -631,11 +488,7 @@ export const useCanvasNodeCreation = (
         selectable: true,
         data: {
           type: 'angle',
-          selectedAngle: 'eye-level', // Default to first angle
-          onGenerate: handlersRef.current?.handleAngleGenerate || (() => Promise.resolve()),
-          onUpdateData: handlersRef.current?.handleAngleNodeDataUpdate || (() => {}),
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
+          selectedAngle: 'eye-level',
         } as AngleNodeData,
       };
 
@@ -684,11 +537,7 @@ export const useCanvasNodeCreation = (
         selectable: true,
         data: {
           type: 'texture',
-          selectedPreset: 'wood-grain', // Default to first texture
-          onGenerate: handlersRef.current?.handleTextureGenerate || (() => Promise.resolve()),
-          onUpdateData: handlersRef.current?.handleTextureNodeDataUpdate || (() => {}),
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
+          selectedPreset: 'wood-grain',
         } as TextureNodeData,
       };
 
@@ -737,11 +586,7 @@ export const useCanvasNodeCreation = (
         selectable: true,
         data: {
           type: 'ambience',
-          selectedPreset: 'studio', // Default to first ambience
-          onGenerate: handlersRef.current?.handleAmbienceGenerate || (() => Promise.resolve()),
-          onUpdateData: handlersRef.current?.handleAmbienceNodeDataUpdate || (() => {}),
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
+          selectedPreset: 'studio',
         } as AmbienceNodeData,
       };
 
@@ -790,11 +635,7 @@ export const useCanvasNodeCreation = (
         selectable: true,
         data: {
           type: 'luminance',
-          selectedPreset: 'natural-light', // Default to first luminance
-          onGenerate: handlersRef.current?.handleLuminanceGenerate || (() => Promise.resolve()),
-          onUpdateData: handlersRef.current?.handleLuminanceNodeDataUpdate || (() => {}),
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
+          selectedPreset: 'natural-light',
         } as LuminanceNodeData,
       };
 
@@ -843,10 +684,6 @@ export const useCanvasNodeCreation = (
         selectable: true,
         data: {
           type: 'shader',
-          onApply: handlersRef.current?.handleShaderApply || (() => Promise.resolve()),
-          onUpdateData: handlersRef.current?.handleShaderNodeDataUpdate || (() => {}),
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
         } as ShaderNodeData,
       };
 
@@ -889,10 +726,6 @@ export const useCanvasNodeCreation = (
           type: 'textureFilter',
           textureSrc: '/textures/visant-grid.svg',
           textureName: 'Visant Grid',
-          onApply: handlersRef.current?.handleTextureFilterApply || (() => Promise.resolve()),
-          onUpdateData: handlersRef.current?.handleTextureFilterNodeDataUpdate || (() => {}),
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
         } as TextureFilterNodeData,
       };
 
@@ -933,10 +766,6 @@ export const useCanvasNodeCreation = (
         selectable: true,
         data: {
           type: 'studio3d',
-          onApply: handlersRef.current?.handleStudio3DApply || (() => Promise.resolve()),
-          onUpdateData: handlersRef.current?.handleStudio3DNodeDataUpdate || (() => {}),
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
         } as Studio3DNodeData,
       };
 
@@ -986,10 +815,6 @@ export const useCanvasNodeCreation = (
         data: {
           type: 'upscaleBicubic',
           scaleFactor: 2.0,
-          onApply: handlersRef.current?.handleUpscaleBicubicApply || (() => Promise.resolve()),
-          onUpdateData: handlersRef.current?.handleUpscaleBicubicNodeDataUpdate || (() => {}),
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
         } as UpscaleBicubicNodeData,
       };
 
@@ -1047,13 +872,6 @@ export const useCanvasNodeCreation = (
         data: {
           type: 'image',
           mockup: tempMockup,
-          onView: handleView,
-          onEdit: handleEdit,
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
-          onUpload: handlersRef.current.handleUploadImage,
-          onResize: handlersRef.current.handleImageNodeResize,
-          onUpdateData: updateNodeData,
         } as ImageNodeData,
       };
 
@@ -1277,13 +1095,6 @@ export const useCanvasNodeCreation = (
             data: {
               type: 'image',
               mockup: tempMockup,
-              onView: handleView,
-              onEdit: handleEdit,
-              onDelete: handleDelete,
-              onDuplicate: handleDuplicate,
-              onUpload: handlersRef.current.handleUploadImage,
-              onResize: handlersRef.current.handleImageNodeResize,
-              onUpdateData: updateNodeData,
             } as ImageNodeData,
           };
 
@@ -1364,7 +1175,6 @@ export const useCanvasNodeCreation = (
                           ...n,
                           data: {
                             ...data,
-                            onDuplicate: handleDuplicate,
                             mockup: updatedMockup,
                           } as ImageNodeData,
                         } as Node<FlowNodeData>;
@@ -1455,13 +1265,6 @@ export const useCanvasNodeCreation = (
         data: {
           type: 'image',
           mockup: tempMockup,
-          onView: handleView,
-          onEdit: handleEdit,
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
-          onUpload: handlersRef.current.handleUploadImage,
-          onResize: handlersRef.current.handleImageNodeResize,
-          onUpdateData: updateNodeData,
         } as ImageNodeData,
       };
 
@@ -1528,12 +1331,6 @@ export const useCanvasNodeCreation = (
         position,
         data: {
           type: 'output',
-          onView: (imageUrl: string) => {
-            // Open in fullscreen viewer
-            window.open(imageUrl, '_blank');
-          },
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
         } as OutputNodeData,
       };
 
@@ -1593,13 +1390,6 @@ export const useCanvasNodeCreation = (
           data: {
             type: 'mockup',
             selectedPreset: preset,
-            onGenerate: handlersRef.current?.handleMockupGenerate || (() => Promise.resolve()),
-            onUpdateData: handlersRef.current?.handleMockupNodeDataUpdate || (() => {}),
-            onAddMockupNode: () => {
-              // This will be set by CanvasPage when node is updated
-            },
-            onDelete: handleDelete,
-            onDuplicate: handleDuplicate,
           } as MockupNodeData,
         };
       });
@@ -1655,10 +1445,6 @@ export const useCanvasNodeCreation = (
         selectable: true,
         data: {
           type: 'logo',
-          onUploadLogo: handlersRef.current?.handleLogoNodeUpload || (() => {}),
-          onUpdateData: handlersRef.current?.handleLogoNodeDataUpdate || (() => {}),
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
         },
       };
 
@@ -1711,11 +1497,6 @@ export const useCanvasNodeCreation = (
         data: {
           type: 'colorExtractor',
           extractedColors: [],
-          onExtract: handlersRef.current?.handleColorExtractorExtract || (() => Promise.resolve()),
-          onUpload: handlersRef.current?.handleColorExtractorUpload || (() => {}),
-          onUpdateData: handlersRef.current?.handleColorExtractorNodeDataUpdate || (() => {}),
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
         },
       };
 
@@ -1767,10 +1548,6 @@ export const useCanvasNodeCreation = (
         selectable: true,
         data: {
           type: 'pdf',
-          onUploadPdf: handlersRef.current?.handlePDFNodeUpload || (() => {}),
-          onUpdateData: handlersRef.current?.handlePDFNodeDataUpdate || (() => {}),
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
         },
       };
 
@@ -1823,19 +1600,6 @@ export const useCanvasNodeCreation = (
         data: {
           type: 'strategy',
           strategyType: 'all',
-          onGenerate: handlersRef.current?.handleStrategyNodeGenerate || (() => Promise.resolve()),
-          onGenerateSection:
-            handlersRef.current?.handleStrategyNodeGenerateSection || (() => Promise.resolve()),
-          onGenerateAll:
-            handlersRef.current?.handleStrategyNodeGenerateAll || (() => Promise.resolve()),
-          onInitialAnalysis:
-            handlersRef.current?.handleStrategyNodeInitialAnalysis || (() => Promise.resolve()),
-          onCancelGeneration: handlersRef.current?.handleStrategyNodeCancelGeneration || (() => {}),
-          onGeneratePDF: handlersRef.current?.handleStrategyNodeGeneratePDF || (() => {}),
-          onSave: handlersRef.current?.handleStrategyNodeSave || (() => Promise.resolve(undefined)),
-          onUpdateData: handlersRef.current?.handleStrategyNodeDataUpdate || (() => {}),
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
         },
       };
 
@@ -1887,18 +1651,6 @@ export const useCanvasNodeCreation = (
         selectable: true,
         data: {
           type: 'brandCore',
-          onAnalyze: handlersRef.current?.handleBrandCoreAnalyze || (() => Promise.resolve()),
-          onCancelAnalyze: handlersRef.current?.handleBrandCoreCancelAnalyze || (() => {}),
-          onGenerateVisualPrompts:
-            handlersRef.current?.handleBrandCoreGenerateVisualPrompts || (() => Promise.resolve()),
-          onGenerateStrategicPrompts:
-            handlersRef.current?.handleBrandCoreGenerateStrategicPrompts ||
-            (() => Promise.resolve()),
-          onUpdateData: handlersRef.current?.handleBrandCoreDataUpdate || (() => {}),
-          onUploadPdfToR2:
-            handlersRef.current?.handleBrandCoreUploadPdfToR2 || (() => Promise.resolve('')),
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
         },
       };
 
@@ -1950,11 +1702,6 @@ export const useCanvasNodeCreation = (
         selectable: true,
         data: {
           type: 'videoInput',
-          onUploadVideo:
-            handlersRef.current?.handleVideoInputNodeUpload || (() => Promise.resolve()),
-          onUpdateData: handlersRef.current?.handleVideoInputNodeDataUpdate || (() => {}),
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
         } as any,
       };
 
@@ -2028,9 +1775,6 @@ export const useCanvasNodeCreation = (
         data: {
           type: 'text',
           text: initialText || '',
-          onUpdateData: handlersRef.current?.handleTextNodeDataUpdate || (() => {}),
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
         } as TextNodeData,
       };
 
@@ -2080,9 +1824,6 @@ export const useCanvasNodeCreation = (
         data: {
           type: 'variables',
           variables: [{ key: '', value: '' }],
-          onUpdateData: (handlersRef.current as any)?.handleVariablesNodeDataUpdate || (() => {}),
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
         } as VariablesNodeData,
       };
 
@@ -2128,9 +1869,6 @@ export const useCanvasNodeCreation = (
           rows: [],
           columns: [],
           selectedRowIndex: 0,
-          onUpdateData: (handlersRef.current as any)?.handleDataNodeDataUpdate || (() => {}),
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
         } as DataNodeData,
       };
 
@@ -2177,11 +1915,6 @@ export const useCanvasNodeCreation = (
           status: 'idle',
           results: [],
           concurrency: 1,
-          onRun: handlers?.handleBatchRun || (() => {}),
-          onCancel: handlers?.handleBatchCancel || (() => {}),
-          onUpdateData: handlers?.handleBatchNodeDataUpdate || (() => {}),
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
         } as BatchRunnerNodeData,
       };
 
@@ -2229,12 +1962,6 @@ export const useCanvasNodeCreation = (
           items: [],
           prompt: 'Apply my branding',
           connectedImages: [],
-          onRun: handlers?.handleBrandBatchRun || (() => {}),
-          onCancel: handlers?.handleBrandBatchCancel || (() => {}),
-          onUpdateData: handlers?.handleBrandBatchNodeDataUpdate || (() => {}),
-          onAddReferences: handlers?.handleBrandBatchAddReferences || (() => {}),
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
         } as any,
       };
 
@@ -2289,16 +2016,7 @@ export const useCanvasNodeCreation = (
           userMessageCount: 0,
           model: GEMINI_MODELS.TEXT,
           isLoading: false,
-          onSendMessage: handlersRef.current?.handleChatSendMessage || (() => Promise.resolve()),
-          onUpdateData: handlersRef.current?.handleChatUpdateData || (() => {}),
-          onClearHistory: handlersRef.current?.handleChatClearHistory || (() => {}),
-          onAddPromptNode: handlersRef.current?.handleChatAddPromptNode || (() => {}),
-          onCreateNode: handlersRef.current?.handleChatCreateNode || (() => undefined),
-          onEditConnectedNode: handlersRef.current?.handleChatEditConnectedNode || (() => {}),
-          onAttachMedia: handlersRef.current?.handleChatAttachMedia || (() => undefined),
           connectedNodeIds: [],
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
         } as ChatNodeData,
       };
 
@@ -2350,15 +2068,6 @@ export const useCanvasNodeCreation = (
         selectable: true,
         data: {
           type: 'director',
-          onAnalyze: handlersRef.current?.handleDirectorAnalyze || (() => Promise.resolve()),
-          onGeneratePrompt:
-            handlersRef.current?.handleDirectorGeneratePrompt || (() => Promise.resolve()),
-          onGenerateMockup:
-            handlersRef.current?.handleDirectorGenerateMockup || (() => Promise.resolve()),
-          onUpdateData: handlersRef.current?.handleDirectorNodeDataUpdate || (() => {}),
-          onOpenSidePanel: handlersRef.current?.handleDirectorOpenSidebar || (() => {}),
-          onDelete: handleDelete,
-          onDuplicate: handleDuplicate,
         },
       };
 
@@ -2434,25 +2143,15 @@ export const useCanvasNodeCreation = (
       addStrategyNode,
       addTextNode,
       addMergeNode,
-      addEditNode,
       addImageNode,
     };
-  }, [
-    addPromptNode,
-    addMockupNode,
-    addStrategyNode,
-    addTextNode,
-    addMergeNode,
-    addEditNode,
-    addImageNode,
-  ]);
+  }, [addPromptNode, addMockupNode, addStrategyNode, addTextNode, addMergeNode, addImageNode]);
 
   return {
     addMergeNode,
     addPromptNode,
     addVideoNode,
     addBrandNode,
-    addEditNode,
     addUpscaleNode,
     addMockupNode,
     addAngleNode,
@@ -2481,5 +2180,24 @@ export const useCanvasNodeCreation = (
     addChatNode,
     addDirectorNode,
     addNodeBuilderNode,
+    strategyHandlers: {
+      handleStrategyNodeGenerate,
+      handleStrategyNodeDataUpdate,
+      handleStrategyNodeGenerateSection,
+      handleStrategyNodeGenerateAll,
+      handleStrategyNodeInitialAnalysis,
+      handleStrategyNodeCancelGeneration,
+      handleStrategyNodeGeneratePDF,
+      handleStrategyNodeSave,
+    },
+    chatHandlers: {
+      handleChatSendMessage,
+      handleChatUpdateData,
+      handleChatClearHistory,
+      handleChatAddPromptNode,
+      handleChatCreateNode,
+      handleChatEditConnectedNode,
+      handleChatAttachMedia,
+    },
   };
 };

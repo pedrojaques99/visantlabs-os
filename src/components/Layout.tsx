@@ -18,7 +18,6 @@ import { subscriptionService, type SubscriptionStatus } from '../services/subscr
 import { useTranslation } from '@/hooks/useTranslation';
 import { useTheme } from '@/hooks/useTheme';
 import { CanvasHeader } from './canvas/CanvasHeader';
-import { useCanvasHeader } from './canvas/CanvasHeaderContext';
 import { identifyUser } from '@/utils/analytics';
 import { resolveShell, routeMode, editorHasOwnChrome } from '@/config/navConfig';
 import { AppShell } from './shell/AppShell';
@@ -748,8 +747,10 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
           contextMessage={subscriptionModalContext?.message ?? null}
         />
 
+        {/* Canvas has its own chrome (minimap bottom-right): the bubble would sit on it. */}
         {!location.pathname.startsWith('/budget/shared') &&
-          !location.pathname.startsWith('/brand/') && (
+          !location.pathname.startsWith('/brand/') &&
+          !location.pathname.startsWith('/canvas/') && (
             <FloatingSupportButton onClick={() => setIsSupportModalOpen(true)} />
           )}
 

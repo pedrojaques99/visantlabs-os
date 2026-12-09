@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, memo, useCallback } from 'react';
+import { useCanvasActions } from '@/components/canvas/CanvasActionsContext';
 import { useAutoScrollToBottom } from '@/hooks/chat/useAutoScrollToBottom';
 import { type NodeProps } from '@xyflow/react';
 import {
@@ -43,6 +44,7 @@ const CATEGORIES = [
 const HINT_INDEXES = [0, 1, 2];
 
 export const NodeBuilderNode = memo(({ data, selected, id, dragging }: NodeProps<any>) => {
+  const actions = useCanvasActions();
   const nodeData = data as NodeBuilderData;
   const { t } = useTranslation();
   const [input, setInput] = useState('');
@@ -67,13 +69,14 @@ export const NodeBuilderNode = memo(({ data, selected, id, dragging }: NodeProps
 
   const handleSend = useCallback(async () => {
     const trimmedInput = input.trim();
-    if (!trimmedInput || isLoading || !!pendingDefinition || !nodeData.onSendMessage) return;
+    if (!trimmedInput || isLoading || !!pendingDefinition || !actions.nodeBuilder.sendMessage)
+      return;
 
     setInput('');
     // Auto-reset height
     if (textareaRef.current) textareaRef.current.style.height = 'auto';
 
-    await nodeData.onSendMessage(id, trimmedInput);
+    await actions.nodeBuilder.sendMessage(id, trimmedInput);
   }, [input, isLoading, pendingDefinition, id, nodeData]);
 
   const stepLabel = (i: number) =>
@@ -90,13 +93,13 @@ export const NodeBuilderNode = memo(({ data, selected, id, dragging }: NodeProps
   };
 
   const handleSpawn = useCallback(() => {
-    if (pendingDefinition && nodeData.onSpawnCustomNode) {
-      nodeData.onSpawnCustomNode(id, pendingDefinition);
+    if (pendingDefinition && actions.nodeBuilder.spawnCustomNode) {
+      actions.nodeBuilder.spawnCustomNode(id, pendingDefinition);
     }
   }, [id, pendingDefinition, nodeData]);
 
   const handleReset = useCallback(() => {
-    nodeData.onUpdateData?.(id, { messages: [], pendingDefinition: undefined });
+    actions.nodeBuilder.updateData?.(id, { messages: [], pendingDefinition: undefined });
     setActiveCategory(null);
   }, [id, nodeData]);
 
@@ -111,7 +114,8 @@ export const NodeBuilderNode = memo(({ data, selected, id, dragging }: NodeProps
     <NodeContainer
       selected={selected}
       dragging={dragging}
-      className="min-w-[400px] max-w-[440px] !bg-neutral-950/90 border-neutral-800"
+      minWidth={400}
+      className="max-w-[440px] !bg-neutral-950/90 border-neutral-800"
     >
       {/* Header */}
       <div className="flex items-center justify-between node-margin-lg border-b border-neutral-800 pb-3">
@@ -154,7 +158,7 @@ export const NodeBuilderNode = memo(({ data, selected, id, dragging }: NodeProps
                   <div
                     key={i}
                     className={cn(
-                      'flex items-center gap-3 px-3 py-2 rounded-md border-node transition-[color,background-color,border-color,box-shadow,opacity] duration-500',
+                      'flex items-center gap-3 px-3 py-2 rounded-md border-node transition-[color,background-color,border-color,box-shadow,opacity] duration-300',
                       isActive
                         ? 'bg-muted border-neutral-700'
                         : isPast

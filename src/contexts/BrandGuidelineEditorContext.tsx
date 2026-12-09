@@ -1,6 +1,11 @@
 import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
 import type { BrandGuideline } from '@/lib/figma-types';
-import { useBrandGuidelineDraft } from '@/hooks/useBrandGuidelineDraft';
+import {
+  useBrandGuidelineDraft,
+  useDebouncedPatchSave,
+  type GuidelineSaveFn,
+  type SaveStatus,
+} from '@/hooks/useBrandGuidelineDraft';
 import { useStorage, useMutation, useHistory } from '@/config/liveblocks';
 import { LiveObject } from '@liveblocks/client';
 
@@ -13,6 +18,9 @@ export interface BrandGuidelineEditorCtx {
   canRedo: boolean;
   isDirty: boolean;
   isSaving: boolean;
+  /** Real persistence state (not a decorative "Saved ✓"). */
+  saveStatus: SaveStatus;
+  retrySave: () => void;
 }
 
 const BrandGuidelineEditorContext = createContext<BrandGuidelineEditorCtx | null>(null);
@@ -28,7 +36,7 @@ export function useBrandGuidelineEditor(): BrandGuidelineEditorCtx {
 
 interface LiveblocksEditorProviderProps {
   guideline: BrandGuideline;
-  onSave: (patch: Partial<BrandGuideline>) => void;
+  onSave: GuidelineSaveFn;
   children: React.ReactNode;
 }
 
@@ -43,8 +51,15 @@ export const LiveblocksEditorProvider: React.FC<LiveblocksEditorProviderProps> =
     canRedo: boolean;
   } | null>(null);
 
-  const onSaveRef = useRef(onSave);
-  onSaveRef.current = onSave;
+  // Persistence is debounced + merged (one PUT per pause, not per keystroke);
+  // Liveblocks storage still updates per keystroke so collaborators see it live.
+  const saver = useDebouncedPatchSave(onSave);
+  const { schedule, pendingPatch } = saver;
+
+  // Fallback while the room's storage hasn't loaded (or never will — room
+  // failed / offline): edit the local draft and save through the same debounced
+  // path. Before, `updateDraft` returned early and every keystroke was dropped.
+  const local = useBrandGuidelineDraft({ guideline, onSave });
 
   const handleLiveUpdate = useCallback(
     (state: { draft: BrandGuideline; canUndo: boolean; canRedo: boolean }) => {
@@ -62,34 +77,54 @@ export const LiveblocksEditorProvider: React.FC<LiveblocksEditorProviderProps> =
         liveGuideline.set(key, value as any);
       });
     }
-    onSaveRef.current(patch);
   }, []);
 
   const updateDraft = useCallback(
     (patch: Partial<BrandGuideline>) => {
-      if (!liveState) return;
-      liveMutation(patch);
+      if (!liveState) {
+        local.updateDraft(patch);
+        return;
+      }
+      try {
+        liveMutation(patch);
+      } catch {
+        // Storage went away mid-session — keep the edit locally.
+        local.updateDraft(patch);
+        return;
+      }
+      schedule(patch);
     },
-    [liveState, liveMutation]
+    [liveState, liveMutation, schedule, local]
   );
 
   const { undo, redo } = useHistory();
 
-  const ctx: BrandGuidelineEditorCtx = {
-    draft: liveState?.draft ?? guideline,
-    updateDraft,
-    undo,
-    redo,
-    canUndo: liveState?.canUndo ?? false,
-    canRedo: liveState?.canRedo ?? false,
-    isDirty: liveState?.canUndo ?? false,
-    isSaving: false,
-  };
+  const ctx: BrandGuidelineEditorCtx = liveState
+    ? {
+        draft: liveState.draft,
+        updateDraft,
+        undo,
+        redo,
+        canUndo: liveState.canUndo,
+        canRedo: liveState.canRedo,
+        isDirty: liveState.canUndo,
+        isSaving: saver.status === 'saving' || local.saveStatus === 'saving',
+        saveStatus: local.saveStatus === 'error' ? 'error' : saver.status,
+        retrySave: () => {
+          saver.retry();
+          local.retrySave();
+        },
+      }
+    : { ...local, updateDraft };
 
   return (
     <BrandGuidelineEditorContext.Provider value={ctx}>
       <React.Suspense fallback={null}>
-        <LiveblocksStorageSyncer guideline={guideline} onUpdate={handleLiveUpdate} />
+        <LiveblocksStorageSyncer
+          guideline={guideline}
+          onUpdate={handleLiveUpdate}
+          pendingPatch={pendingPatch}
+        />
       </React.Suspense>
       {children}
     </BrandGuidelineEditorContext.Provider>
@@ -99,7 +134,9 @@ export const LiveblocksEditorProvider: React.FC<LiveblocksEditorProviderProps> =
 const LiveblocksStorageSyncer: React.FC<{
   guideline: BrandGuideline;
   onUpdate: (state: { draft: BrandGuideline; canUndo: boolean; canRedo: boolean }) => void;
-}> = ({ guideline, onUpdate }) => {
+  /** Keys typed here and not yet saved — the server copy is older for those. */
+  pendingPatch: () => Partial<BrandGuideline> | null;
+}> = ({ guideline, onUpdate, pendingPatch }) => {
   const storedGuideline = useStorage((root) => root.guideline) as Record<string, any> | null;
   const { canUndo, canRedo } = useHistory();
 
@@ -135,7 +172,9 @@ const LiveblocksStorageSyncer: React.FC<{
       'colorThemes',
       'figmaSyncedAt',
     ] as const;
+    const pending = pendingPatch() || {};
     for (const key of fields) {
+      if (key in pending) continue;
       const incoming = (g as any)[key] ?? null;
       const current = liveGuideline.get(key);
       if (JSON.stringify(incoming) !== JSON.stringify(current)) {
@@ -182,7 +221,7 @@ const LiveblocksStorageSyncer: React.FC<{
 
 interface LocalEditorProviderProps {
   guideline: BrandGuideline;
-  onSave: (patch: Partial<BrandGuideline>) => void;
+  onSave: GuidelineSaveFn;
   children: React.ReactNode;
 }
 

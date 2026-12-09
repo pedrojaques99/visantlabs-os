@@ -13,7 +13,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Download, Shuffle, RotateCcw, Maximize2, X } from '@/lib/ui/icons';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import { hoverReveal } from '@/lib/ui/hoverReveal';
+import { useTranslation } from '@/hooks/useTranslation';
+import { EASE_OUT } from '@/lib/ui/motion';
 import { GlitchLoader } from '@/components/ui/GlitchLoader';
 import {
   DropdownMenu,
@@ -39,14 +40,19 @@ export interface TileItem {
 }
 
 const SWATCH_KEYS = ['bg', 'primary', 'accent', 'text'] as const;
-const ICON_BTN =
-  'flex items-center justify-center w-7 h-7 rounded-xl bg-[var(--brand-surface)] border border-[var(--brand-text)]/10 text-[var(--brand-text)]/60 hover:text-[var(--brand-text)] hover:bg-[var(--brand-surface)] transition-colors';
+const FOCUS =
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--brand-bg)]';
+const ICON_BTN = cn(
+  'flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-[var(--brand-text)]/60 transition-colors duration-150 ease-out hover:bg-[var(--brand-text)]/[0.06] hover:text-[var(--brand-text)] disabled:cursor-default',
+  FOCUS
+);
 
 export const PreviewTile: React.FC<{ item: TileItem; tokens: MockTokens; brandName: string }> = ({
   item,
   tokens,
   brandName,
 }) => {
+  const { t } = useTranslation();
   const tileRef = useRef<HTMLDivElement>(null);
   const focusRef = useRef<HTMLDivElement>(null);
   const combos = useMemo(() => buildThemeCombos(tokens), [tokens]);
@@ -70,12 +76,12 @@ export const PreviewTile: React.FC<{ item: TileItem; tokens: MockTokens; brandNa
         await exportMockElement(el, brandName, item.id, format);
         toast.success(`${item.label}, ${format.toUpperCase()}`);
       } catch {
-        toast.error(`Export falhou`);
+        toast.error(t('brandbook.apps.exportFailed'));
       } finally {
         setExporting(false);
       }
     },
-    [brandName, item.id, item.label]
+    [brandName, item.id, item.label, t]
   );
 
   const Mock = item.Component;
@@ -99,7 +105,13 @@ export const PreviewTile: React.FC<{ item: TileItem; tokens: MockTokens; brandNa
   const exportMenu = (target: React.RefObject<HTMLDivElement>) => (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" className={ICON_BTN} disabled={exporting} title="Export">
+        <button
+          type="button"
+          className={ICON_BTN}
+          disabled={exporting}
+          title={t('common.export')}
+          aria-label={t('common.export')}
+        >
           {exporting ? <GlitchLoader size={12} /> : <Download size={12} />}
         </button>
       </DropdownMenuTrigger>
@@ -115,54 +127,48 @@ export const PreviewTile: React.FC<{ item: TileItem; tokens: MockTokens; brandNa
 
   return (
     <>
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        whileInView={{ opacity: 1, y: 0 }}
+      {/* No card around the piece: the mock IS the frame. Caption + controls sit
+          below it, always visible (hover-only controls were unreachable by touch
+          and keyboard). */}
+      <motion.figure
+        initial={{ opacity: 0 }}
+        whileInView={{ opacity: 1 }}
         viewport={{ once: true, margin: '-40px' }}
-        transition={{ duration: 0.4 }}
-        className="group relative rounded-xl border border-[var(--brand-text)]/8 bg-[var(--brand-surface)]/10 p-3 cursor-zoom-in transition-colors hover:border-[var(--brand-text)]/20"
-        onClick={() => setFocused(true)}
+        transition={{ duration: 0.25, ease: EASE_OUT }}
+        className="m-0"
       >
-        <div className="overflow-hidden rounded-xl">
-          <Mock tokens={tokens} exportRef={tileRef} variant={variant} overrides={overrides} />
-        </div>
-
-        {/* Hover chrome — label + quick controls (stopPropagation so they don't open focus) */}
-        <div
-          className={cn(
-            'pointer-events-none absolute inset-x-3 bottom-3 flex items-center justify-between gap-2',
-            hoverReveal
-          )}
-          onClick={(e) => e.stopPropagation()}
+        <button
+          type="button"
+          onClick={() => setFocused(true)}
+          aria-label={t('brandbook.apps.open', { name: item.label })}
+          className={cn('block w-full cursor-zoom-in overflow-hidden rounded-md text-left', FOCUS)}
         >
-          <span
-            className={cn(
-              label,
-              'pointer-events-auto rounded-md bg-[var(--brand-surface)] px-2 py-1 truncate'
-            )}
-          >
-            {item.label}
-          </span>
-          <div className="pointer-events-auto flex items-center gap-1">
+          <Mock tokens={tokens} exportRef={tileRef} variant={variant} overrides={overrides} />
+        </button>
+        <figcaption className="mt-3 flex items-center justify-between gap-3">
+          <span className="min-w-0 truncate text-sm text-[var(--brand-text)]/80">{item.label}</span>
+          <span className="flex shrink-0 items-center gap-1">
             <button
               type="button"
               className={ICON_BTN}
-              title="Trocar combinação de cores"
+              title={t('brandbook.apps.shuffle')}
+              aria-label={t('brandbook.apps.shuffle')}
               onClick={() => setVariant((v) => v + 1)}
             >
-              <Shuffle size={12} />
+              <Shuffle size={14} aria-hidden />
             </button>
             <button
               type="button"
               className={ICON_BTN}
-              title="Expandir e editar"
+              title={t('brandbook.apps.expand')}
+              aria-label={t('brandbook.apps.expand')}
               onClick={() => setFocused(true)}
             >
-              <Maximize2 size={12} />
+              <Maximize2 size={14} aria-hidden />
             </button>
-          </div>
-        </div>
-      </motion.div>
+          </span>
+        </figcaption>
+      </motion.figure>
 
       {/* Focus overlay — the "valorizado" big view + editor */}
       {typeof document !== 'undefined' &&
@@ -174,13 +180,24 @@ export const PreviewTile: React.FC<{ item: TileItem; tokens: MockTokens; brandNa
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 className="fixed inset-0 z-[120] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm md:p-10"
+                // Portaled to <body>: the page's brand vars don't reach here, so
+                // the overlay carries its own (same source: the brand theme).
+                style={
+                  {
+                    '--brand-bg': tokens.theme.bg,
+                    '--brand-surface': tokens.theme.surface,
+                    '--brand-text': tokens.theme.text,
+                    '--accent': tokens.theme.accent,
+                    color: tokens.theme.text,
+                  } as React.CSSProperties
+                }
                 onClick={() => setFocused(false)}
               >
                 <motion.div
                   initial={{ scale: 0.96, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   exit={{ scale: 0.96, opacity: 0 }}
-                  transition={{ type: 'spring', stiffness: 320, damping: 30 }}
+                  transition={{ duration: 0.2, ease: EASE_OUT }}
                   className="flex max-h-full w-full max-w-6xl flex-col gap-6 overflow-y-auto rounded-3xl border border-[var(--brand-text)]/10 bg-[var(--brand-bg)] p-6 md:flex-row md:p-8"
                   onClick={(e) => e.stopPropagation()}
                 >
@@ -205,7 +222,8 @@ export const PreviewTile: React.FC<{ item: TileItem; tokens: MockTokens; brandNa
                       <button
                         type="button"
                         className={ICON_BTN}
-                        title="Fechar"
+                        title={t('common.close')}
+                        aria-label={t('common.close')}
                         onClick={() => setFocused(false)}
                       >
                         <X size={14} />
@@ -227,10 +245,19 @@ export const PreviewTile: React.FC<{ item: TileItem; tokens: MockTokens; brandNa
                     <div className="space-y-3">
                       {(['name', 'tagline', 'headline', 'body'] as const).map((k) => {
                         const meta = {
-                          name: { label: 'Marca', ph: tokens.name },
-                          tagline: { label: 'Tagline', ph: tokens.tagline || '' },
-                          headline: { label: 'Headline', ph: '1ª frase do manifesto' },
-                          body: { label: 'Corpo', ph: 'Descrição da marca' },
+                          name: { label: t('brandbook.apps.field.name'), ph: tokens.name },
+                          tagline: {
+                            label: t('brandbook.apps.field.tagline'),
+                            ph: tokens.tagline || '',
+                          },
+                          headline: {
+                            label: t('brandbook.apps.field.headline'),
+                            ph: t('brandbook.apps.field.headlinePh'),
+                          },
+                          body: {
+                            label: t('brandbook.apps.field.body'),
+                            ph: t('brandbook.apps.field.bodyPh'),
+                          },
                         }[k];
                         return (
                           <label key={k} className="block space-y-1.5">
@@ -262,7 +289,7 @@ export const PreviewTile: React.FC<{ item: TileItem; tokens: MockTokens; brandNa
                         onClick={() => setOverrides({})}
                         className="flex items-center gap-1.5 self-start rounded-xl px-2.5 py-1 text-xs text-[var(--brand-text)]/60 transition-colors hover:text-[var(--brand-text)]"
                       >
-                        <RotateCcw size={11} /> Resetar textos
+                        <RotateCcw size={11} /> {t('brandbook.apps.resetText')}
                       </button>
                     )}
                   </div>

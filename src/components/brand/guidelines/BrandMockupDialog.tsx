@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
+import { Swatch } from '@/components/brand/brandbook/Swatch';
 import {
   Dialog,
   DialogContent,
@@ -563,12 +564,7 @@ export const BrandMockupDialog: React.FC<Props> = ({
                     </p>
                     <div className="flex items-center gap-1.5">
                       {brandPreview.colors.map((c) => (
-                        <span
-                          key={c.hex}
-                          className="w-4 h-4 rounded-full border border-border"
-                          style={{ backgroundColor: c.hex }}
-                          title={`${c.name} ${c.hex}`}
-                        />
+                        <Swatch key={c.hex} color={c} variant="dot" className="ring-border" />
                       ))}
                     </div>
                     {brandPreview.font && (

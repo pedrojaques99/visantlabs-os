@@ -1,6 +1,6 @@
 import { useMemo, useCallback } from 'react';
 import { useReactFlow } from '@xyflow/react';
-import { useCanvasHeader } from '@/components/canvas/CanvasHeaderContext';
+import { useLinkedGuidelineId } from '@/components/canvas/CanvasHeaderContext';
 import { getConnectedBrandIdentity } from '@/utils/canvas/canvasNodeUtils';
 import { useBrandGuidelines } from '@/hooks/queries/useBrandGuidelines';
 import type { BrandIdentity } from '@/types/reactFlow';
@@ -156,7 +156,7 @@ export function buildPromptWithBrandContext(
 // ── Hook ──────────────────────────────────────────────────────────────────────
 
 export function useBrandContext(nodeId: string): BrandContextResult {
-  const { linkedGuidelineId } = useCanvasHeader();
+  const linkedGuidelineId = useLinkedGuidelineId();
   const { getNodes, getEdges } = useReactFlow();
 
   // Fetch all guidelines; only enabled when there is a linked ID

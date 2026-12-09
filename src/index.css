@@ -1453,7 +1453,8 @@
 .react-flow__node.selected .node-container,
 .react-flow__node[data-selected='true'] .node-container {
   border-color: var(--brand-cyan) !important;
-  box-shadow: 0 0 15px rgba(var(--brand-cyan-rgb), 0.15) !important;
+  /* selection = border + 1px ring, no glow */
+  box-shadow: 0 0 0 1px rgba(var(--brand-cyan-rgb), 0.4) !important;
 }
 
 /* Handles - base, position, scale */
@@ -1685,17 +1686,15 @@
 /* Base style defaults to dashed if no class present (legacy support) */
 
 .react-flow__controls {
-  background: transparent;
-  backdrop-filter: blur(10px);
-  border: 0.5px solid rgba(27, 27, 27, 0.15);
-  border-radius: 10px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
 }
 
 .react-flow__minimap {
-  background: rgba(0, 0, 0, 0.8);
-  backdrop-filter: blur(10px);
-  border: 0.5px solid rgba(82, 221, 235, 0.3);
-  border-radius: 10px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
   opacity: 0;
   transition: opacity 0.2s ease-in-out;
 }
@@ -1855,7 +1854,8 @@
 .react-flow__node.selected .node-container,
 .react-flow__node[data-selected='true'] .node-container {
   border-color: var(--brand-cyan) !important;
-  box-shadow: 0 0 15px rgba(var(--brand-cyan-rgb), 0.15) !important;
+  /* selection = border + 1px ring, no glow */
+  box-shadow: 0 0 0 1px rgba(var(--brand-cyan-rgb), 0.4) !important;
 }
 
 /* Override focus rings and other brand-cyan references */
