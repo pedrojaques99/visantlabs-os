@@ -103,14 +103,23 @@ export const BrandCockpit: React.FC = () => {
   // `lastRoute` é o que diferencia os dois casos.
   const { brandId: routeBrandId } = useParams<{ brandId: string }>();
   const lastRoute = useRef<string | undefined>(undefined);
+  // The brand that was active when the URL took over. Until the context reports the URL's brand,
+  // seeing that old value again is NOT the user switching back: a re-run of this effect (StrictMode,
+  // a render before the context update lands) used to bounce a pasted /cockpit/X link to the old brand.
+  const staleActive = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!routeBrandId) return;
     if (routeBrandId !== lastRoute.current) {
       lastRoute.current = routeBrandId;
+      staleActive.current = activeBrandId ?? undefined;
       if (routeBrandId !== activeBrandId) setActiveBrand(routeBrandId);
       return;
     }
-    if (activeBrandId && activeBrandId !== routeBrandId) {
+    if (activeBrandId === routeBrandId) {
+      staleActive.current = undefined; // in sync: from here on the switcher leads
+      return;
+    }
+    if (activeBrandId && activeBrandId !== staleActive.current) {
       navigate(`/cockpit/${activeBrandId}`, { replace: true });
     }
   }, [routeBrandId, activeBrandId, setActiveBrand, navigate]);
