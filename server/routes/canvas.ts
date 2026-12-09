@@ -359,7 +359,7 @@ function cleanExpiredBase64Images(nodes: any[]): any[] {
         }
       }
     } catch (error: any) {
-      console.error(`Error cleaning node ${node.id}:`, error);
+      console.error('Error cleaning node %s:', node.id, error);
       // Return original node if cleaning fails
       return node;
     }
@@ -507,7 +507,7 @@ function addBase64Timestamps(nodes: any[]): any[] {
         };
       }
     } catch (error: any) {
-      console.error(`Error adding timestamp to node ${node.id}:`, error);
+      console.error('Error adding timestamp to node %s:', node.id, error);
       return node;
     }
 
@@ -610,7 +610,8 @@ async function processCanvasNodesForR2(
                 };
               } catch (uploadError: any) {
                 console.error(
-                  `Failed to upload result image for edit node ${nodeId}:`,
+                  'Failed to upload result image for edit node %s:',
+                  nodeId,
                   uploadError
                 );
               }
@@ -641,7 +642,8 @@ async function processCanvasNodesForR2(
                 };
               } catch (uploadError: any) {
                 console.error(
-                  `Failed to upload uploadedImage for edit node ${nodeId}:`,
+                  'Failed to upload uploadedImage for edit node %s:',
+                  nodeId,
                   uploadError
                 );
               }
