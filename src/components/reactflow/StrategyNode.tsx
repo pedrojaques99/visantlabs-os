@@ -781,6 +781,10 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
 
   const [originalPrompt, setOriginalPrompt] = useState(nodeData.prompt || '');
   const promptRef = useRef(nodeData.prompt || '');
+  // Last name seen in nodeData: only an EXTERNAL change re-syncs the input.
+  // Comparing against local state reset the field on every keystroke, since
+  // nodeData.name only catches up after the 500ms debounce.
+  const nameRef = useRef(nodeData.name || '');
   const promptHasChanged = prompt !== originalPrompt;
 
   // Sync local state when nodeData changes (e.g., after loading project)
@@ -794,8 +798,9 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
       }
     }
 
-    // Sync project name
-    if (nodeData.name !== undefined && nodeData.name !== projectName) {
+    // Sync project name (external changes only)
+    if (nodeData.name !== undefined && nodeData.name !== nameRef.current) {
+      nameRef.current = nodeData.name;
       setProjectName(nodeData.name);
     }
 
@@ -896,13 +901,26 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
       }
 
       nameUpdateTimeoutRef.current = setTimeout(() => {
+        nameUpdateTimeoutRef.current = undefined;
         if (nodeData.onUpdateData) {
+          nameRef.current = newName;
           nodeData.onUpdateData(id, { name: newName });
         }
       }, 500);
     },
     [id, nodeData]
   );
+
+  // Commit a pending name edit right away when the field loses focus.
+  const handleNameBlur = useCallback(() => {
+    if (!nameUpdateTimeoutRef.current) return;
+    clearTimeout(nameUpdateTimeoutRef.current);
+    nameUpdateTimeoutRef.current = undefined;
+    if (nodeData.onUpdateData && projectName !== nameRef.current) {
+      nameRef.current = projectName;
+      nodeData.onUpdateData(id, { name: projectName });
+    }
+  }, [id, nodeData, projectName]);
 
   const handleLoadProject = useCallback(
     async (projectId: string) => {
@@ -1374,6 +1392,7 @@ export const StrategyNode = memo(({ data, selected, id, dragging }: NodeProps<an
               type="text"
               value={projectName}
               onChange={handleNameChange}
+              onBlur={handleNameBlur}
               placeholder={t('canvasNodes.strategyNode.projectNamePlaceholder')}
               onMouseDown={(e) => e.stopPropagation()}
               onClick={(e) => e.stopPropagation()}

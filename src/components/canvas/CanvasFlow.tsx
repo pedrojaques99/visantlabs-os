@@ -202,6 +202,13 @@ export const CanvasFlow: React.FC<CanvasFlowProps> = ({
     fileName: '',
   });
   const reactFlowInstanceRef = useRef<ReactFlowInstance | null>(null);
+  // Viewport is not persisted (the server has no field for it), so a loaded
+  // project is framed once on mount instead of opening on an empty corner.
+  // CanvasPage unmounts this component while a project loads, so each project
+  // (and each A → B switch) gets exactly one fit.
+  const nodeCountRef = useRef(nodes.length);
+  nodeCountRef.current = nodes.length;
+  const hasInitialFitRef = useRef(false);
   const paneRef = useRef<Element | null>(null);
   const justFinishedSelectionRef = useRef(false);
   const selectionDraggedRef = useRef(false);
@@ -416,9 +423,9 @@ export const CanvasFlow: React.FC<CanvasFlowProps> = ({
       }
 
       // Check if this is a toolbar node drop
-      const toolbarNodeType =
-        e.dataTransfer.getData('application/vsn-toolbar-node') ||
-        e.dataTransfer.getData('text/plain');
+      // Only the custom MIME: a `text/plain` fallback turned any dragged text
+      // selection into an "invalid node type" toast.
+      const toolbarNodeType = e.dataTransfer.getData('application/vsn-toolbar-node');
 
       if (toolbarNodeType && onDropNode) {
         // Validate it's a known node type using the shared helper
@@ -1108,6 +1115,15 @@ export const CanvasFlow: React.FC<CanvasFlowProps> = ({
               zoom: initialViewport.zoom || 1,
             });
           }
+          if (!hasInitialFitRef.current) {
+            hasInitialFitRef.current = true;
+            if (nodeCountRef.current > 0) {
+              // Queued by React Flow until nodes are measured.
+              Promise.resolve(instance.fitView({ padding: 0.2, maxZoom: 1 }))
+                .then(() => setViewport(instance.getViewport()))
+                .catch(() => {});
+            }
+          }
           onInit(instance);
         }}
         deleteKeyCode="Delete"
@@ -1131,13 +1147,15 @@ export const CanvasFlow: React.FC<CanvasFlowProps> = ({
         {showControls && <Controls />}
         {showMinimap && (
           <MiniMap
-            nodeColor="#525252"
-            maskColor="rgba(0, 0, 0, 0.8)"
-            style={{ backgroundColor: 'rgba(0, 0, 0, 0.8)' }}
-            className={cn(
-              'transition-opacity duration-300',
-              isDragging ? '!opacity-100' : '!opacity-100 hover:!opacity-100'
-            )}
+            // Theme tokens instead of pure black, so it follows light/dark.
+            bgColor="var(--card)"
+            nodeColor="var(--muted-foreground)"
+            maskColor="color-mix(in oklch, var(--background) 70%, transparent)"
+            maskStrokeColor="var(--border)"
+            // Lifted above the app's floating support button (Layout, bottom-6
+            // right-6), which otherwise sits on top of the minimap.
+            style={{ marginBottom: 88 }}
+            className="rounded-md border border-border overflow-hidden"
           />
         )}
         {nodes.length === 0 && !isDraggingOver && (

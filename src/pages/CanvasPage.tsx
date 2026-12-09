@@ -5,6 +5,7 @@ import { useLayout } from '@/hooks/useLayout';
 import { usePremiumAccess } from '@/hooks/usePremiumAccess';
 import { getImageUrl } from '@/utils/imageUtils';
 import { trackCanvasEvent } from '@/utils/canvasAnalytics';
+import { isValidDroppableNodeType, type DroppableNodeType } from '@/utils/canvasConstants';
 import { ImageNode } from '../components/reactflow/ImageNode';
 import { MergeNode } from '../components/reactflow/MergeNode';
 import { UpscaleNode } from '../components/reactflow/UpscaleNode';
@@ -394,13 +395,26 @@ export const CanvasPage: React.FC = () => {
   }, 1000);
 
   // Apply brandCyan color to CSS variable when it changes
+  // Overrides the index.css default only while the canvas is mounted, and
+  // only with a real color (the stored default 'brand-cyan' is a token name,
+  // not a color). Cleanup restores the previous inline value so the accent
+  // doesn't leak into the rest of the app.
   useEffect(() => {
-    if (typeof document !== 'undefined') {
-      const root = document.documentElement;
-      // Apply the brand cyan color as CSS variable
-      // This will override the default oklch value in index.css
-      root.style.setProperty('--brand-cyan', brandCyan);
-    }
+    if (typeof document === 'undefined') return;
+    const isValidColor =
+      typeof brandCyan === 'string' &&
+      brandCyan.length > 0 &&
+      typeof CSS !== 'undefined' &&
+      CSS.supports('color', brandCyan);
+    if (!isValidColor) return;
+
+    const root = document.documentElement;
+    const previous = root.style.getPropertyValue('--brand-cyan');
+    root.style.setProperty('--brand-cyan', brandCyan);
+    return () => {
+      if (previous) root.style.setProperty('--brand-cyan', previous);
+      else root.style.removeProperty('--brand-cyan');
+    };
   }, [brandCyan]);
 
   // Sync selected nodes count and handle Auto-Open Logic
@@ -519,7 +533,8 @@ export const CanvasPage: React.FC = () => {
   const drawing = useCanvasDrawing(reactFlowInstance, setNodes);
 
   // Hooks - initialize history first so it can be used in handlers
-  const { addToHistory, handleUndo, handleRedo } = useCanvasHistory(
+  const { addToHistory, handleUndo, handleRedo, resetHistory, getReferencedR2Urls } =
+    useCanvasHistory(
     nodes,
     edges,
     setNodes,
@@ -765,6 +780,8 @@ export const CanvasPage: React.FC = () => {
     handleMigrationDiscard,
     projectId,
     saveImmediately,
+    saveNow,
+    loadedProjectId,
     shareId,
     isCollaborative,
     canEdit,
@@ -782,8 +799,18 @@ export const CanvasPage: React.FC = () => {
     setNodes,
     setEdges,
     drawing.drawings,
-    drawing.setDrawings
+    drawing.setDrawings,
+    getReferencedR2Urls
   );
+
+  // Seed undo history with the LOADED project (it was seeded with the empty
+  // pre-load canvas, so the first Ctrl+Z used to wipe everything).
+  useEffect(() => {
+    if (!loadedProjectId) return;
+    resetHistory(nodes, edges, drawing.drawings);
+    // Only on load completion — not on every edit.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadedProjectId, resetHistory]);
 
   // Log when projectId changes (project loaded)
   useEffect(() => {
@@ -1369,7 +1396,18 @@ export const CanvasPage: React.FC = () => {
   // Handle Delete key for drawings
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.key === 'Delete' || e.key === 'Backspace') && drawing.selectedDrawingIds.size > 0) {
+      const target = e.target as HTMLElement | null;
+      const isTypingTarget =
+        !!target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (
+        (e.key === 'Delete' || e.key === 'Backspace') &&
+        drawing.selectedDrawingIds.size > 0 &&
+        !isTypingTarget
+      ) {
         e.preventDefault();
         handleDeleteSelectedDrawings();
       }
@@ -1729,7 +1767,7 @@ export const CanvasPage: React.FC = () => {
     drawing.deleteSelectedDrawings,
     drawing.selectedDrawingIds,
     drawing.setSelectedDrawingIds,
-    saveImmediately
+    saveNow
   );
 
   usePasteImage(handlePasteImage, isAuthenticated === true);
@@ -2000,95 +2038,77 @@ export const CanvasPage: React.FC = () => {
     }
   }, [handleDropImage, addTextNode, reactFlowInstance, t]);
 
-  // Handle drop of toolbar nodes onto canvas
+  // Handle drop of toolbar nodes onto canvas.
+  // Keyed by `DroppableNodeType` (the toolbar item ids): a toolbar item with no
+  // creator here fails tsc. Gating mirrors the toolbar's `gated(...)` props.
   const handleDropNode = useCallback(
     (nodeType: string, position: { x: number; y: number }) => {
       if (!reactFlowInstance) return;
 
-      // Position is already in flow coordinates from CanvasFlow
-      const flowPosition = position;
+      // CanvasFlow hands us FLOW coordinates; the creators expect client
+      // (screen) coordinates and convert back with screenToFlowPosition.
+      const screenPos = reactFlowInstance.flowToScreenPosition?.(position) ?? {
+        x: window.innerWidth / 2,
+        y: window.innerHeight / 2,
+      };
+      const premium = <T,>(fn: T): T | undefined => (hasAccess ? fn : undefined);
 
-      // Helper to convert flow coordinates to screen coordinates
-      // Most node creation functions expect screen coordinates and convert internally
-      const flowToScreen = (flowPos: { x: number; y: number }): { x: number; y: number } => {
-        if (reactFlowInstance.getViewport) {
-          const viewport = reactFlowInstance.getViewport();
-          if (viewport) {
-            // Convert flow coordinates to screen coordinates using viewport
-            // Formula: screen = (flow * zoom) + viewport offset
-            return {
-              x: flowPos.x * viewport.zoom + viewport.x,
-              y: flowPos.y * viewport.zoom + viewport.y,
-            };
-          }
-        }
-        // Fallback: return center of screen
-        return {
-          x: window.innerWidth / 2,
-          y: window.innerHeight / 2,
-        };
+      const creators: Record<
+        DroppableNodeType,
+        ((pos: { x: number; y: number }) => unknown) | undefined
+      > = {
+        prompt: (p) => addPromptNode(p),
+        mockup: premium((p) => addMockupNode(p)),
+        director: premium((p) => addDirectorNode(p)),
+        merge: premium((p) => addMergeNode(p)),
+        upscale: premium((p) => addUpscaleNode(p)),
+        angle: premium((p) => addAngleNode(p)),
+        studio3d: premium((p) => addStudio3DNode(p)),
+        shader: (p) => addShaderNode(p),
+        brandBatch: (p) => addBrandBatchNode(p),
+        chat: premium((p) => addChatNode(p)),
+        ambience: premium((p) => addAmbienceNode(p)),
+        luminance: premium((p) => addLuminanceNode(p)),
+        texture: premium((p) => addTextureNode(p)),
+        textureFilter: premium((p) => addTextureFilterNode(p)),
+        nodeBuilder: premium((p) => addNodeBuilderNode(p)),
+        brandCore: premium((p) => addBrandCoreNode(p)),
+        brandkit: premium((p) => addBrandKitNodes(p)),
+        colorExtractor: (p) => addColorExtractorNode(p),
+        pdf: premium((p) => addPDFNode(p)),
+        strategy: premium((p) => addStrategyNode(p)),
       };
 
-      switch (nodeType) {
-        case 'prompt':
-          addPromptNode(flowToScreen(flowPosition));
-          break;
-        case 'mockup':
-          // addMockupNode supports flow coordinates directly via isFlowPosition parameter
-          addMockupNode(flowPosition, true);
-          break;
-        case 'shader':
-          addShaderNode(flowToScreen(flowPosition));
-          break;
-        case 'edit':
-          addPromptNode(flowToScreen(flowPosition));
-          break;
-        case 'angle':
-          addAngleNode(flowToScreen(flowPosition));
-          break;
-        case 'brandkit':
-          addBrandKitNodes(flowToScreen(flowPosition));
-          break;
-        case 'pdf':
-          addPDFNode(flowToScreen(flowPosition));
-          break;
-        case 'strategy':
-          addStrategyNode(flowToScreen(flowPosition));
-          break;
-        case 'brandcore':
-          addBrandCoreNode(flowToScreen(flowPosition));
-          break;
-        case 'text':
-          // addTextNode supports flow coordinates directly via isFlowPosition parameter
-          addTextNode(flowPosition, undefined, true);
-          break;
-        case 'chat':
-          addChatNode(flowToScreen(flowPosition));
-          break;
-        case 'nodeBuilder':
-          addNodeBuilderNode(flowToScreen(flowPosition));
-          break;
-        case 'brandBatch':
-          addBrandBatchNode(flowToScreen(flowPosition));
-          break;
-        default:
-          console.warn(`Unknown node type: ${nodeType}`);
+      const create = isValidDroppableNodeType(nodeType) ? creators[nodeType] : undefined;
+      if (create) {
+        create(screenPos);
+      } else {
+        console.warn(`Unknown or unavailable node type: ${nodeType}`);
       }
     },
     [
       reactFlowInstance,
+      hasAccess,
       addPromptNode,
       addMockupNode,
-      addShaderNode,
+      addDirectorNode,
+      addMergeNode,
+      addUpscaleNode,
       addAngleNode,
+      addStudio3DNode,
+      addShaderNode,
+      addBrandBatchNode,
+      addChatNode,
+      addAmbienceNode,
+      addLuminanceNode,
+      addTextureNode,
+      addTextureFilterNode,
+      addNodeBuilderNode,
+      addBrandCoreNode,
       addBrandKitNodes,
+      addColorExtractorNode,
       addPDFNode,
       addStrategyNode,
-      addBrandCoreNode,
-      addTextNode,
-      addChatNode,
-      addNodeBuilderNode,
-      addBrandBatchNode,
     ]
   );
 
@@ -4852,7 +4872,7 @@ export const CanvasPage: React.FC = () => {
             onAddText={gated(() => handleAddNode(addTextNode))}
             onAddMerge={gated(() => handleAddNode(addMergeNode))}
             onAddPrompt={() => handleAddNode(addPromptNode, { targetHandle: 'input-1' })}
-            onAddVideo={gated(() => handleAddNode(addVideoNode, { targetHandle: 'input-image' }))}
+            onAddVideo={gated(() => handleAddNode(addVideoNode, { targetHandle: 'input-1' }))}
             onAddBrand={gated(() => handleAddNode(addBrandNode))}
             onAddUpscale={gated(() => handleAddNode(addUpscaleNode))}
             onAddUpscaleBicubic={() => handleAddNode(addUpscaleBicubicNode)}
@@ -5230,8 +5250,9 @@ export const CanvasPage: React.FC = () => {
         initialData={savePromptModalState.initialData}
       />
 
-      {/* Pipeline Inbox — floating, top-right of toolbar */}
-      <div className="fixed left-4 top-[65px] z-40 mb-2">
+      {/* Pipeline Inbox — floating above the toolbar (z-50 so its dropdown
+          opens over the toolbar, which sits right below at top-[105px]) */}
+      <div className="fixed left-4 top-[65px] z-50">
         <PipelineInbox onUseAsset={handlePipelineAsset} />
       </div>
 
@@ -5254,13 +5275,13 @@ export const CanvasPage: React.FC = () => {
           onAddStrategy={gated(toolbarActions.onAddStrategy)}
           onAddBrandCore={gated(toolbarActions.onAddBrandCore)}
           onAddChat={gated(toolbarActions.onAddChat)}
-          onAddNodeBuilder={gated(() => handleAddNode(addNodeBuilderNode))}
+          onAddNodeBuilder={gated(() => addNodeBuilderNode())}
           onAddPrompt={toolbarActions.onAddPrompt}
           onAddColorExtractor={toolbarActions.onAddColorExtractor}
           onAddShader={toolbarActions.onAddShader}
           onAddTextureFilter={gated(toolbarActions.onAddTextureFilter)}
           onAddStudio3D={gated(toolbarActions.onAddStudio3D)}
-          onAddBrandBatch={() => handleAddNode(addBrandBatchNode)}
+          onAddBrandBatch={() => addBrandBatchNode()}
           onAddDirector={gated(toolbarActions.onAddDirector)}
           onToggleDrawing={() => {
             drawing.setIsDrawingMode(!drawing.drawingState.isDrawingMode);

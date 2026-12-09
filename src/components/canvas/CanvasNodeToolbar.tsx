@@ -27,6 +27,7 @@ import { Tooltip } from '@/components/ui/Tooltip';
 import { cn } from '@/lib/utils';
 import { getTextColors, lightenColor } from '@/utils/colorUtils';
 import { Button } from '@/components/ui/button';
+import type { DroppableNodeType } from '@/utils/canvasConstants';
 
 interface CanvasToolbarProps {
   onAddMerge: () => void;
@@ -66,7 +67,8 @@ interface CanvasToolbarProps {
 }
 
 interface ToolItem {
-  id: string;
+  // Typed against the drop allowlist so every toolbar item is draggable.
+  id: DroppableNodeType;
   icon: React.ReactNode;
   label: string;
   tooltip: string;
@@ -145,7 +147,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   // Top 10 most-used tools — shown by default
-  const PRIMARY_IDS = [
+  const PRIMARY_IDS: DroppableNodeType[] = [
     'prompt',
     'mockup',
     'director',
@@ -163,7 +165,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
     ...(onAddPrompt
       ? [
           {
-            id: 'prompt',
+            id: 'prompt' as const,
             icon: <Pickaxe className="w-3.5 h-3.5" />,
             label: t('canvasToolbar.labels.prompt'),
             tooltip: t('canvasToolbar.addPromptNode'),
@@ -172,7 +174,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
         ]
       : []),
     {
-      id: 'mockup',
+      id: 'mockup' as const,
       icon: <ImageIcon className="w-3.5 h-3.5" />,
       label: t('canvasToolbar.labels.mockup'),
       tooltip: t('canvasToolbar.addMockupPresetNode'),
@@ -181,7 +183,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
     ...(onAddDirector
       ? [
           {
-            id: 'director',
+            id: 'director' as const,
             icon: <Compass className="w-3.5 h-3.5" />,
             label: t('canvasToolbar.labels.director'),
             tooltip: t('canvasToolbar.addDirectorNode'),
@@ -192,7 +194,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
     ...(onAddMerge
       ? [
           {
-            id: 'merge',
+            id: 'merge' as const,
             icon: <Layers className="w-3.5 h-3.5" />,
             label: t('canvasToolbar.labels.merge'),
             tooltip: t('canvasToolbar.addMergeNode'),
@@ -203,7 +205,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
     ...(onAddUpscale
       ? [
           {
-            id: 'upscale',
+            id: 'upscale' as const,
             icon: <Diamond className="w-3.5 h-3.5" />,
             label: t('canvasToolbar.labels.upscale'),
             tooltip: t('canvasToolbar.addUpscaleNode'),
@@ -212,7 +214,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
         ]
       : []),
     {
-      id: 'angle',
+      id: 'angle' as const,
       icon: <Camera className="w-3.5 h-3.5" />,
       label: t('canvasToolbar.labels.angle'),
       tooltip: t('canvasToolbar.addCameraAngleNode'),
@@ -221,7 +223,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
     ...(onAddStudio3D
       ? [
           {
-            id: 'studio3d',
+            id: 'studio3d' as const,
             icon: <Box className="w-3.5 h-3.5" />,
             label: '3D Studio',
             tooltip: 'Add 3D Studio Node',
@@ -232,7 +234,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
     ...(onAddShader
       ? [
           {
-            id: 'shader',
+            id: 'shader' as const,
             icon: <Brush className="w-3.5 h-3.5" />,
             label: 'Shader',
             tooltip: 'Add Shader Node',
@@ -243,7 +245,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
     ...(onAddBrandBatch
       ? [
           {
-            id: 'brandBatch',
+            id: 'brandBatch' as const,
             icon: <Layers className="w-3.5 h-3.5" />,
             label: 'Brand Batch',
             tooltip: 'Batch generate with branding applied',
@@ -254,7 +256,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
     ...(onAddChat
       ? [
           {
-            id: 'chat',
+            id: 'chat' as const,
             icon: <MessageSquare className="w-3.5 h-3.5" />,
             label: 'Chat',
             tooltip: t('canvasToolbar.addChatNode'),
@@ -266,7 +268,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
     ...(onAddAmbience
       ? [
           {
-            id: 'ambience',
+            id: 'ambience' as const,
             icon: <Target className="w-3.5 h-3.5" />,
             label: t('canvasToolbar.labels.ambience'),
             tooltip: t('canvasToolbar.addAmbienceNode'),
@@ -277,7 +279,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
     ...(onAddLuminance
       ? [
           {
-            id: 'luminance',
+            id: 'luminance' as const,
             icon: <Grid3x3 className="w-3.5 h-3.5" />,
             label: t('canvasToolbar.labels.luminance'),
             tooltip: t('canvasToolbar.addLuminanceNode'),
@@ -288,7 +290,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
     ...(onAddTexture
       ? [
           {
-            id: 'texture',
+            id: 'texture' as const,
             icon: <Dna className="w-3.5 h-3.5" />,
             label: t('canvasToolbar.labels.texture'),
             tooltip: t('canvasToolbar.addTextureNode'),
@@ -299,7 +301,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
     ...(onAddTextureFilter
       ? [
           {
-            id: 'textureFilter',
+            id: 'textureFilter' as const,
             icon: <Layers className="w-3.5 h-3.5" />,
             label: 'Texture Filter',
             tooltip: 'Add Texture Filter Node',
@@ -310,7 +312,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
     ...(onAddNodeBuilder
       ? [
           {
-            id: 'nodeBuilder',
+            id: 'nodeBuilder' as const,
             icon: <Blocks className="w-3.5 h-3.5" />,
             label: 'Node Builder',
             tooltip: 'Build a custom AI node',
@@ -321,7 +323,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
     ...(onAddBrandCore
       ? [
           {
-            id: 'brandCore',
+            id: 'brandCore' as const,
             icon: <Diamond className="w-3.5 h-3.5" />,
             label: 'Brand Core',
             tooltip: 'Add Brand Core Node',
@@ -330,7 +332,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
         ]
       : []),
     {
-      id: 'brandkit',
+      id: 'brandkit' as const,
       icon: <Palette className="w-3.5 h-3.5" />,
       label: t('canvasToolbar.labels.brandKit'),
       tooltip: t('canvasToolbar.addBrandKit'),
@@ -339,7 +341,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
     ...(onAddColorExtractor
       ? [
           {
-            id: 'colorExtractor',
+            id: 'colorExtractor' as const,
             icon: <Building2 className="w-3.5 h-3.5" />,
             label: 'Color Extract',
             tooltip: 'Add Color Extractor Node',
@@ -350,7 +352,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
     ...(onAddPDF
       ? [
           {
-            id: 'pdf',
+            id: 'pdf' as const,
             icon: <FileTextIcon className="w-3.5 h-3.5" />,
             label: t('canvasToolbar.labels.pdf'),
             tooltip: t('canvasToolbar.addPdfNode'),
@@ -361,7 +363,7 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
     ...(onAddStrategy
       ? [
           {
-            id: 'strategy',
+            id: 'strategy' as const,
             icon: <Compass className="w-3.5 h-3.5" />,
             label: 'Strategy',
             tooltip: 'Add Strategy Node',
@@ -381,10 +383,9 @@ export const CanvasToolbar: React.FC<CanvasToolbarProps> = ({
     if (variant === 'standalone') {
       return 'fixed left-4 top-[65px]';
     }
-    if (position === 'left') {
-      return 'fixed left-4 top-[65px]';
-    }
-    // Default to left side for stacked variant
+    // Stacked: the parent wrapper positions it (CanvasPage stacks it below
+    // the Pipeline Inbox). A fixed position here ignored the wrapper and put
+    // the toolbar on top of the inbox button.
     return 'relative';
   };
 

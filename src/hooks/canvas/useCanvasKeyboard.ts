@@ -34,7 +34,8 @@ export const useCanvasKeyboard = (
   deleteSelectedDrawings?: () => void,
   selectedDrawingIds?: Set<string>,
   setSelectedDrawingIds?: (ids: Set<string>) => void,
-  saveImmediately?: () => Promise<void>,
+  /** Resolves true only when the canvas was actually written. */
+  saveImmediately?: () => Promise<boolean>,
   onShowShortcuts?: () => void
 ) => {
   // Keep refs for latest values to avoid stale closures in hotkeys
@@ -380,9 +381,17 @@ export const useCanvasKeyboard = (
     'ctrl+s,meta+s',
     () => {
       if (saveImmediately) {
-        saveImmediately().then(() => {
-          toast.success(translate('canvas.canvasSaved'), { duration: 1500 });
-        });
+        saveImmediately()
+          .then((saved) => {
+            if (saved) {
+              toast.success(translate('canvas.canvasSaved'), { duration: 1500 });
+            } else {
+              toast.info(translate('canvas.saveSkipped'), { duration: 2000 });
+            }
+          })
+          .catch(() => {
+            // saveImmediately already shows the error toast
+          });
       }
     },
     { preventDefault: true, enableOnFormTags: false }

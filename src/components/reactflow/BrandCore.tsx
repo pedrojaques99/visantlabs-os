@@ -1,4 +1,4 @@
-import React, { useState, useCallback, memo, useEffect, useRef } from 'react';
+import React, { useState, useCallback, memo, useEffect, useRef, useMemo } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { LabeledHandle } from './shared/LabeledHandle';
 import {
@@ -80,28 +80,47 @@ export const BrandCore = memo(({ data, selected, id, dragging }: NodeProps<any>)
     }
   }, [brandIdentity, isExpandedBrandIdentity]);
 
+  // Auto-generation is a PAID call. Fire it at most once per input (keyed by
+  // content, not reference — node data is re-cloned on every handler sync).
+  // After a failure the effect would otherwise re-fire forever (the result
+  // stays empty), burning credits; the user retries manually instead.
+  const brandIdentityKey = useMemo(
+    () => (brandIdentity ? JSON.stringify(brandIdentity) : ''),
+    [brandIdentity]
+  );
+  const strategiesKey = useMemo(
+    () => (connectedStrategies.length > 0 ? JSON.stringify(connectedStrategies) : ''),
+    [connectedStrategies]
+  );
+  const autoVisualKeyRef = useRef<string | null>(null);
+  const autoStrategicKeyRef = useRef<string | null>(null);
+
   // Auto-generate visual prompts when brandIdentity is available
   useEffect(() => {
     if (
-      brandIdentity &&
+      brandIdentityKey &&
+      autoVisualKeyRef.current !== brandIdentityKey &&
       !visualPrompts &&
       !isGeneratingPrompts &&
       nodeData.onGenerateVisualPrompts
     ) {
+      autoVisualKeyRef.current = brandIdentityKey;
       nodeData.onGenerateVisualPrompts(id);
     }
-  }, [brandIdentity, visualPrompts, isGeneratingPrompts, id, nodeData]);
+  }, [brandIdentityKey, visualPrompts, isGeneratingPrompts, id, nodeData]);
 
   // Auto-consolidate strategies when strategies are connected
   useEffect(() => {
     if (
-      connectedStrategies.length > 0 &&
+      strategiesKey &&
+      autoStrategicKeyRef.current !== strategiesKey &&
       !strategicPrompts?.consolidated &&
       nodeData.onGenerateStrategicPrompts
     ) {
+      autoStrategicKeyRef.current = strategiesKey;
       nodeData.onGenerateStrategicPrompts(id);
     }
-  }, [connectedStrategies, strategicPrompts, id, nodeData]);
+  }, [strategiesKey, strategicPrompts, id, nodeData]);
 
   const handleCopyPrompt = useCallback((prompt: string, type: string) => {
     copyToClipboard(prompt);

@@ -31,6 +31,13 @@ import { cn } from '@/lib/utils';
 import { formatDate } from '@/utils/localeUtils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 interface CanvasHeaderProps {
   onBack: () => void;
@@ -301,47 +308,36 @@ export const CanvasHeader: React.FC<CanvasHeaderProps> = ({ onBack, onSettingsCl
             </Button>
           )}
 
-          {/* Download Dropdown */}
-          <div className="relative group">
-            <Button variant="ghost" className={headerButtonClass} title={t('canvas.download')}>
-              <Download size={16} />
-            </Button>
-            <div className="absolute right-0 top-full mt-1 w-52 bg-neutral-900 border border-neutral-800/50 rounded-md shadow-2xl opacity-0 invisible group-hover:opacity-100 group-hover:visible group-focus-within:opacity-100 group-focus-within:visible transition-opacity z-[60] py-1">
-              <Button
-                variant="ghost"
-                onClick={() => onExportImagesRequest?.()}
-                className="w-full text-left px-3 py-2 text-xs text-neutral-300 hover:bg-neutral-800/80 transition-colors flex items-center gap-2"
-              >
-                <Download size={12} className="text-neutral-400" />
-                Exportar imagens...
+          {/* Download menu — click to open (Radix); the old hover menu closed in the gap */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className={headerButtonClass} title={t('canvas.download')}>
+                <Download size={16} />
               </Button>
-              <Button
-                variant="ghost"
-                onClick={() => onExportAllImagesRequest?.()}
-                className="w-full text-left px-3 py-2 text-xs text-neutral-300 hover:bg-neutral-800/80 transition-colors flex items-center gap-2"
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52 z-[60]">
+              <DropdownMenuItem onSelect={() => onExportImagesRequest?.()} className="gap-2 text-xs">
+                <Download size={12} className="text-muted-foreground" />
+                {t('canvas.downloadMenu.exportImages')}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onSelect={() => onExportAllImagesRequest?.()}
+                className="gap-2 text-xs"
               >
-                <Check size={12} className="text-neutral-400" />
-                Exportar todas (PNG)
-              </Button>
-              <div className="border-t border-neutral-800/60 my-1" />
-              <Button
-                variant="ghost"
-                onClick={() => onExportJson?.()}
-                className="w-full text-left px-3 py-2 text-xs text-neutral-300 hover:bg-neutral-800/80 transition-colors flex items-center gap-2"
-              >
-                <FileJson size={12} className="text-neutral-400" />
-                Exportar como JSON
-              </Button>
-              <Button
-                variant="ghost"
-                onClick={() => onImportJson?.()}
-                className="w-full text-left px-3 py-2 text-xs text-neutral-300 hover:bg-neutral-800/80 transition-colors flex items-center gap-2"
-              >
-                <Upload size={12} className="text-neutral-400" />
-                Importar de JSON
-              </Button>
-            </div>
-          </div>
+                <Check size={12} className="text-muted-foreground" />
+                {t('canvas.downloadMenu.exportAllPng')}
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => onExportJson?.()} className="gap-2 text-xs">
+                <FileJson size={12} className="text-muted-foreground" />
+                {t('canvas.downloadMenu.exportJson')}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => onImportJson?.()} className="gap-2 text-xs">
+                <Upload size={12} className="text-muted-foreground" />
+                {t('canvas.downloadMenu.importJson')}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <AuthButton
             subscriptionStatus={contextSubscriptionStatus}
             onCreditsClick={() => onCreditPackagesModalOpen?.()}

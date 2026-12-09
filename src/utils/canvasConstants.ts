@@ -4,24 +4,35 @@
  */
 
 /**
- * Valid node types that can be dropped onto the canvas from the toolbar
+ * Node-toolbar item ids that can be dragged onto the canvas.
+ *
+ * SSoT: `CanvasNodeToolbar` types each item id as `DroppableNodeType`, and the
+ * drop handler in `CanvasPage` maps it with a `Record<DroppableNodeType, …>`,
+ * so adding a toolbar item without a drop creator (or vice versa) fails tsc.
+ * Ids are toolbar ids, not always ReactFlow node types (e.g. `brandkit`
+ * creates 5 mockup nodes).
  */
 export const DROPPABLE_NODE_TYPES = [
   'prompt',
   'mockup',
-  'shader',
-  'edit',
+  'director',
+  'merge',
+  'upscale',
   'angle',
+  'studio3d',
+  'shader',
+  'brandBatch',
+  'chat',
+  'ambience',
+  'luminance',
+  'texture',
+  'textureFilter',
+  'nodeBuilder',
+  'brandCore',
   'brandkit',
-  'logo',
+  'colorExtractor',
   'pdf',
   'strategy',
-  'brandcore',
-  'text',
-  'chat',
-  'nodeBuilder',
-  'director',
-  'brandBatch',
 ] as const;
 
 export type DroppableNodeType = (typeof DROPPABLE_NODE_TYPES)[number];
