@@ -14,17 +14,17 @@ User edits section
 
 ## File map
 
-| Purpose                   | File                                      |
-| ------------------------- | ----------------------------------------- |
-| Section editor (one sheet)| `PublicSectionEditSheet.tsx`              |
-| Chapters / editable ids   | `../brandbook/chapters.ts`                |
-| Section barrel export     | `sections/index.ts`                       |
-| Shared debounce hook      | `src/hooks/useDebounceAndPersist.ts`      |
-| CSS string builders       | `src/utils/brand-css.ts`                  |
-| Random ID generator       | `src/utils/id.ts`                         |
-| All brand types           | `src/lib/figma-types.ts` (line ~673)      |
-| React-Query mutations     | `src/hooks/queries/useBrandGuidelines.ts` |
-| API client                | `src/services/brandGuidelineApi.ts`       |
+| Purpose                    | File                                      |
+| -------------------------- | ----------------------------------------- |
+| Section editor (one sheet) | `PublicSectionEditSheet.tsx`              |
+| Chapters / editable ids    | `../brandbook/chapters.ts`                |
+| Section barrel export      | `sections/index.ts`                       |
+| Shared debounce hook       | `src/hooks/useDebounceAndPersist.ts`      |
+| CSS string builders        | `src/utils/brand-css.ts`                  |
+| Random ID generator        | `src/utils/id.ts`                         |
+| All brand types            | `src/lib/figma-types.ts` (line ~673)      |
+| React-Query mutations      | `src/hooks/queries/useBrandGuidelines.ts` |
+| API client                 | `src/services/brandGuidelineApi.ts`       |
 
 ## Adding a new section
 
