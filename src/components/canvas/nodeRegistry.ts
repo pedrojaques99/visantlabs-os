@@ -198,12 +198,13 @@ export const NODE_REGISTRY = {
     ...k('merge'),
     icon: Layers,
     category: 'generate',
-    visibility: 'primary',
+    // Legacy: generation was never wired (handleMergeGenerate had no implementation, even on main).
+    // Prompt takes up to 4 images and covers the same job; old projects still render the node.
+    visibility: 'legacy',
     premium: true,
-    droppable: true,
+    droppable: false,
     exportable: true,
     create: 'addMergeNode',
-    connectsFromSelection: true,
   },
   chat: {
     defaultWidth: 500,
