@@ -48,6 +48,22 @@ async function checkStorageLimitIfNeeded(
 ): Promise<void> {
   if (isAdmin === true) return;
 
+  // Quem chama sem o plano (content studio, campanhas, creative, vários caminhos
+  // do canvas) caía no limite do plano GRÁTIS (100 MB): qualquer pessoa acima
+  // disso, pagante ou admin, não conseguia salvar a imagem gerada ("Storage
+  // limit exceeded"). Sem o plano em mãos, lê do usuário — mesma fonte que a
+  // tela de armazenamento usa.
+  if (subscriptionTier === undefined && isAdmin === undefined && customLimitBytes === undefined) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { subscriptionTier: true, isAdmin: true, storageLimitBytes: true },
+    });
+    if (user?.isAdmin) return;
+    subscriptionTier = user?.subscriptionTier || 'free';
+    isAdmin = false;
+    customLimitBytes = user?.storageLimitBytes ?? null;
+  }
+
   const storageCheck = await checkStorageLimit(
     userId,
     fileSizeBytes,
