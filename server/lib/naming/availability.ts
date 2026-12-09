@@ -29,6 +29,13 @@ export interface NameAvailability {
   status: AvailabilityStatus;
   /** Domínios que estão registrados — alimenta o tooltip do selo. */
   registered: string[];
+  /**
+   * A melhor alternativa quando o nome está parcialmente ocupado: o domínio do
+   * par que a consulta JÁ confirmou livre (sem requisição extra, sem chute).
+   */
+  alternative?: string;
+  /** Sugestão de @ derivada do slug. Não é verificada: Instagram/X não têm API aberta. */
+  handle?: string;
 }
 
 /** TLDs consultados por nome. */
@@ -208,10 +215,15 @@ export async function checkNames(names: string[]): Promise<Map<string, NameAvail
       limit(async () => {
         const domains = TLDS.map((tld) => `${slug}.${tld}`);
         const flags = await Promise.all(domains.map(isRegistered));
+        const status = classify(flags);
         out.set(slug, {
           slug,
-          status: classify(flags),
+          status,
           registered: domains.filter((_, i) => flags[i] === true),
+          ...(status === 'partial' && {
+            alternative: domains.find((_, i) => flags[i] === false),
+            handle: `@${slug.slice(0, 30)}`,
+          }),
         });
       })
     )

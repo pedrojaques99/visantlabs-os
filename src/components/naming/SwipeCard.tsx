@@ -170,6 +170,13 @@ export const SwipeCard = forwardRef<SwipeCardHandle, SwipeCardProps>(
                     {card.availability.registered.join(', ')} em uso
                   </span>
                 )}
+                {/* A UMA alternativa: o domínio do par que o RDAP confirmou livre + o @ */}
+                {card.availability?.status === 'partial' && card.availability.alternative && (
+                  <span className="mt-1.5 text-2xs font-mono text-muted-foreground">
+                    livre: <span className="text-foreground">{card.availability.alternative}</span>
+                    {card.availability.handle && <> · {card.availability.handle}</>}
+                  </span>
+                )}
 
                 {/* Domínio não verificado — RDAP em timeout/erro; NUNCA tratar
                   como livre (o servidor mantém 'unknown' de propósito) */}

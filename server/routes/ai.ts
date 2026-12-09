@@ -1453,7 +1453,15 @@ router.post('/generate-naming', apiRateLimiter, authenticate, async (req: AuthRe
           const av = await checkNames(names.map((n: any) => String(n?.name || '')));
           const tagged = names.map((n: any) => {
             const a = statusOf(av, String(n?.name || ''));
-            return { ...n, availability: { status: a.status, registered: a.registered } };
+            return {
+              ...n,
+              availability: {
+                status: a.status,
+                registered: a.registered,
+                alternative: a.alternative,
+                handle: a.handle,
+              },
+            };
           });
           return {
             tagged,

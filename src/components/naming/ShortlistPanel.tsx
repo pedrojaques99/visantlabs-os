@@ -292,6 +292,13 @@ function ShortlistRow({
                 >
                   <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-warning/70" />
                   {card.availability.registered.join(', ')} em uso
+                  {card.availability.alternative && (
+                    <span className="text-muted-foreground">
+                      · livre:{' '}
+                      <span className="text-foreground">{card.availability.alternative}</span>
+                      {card.availability.handle && <> · {card.availability.handle}</>}
+                    </span>
+                  )}
                 </span>
               )}
 

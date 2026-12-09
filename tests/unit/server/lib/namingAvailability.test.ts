@@ -61,6 +61,17 @@ describe('naming availability (RDAP)', () => {
     const r = statusOf(map, 'Ampara');
     expect(r.status).toBe('partial');
     expect(r.registered).toEqual(['ampara.com']);
+    // A única alternativa é o domínio que o RDAP confirmou livre, mais o @
+    expect(r.alternative).toBe('ampara.com.br');
+    expect(r.handle).toBe('@ampara');
+  });
+
+  it('offers no alternative when the name is free (nothing to replace)', async () => {
+    vi.stubGlobal('fetch', mockFetch({ 'lunora.com': 404, 'lunora.com.br': 404 }));
+    const { checkNames, statusOf } = await freshModule();
+    const r = statusOf(await checkNames(['Lunora']), 'Lunora');
+    expect(r.alternative).toBeUndefined();
+    expect(r.handle).toBeUndefined();
   });
 
   it('marks a name as free when neither TLD is registered', async () => {
