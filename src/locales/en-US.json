@@ -8575,7 +8575,24 @@
     "tabStrategy": "Strategy",
     "tabAssets": "Assets",
     "tabLibrary": "Library",
-    "tabPreview": "Preview"
+    "tabPreview": "Preview",
+    "emptySection": {
+      "body": "Nothing here yet.",
+      "add": {
+        "pillars": "Add pillars",
+        "archetypes": "Add archetypes",
+        "personas": "Add personas",
+        "voiceValues": "Add tone of voice",
+        "colors": "Add colors",
+        "typography": "Add fonts",
+        "logos": "Add logo",
+        "media": "Add images",
+        "guidelines": "Add guidelines",
+        "identity": "Add identity",
+        "coreMessage": "Add core message",
+        "manifesto": "Add manifesto"
+      }
+    }
   },
   "brandHealth": {
     "title": "Brand audit",
@@ -8669,7 +8686,8 @@
       "Devs": "For devs",
       "Docs": "For docs",
       "AI": "For AI"
-    }
+    },
+    "saveFailed": "Not saved"
   },
   "publicBrand": {
     "loading": "Loading the brand…",
@@ -8693,11 +8711,16 @@
       "label": "Theme",
       "brand": "Brand theme",
       "light": "Light",
-      "dark": "Dark"
+      "dark": "Dark",
+      "saveDefault": "Use as the public default",
+      "defaultSaved": "Public theme updated"
     },
     "namePlaceholder": "Brand name",
     "createWith": "Create with this brand",
-    "createWithName": "Create with {name}"
+    "createWithName": "Create with {name}",
+    "saveFailed": "Couldn't save your change",
+    "signInTitle": "Sign in to open this brand",
+    "signInBody": "This link opens a brand in your account. Sign in and it loads right here."
   },
   "brandPreview": {
     "title": "Brand preview",
@@ -9508,7 +9531,11 @@
     "addCopyExample": "Add copy example",
     "copyExamplesHint": "Real copy the brand has shipped. The AI matches its register when writing new copy.",
     "copyExamplePlaceholder": "\"The city paints. We frame it.\"",
-    "removeCopyExample": "Remove copy example"
+    "removeCopyExample": "Remove copy example",
+    "reingestConfirmTitle": "Import from the website again?",
+    "reingestConfirmBody": "We'll read {site} again and overwrite what was extracted from it. Edits you made by hand to those fields may be replaced.",
+    "reingestDone": "Import finished",
+    "reingestFailed": "Couldn't import from the website. Try again."
   },
   "inkBleed": {
     "tabs": {
@@ -9651,5 +9678,13 @@
     "saveBlocked": "The browser is out of space. Your artwork won't be kept if you reload: export it before leaving.",
     "minimapHint": "Ctrl or ⌘ + click the artwork to position",
     "varyPreset": "Vary this style"
+  },
+  "brandDelete": {
+    "title": "Delete {name}?",
+    "body": "This removes the brand for good: logos, media, colors, fonts, version history and knowledge files. It can't be undone.",
+    "typeToConfirm": "Type {name} to confirm",
+    "fallbackWord": "delete",
+    "deleted": "{name} was deleted",
+    "failed": "Couldn't delete the brand. Try again."
   }
 }

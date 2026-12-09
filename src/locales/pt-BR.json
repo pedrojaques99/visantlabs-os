@@ -8575,7 +8575,24 @@
     "tabStrategy": "Estratégia",
     "tabAssets": "Arquivos",
     "tabLibrary": "Biblioteca",
-    "tabPreview": "Prévia"
+    "tabPreview": "Prévia",
+    "emptySection": {
+      "body": "Nada aqui ainda.",
+      "add": {
+        "pillars": "Adicionar pilares",
+        "archetypes": "Adicionar arquétipos",
+        "personas": "Adicionar personas",
+        "voiceValues": "Adicionar tom de voz",
+        "colors": "Adicionar cores",
+        "typography": "Adicionar fontes",
+        "logos": "Adicionar logo",
+        "media": "Adicionar imagens",
+        "guidelines": "Adicionar diretrizes",
+        "identity": "Adicionar identidade",
+        "coreMessage": "Adicionar mensagem central",
+        "manifesto": "Adicionar manifesto"
+      }
+    }
   },
   "brandHealth": {
     "title": "Auditoria da marca",
@@ -8669,7 +8686,8 @@
       "Devs": "Pra devs",
       "Docs": "Pra docs",
       "AI": "Pra IA"
-    }
+    },
+    "saveFailed": "Não salvou"
   },
   "publicBrand": {
     "loading": "Carregando a marca…",
@@ -8693,11 +8711,16 @@
       "label": "Tema",
       "brand": "Tema da marca",
       "light": "Claro",
-      "dark": "Escuro"
+      "dark": "Escuro",
+      "saveDefault": "Usar como padrão público",
+      "defaultSaved": "Tema público atualizado"
     },
     "namePlaceholder": "Nome da marca",
     "createWith": "Criar com esta marca",
-    "createWithName": "Criar com {name}"
+    "createWithName": "Criar com {name}",
+    "saveFailed": "Não deu pra salvar a alteração",
+    "signInTitle": "Entre pra abrir esta marca",
+    "signInBody": "Este link abre uma marca da sua conta. Entre e ela carrega aqui mesmo."
   },
   "brandPreview": {
     "title": "Prévia da marca",
@@ -9508,7 +9531,11 @@
     "addCopyExample": "Adicionar exemplo de copy",
     "copyExamplesHint": "Copy real que a marca já publicou. A IA imita o registro ao escrever copy nova.",
     "copyExamplePlaceholder": "\"A cidade pinta. A gente emoldura.\"",
-    "removeCopyExample": "Remover exemplo de copy"
+    "removeCopyExample": "Remover exemplo de copy",
+    "reingestConfirmTitle": "Importar do site de novo?",
+    "reingestConfirmBody": "A gente lê {site} de novo e sobrescreve o que veio de lá. O que você ajustou à mão nesses campos pode ser trocado.",
+    "reingestDone": "Importação concluída",
+    "reingestFailed": "Não deu pra importar do site. Tente de novo."
   },
   "inkBleed": {
     "tabs": {
@@ -9651,5 +9678,13 @@
     "saveBlocked": "O navegador está sem espaço. Sua arte não será salva se você recarregar a página: exporte antes de sair.",
     "minimapHint": "Ctrl ou ⌘ + clique na arte para posicionar",
     "varyPreset": "Variar este estilo"
+  },
+  "brandDelete": {
+    "title": "Excluir {name}?",
+    "body": "A marca some de vez: logos, imagens, cores, fontes, histórico de versões e arquivos de conhecimento. Não tem como desfazer.",
+    "typeToConfirm": "Digite {name} pra confirmar",
+    "fallbackWord": "excluir",
+    "deleted": "{name} foi excluída",
+    "failed": "Não deu pra excluir a marca. Tente de novo."
   }
 }

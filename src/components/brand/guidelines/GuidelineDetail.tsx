@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from '@/hooks/useTranslation';
-import { useDeleteGuideline, useIngestGuideline } from '@/hooks/queries/useBrandGuidelines';
+import { useIngestGuideline } from '@/hooks/queries/useBrandGuidelines';
+import { ConfirmationModal } from '@/components/ConfirmationModal';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 import { useHotkeys } from 'react-hotkeys-hook';
@@ -37,12 +38,10 @@ import {
 import { PreviewSection } from './preview/PreviewSection';
 import { DesignSystemOutputSection } from './sections/DesignSystemOutputSection';
 import { GuidelineExportBar } from './GuidelineExportBar';
-import { SectionHideContext } from './SectionBlock';
 
 interface GuidelineDetailProps {
   guideline: BrandGuideline;
   visibleSections: string[];
-  onHideSection: (id: string) => void;
   onOpenWizard: () => void;
   onStartReview?: () => void;
 }
@@ -55,18 +54,17 @@ const containerVariants = {
 export const GuidelineDetail: React.FC<GuidelineDetailProps> = ({
   guideline,
   visibleSections,
-  onHideSection,
   onOpenWizard,
   onStartReview,
 }) => {
   const { t } = useTranslation();
-  const deleteMutation = useDeleteGuideline();
   const ingestMutation = useIngestGuideline();
+  const [confirmReingest, setConfirmReingest] = useState(false);
 
   const [localMedia, setLocalMedia] = useState(guideline.media || []);
   const [localLogos, setLocalLogos] = useState(guideline.logos || []);
 
-  const { draft, updateDraft, undo, redo, isDirty, isSaving } = useBrandGuidelineEditor();
+  const { draft, updateDraft, undo, redo, saveStatus, retrySave } = useBrandGuidelineEditor();
 
   const mediaInitRef = useRef(true);
   const logosInitRef = useRef(true);
@@ -120,18 +118,15 @@ export const GuidelineDetail: React.FC<GuidelineDetailProps> = ({
     { enableOnFormTags: true }
   );
 
-  const handleReIngest = () => {
+  // Re-ingest rewrites extracted fields from the website — confirm first, and
+  // surface failure (the hook toasts on error).
+  const runReIngest = async () => {
     if (!guideline.id || !guideline.identity?.website) return;
     toast.info(t('mockup.brandWizardExtracting'));
-    ingestMutation.mutate({
+    await ingestMutation.mutateAsync({
       id: guideline.id,
       payload: { source: 'url', url: guideline.identity.website },
     });
-  };
-
-  const handleDelete = () => {
-    if (!guideline.id) return;
-    deleteMutation.mutate(guideline.id);
   };
 
   const renderSection = (id: string) => {
@@ -182,10 +177,8 @@ export const GuidelineDetail: React.FC<GuidelineDetailProps> = ({
             key="identity"
             guideline={g}
             onUpdate={handleUpdate}
-            onReIngest={guideline.identity?.website ? handleReIngest : undefined}
+            onReIngest={guideline.identity?.website ? () => setConfirmReingest(true) : undefined}
             onOpenWizard={onOpenWizard}
-            onDelete={handleDelete}
-            isDeleting={deleteMutation.isPending}
             span={span}
           />
         );
@@ -304,20 +297,35 @@ export const GuidelineDetail: React.FC<GuidelineDetailProps> = ({
 
   return (
     <div className="flex flex-col gap-4">
-      <SectionHideContext.Provider value={onHideSection}>
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          animate="show"
-          className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8"
-        >
-          {visibleSections.map((id) => (
-            <React.Fragment key={id}>{renderSection(id)}</React.Fragment>
-          ))}
-        </motion.div>
-      </SectionHideContext.Provider>
+      <motion.div
+        variants={containerVariants}
+        initial="hidden"
+        animate="show"
+        className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8"
+      >
+        {visibleSections.map((id) => (
+          <React.Fragment key={id}>{renderSection(id)}</React.Fragment>
+        ))}
+      </motion.div>
 
-      <GuidelineExportBar guideline={guideline} onStartReview={onStartReview} />
+      <GuidelineExportBar
+        guideline={guideline}
+        onStartReview={onStartReview}
+        saveStatus={saveStatus}
+        onRetrySave={retrySave}
+      />
+
+      <ConfirmationModal
+        isOpen={confirmReingest}
+        onClose={() => setConfirmReingest(false)}
+        onConfirm={runReIngest}
+        title={t('brandEditor.reingestConfirmTitle')}
+        message={t('brandEditor.reingestConfirmBody', {
+          site: guideline.identity?.website || '',
+        })}
+        confirmText={t('brandEditor.reingest')}
+        variant="warning"
+      />
     </div>
   );
 };

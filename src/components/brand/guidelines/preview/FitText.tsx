@@ -59,6 +59,12 @@ export const FitText: React.FC<FitTextProps> = ({
     setSize(best);
   }, [children, maxFontSize, minFontSize, maxWidth, maxHeight]);
 
+  // Tight display leading (<1.2) puts the last line's descenders (g, p, y)
+  // OUTSIDE the line box, and `overflow: hidden` sliced them off ("bright
+  // ideas." lost its g/d tails). Reserve the overhang as bottom padding — in
+  // em, so the binary search above measures it (scrollHeight includes padding).
+  const descenderPad = lineHeight < 1.2 ? `${((1.2 - lineHeight) / 2 + 0.06).toFixed(2)}em` : undefined;
+
   return (
     <div
       ref={ref}
@@ -68,6 +74,7 @@ export const FitText: React.FC<FitTextProps> = ({
         overflow: 'hidden',
         fontSize: size,
         lineHeight,
+        paddingBottom: descenderPad,
         ...style,
       }}
     >

@@ -560,8 +560,9 @@ export const BrandGuidelinesPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const { isAuthenticated, onSubscriptionModalOpen } = useLayout();
 
-  const urlGuidelineId = searchParams.get('id');
-  const [selectedId, setSelectedId] = useState<string | null>(urlGuidelineId);
+  // Derivado da URL (não copiado uma vez): o Voltar do navegador e links
+  // `?id=` novos re-sincronizam a view sozinhos.
+  const selectedId = searchParams.get('id');
   const [isWizardOpen, setIsWizardOpen] = useState(false);
   const [editingGuideline, setEditingGuideline] = useState<BrandGuideline | null>(null);
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -635,10 +636,7 @@ export const BrandGuidelinesPage: React.FC = () => {
     return (
       <PublicBrandGuideline
         idOverride={selectedId}
-        onBack={() => {
-          setSelectedId(null);
-          setSearchParams({});
-        }}
+        onBack={() => setSearchParams({})}
       />
     );
   }

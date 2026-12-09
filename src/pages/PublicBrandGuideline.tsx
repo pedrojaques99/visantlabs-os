@@ -1,6 +1,11 @@
 import React, { useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { brandGuidelineApi } from '@/services/brandGuidelineApi';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  BRAND_GUIDELINE_KEYS,
+  useBrandGuidelineView,
+  useUpdateGuideline,
+} from '@/hooks/queries/useBrandGuidelines';
 import { SEO } from '@/components/SEO';
 import { GlitchLoader } from '@/components/ui/GlitchLoader';
 import { GlassPanel } from '@/components/ui/GlassPanel';
@@ -28,6 +33,8 @@ import {
   MoreHorizontal,
   Menu,
   FileInput,
+  Trash2,
+  LogIn,
 } from '@/lib/ui/icons';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -36,8 +43,13 @@ import {
   BrandReadOnlyView,
   extractBrandTheme,
   toCSSVariables,
+  SECTION_LABEL_KEYS,
   type BrandViewSection,
 } from '@/components/brand/BrandReadOnlyView';
+import { useLogoPlate, LOGO_PLATE_CLASS, logoPlateStyle } from '@/components/brand/useLogoPlate';
+import { useBrandFonts } from '@/components/brand/guidelines/preview/useBrandFonts';
+import { DeleteBrandDialog } from '@/components/brand/DeleteBrandDialog';
+import { AuthModal } from '@/components/AuthModal';
 import { BrandSectionNav } from '@/components/brand/BrandSectionNav';
 import {
   PUBLIC_TABS,
@@ -118,23 +130,6 @@ const DesignSystemValidation = lazyWithRetry(() =>
   }))
 );
 
-// ─── Section label map ────────────────────────────────────────────────────────
-
-const SECTION_LABEL_KEYS: Record<BrandViewSection, string> = {
-  identity: 'brandView.identity',
-  coreMessage: 'brandView.coreMessage',
-  pillars: 'brandView.pillars',
-  manifesto: 'brandView.manifesto',
-  archetypes: 'brandView.archetypes',
-  personas: 'brandView.personas',
-  voiceValues: 'brandView.voice',
-  colors: 'brandView.colors',
-  typography: 'brandView.typography',
-  logos: 'brandView.logos',
-  media: 'brandView.media',
-  guidelines: 'brandView.guidelines',
-};
-
 // ─── Main page ────────────────────────────────────────────────────────────────
 
 // `idOverride` makes this the unified owner-editor: load a brand by id (auth) and
@@ -148,15 +143,28 @@ export const PublicBrandGuideline: React.FC<{ idOverride?: string; onBack?: () =
   const { slug, tab: tabParam } = useParams<{ slug: string; tab?: string }>();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [guideline, setGuideline] = useState<BrandGuideline | null>(null);
-  const [canEdit, setCanEdit] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  // `notfound` = expected (private OR missing — the api layer collapses 403/404
-  // into one message, so we can't split them here); `network` = transient/unexpected
-  // (fetch rejected before an HTTP response). We title only the latter as retryable.
-  const [error, setError] = useState<{ kind: 'notfound' | 'network'; message: string } | null>(
-    null
-  );
+  const qc = useQueryClient();
+  // Single source of truth = the react-query detail cache (seeded by the slug
+  // fetch on the public path). The page used to hold its own local copy, so
+  // ChangeLogoDialog / AI populate / share wrote the cache and the hero never
+  // noticed. Now every mutation path re-renders this page.
+  const view = useBrandGuidelineView({ id: idOverride, slug });
+  const guideline = view.guideline;
+  const canEdit = view.canEdit;
+  const isOwner = view.isOwner;
+  const isLoading = view.isLoading;
+  const refetchGuideline = view.refetch;
+  // 404/403 = private or missing (expected); 401 = signed out (owner link);
+  // anything else (5xx, offline) = transient → retry, never "doesn't exist".
+  const errorKind: 'notfound' | 'auth' | 'network' | null = (() => {
+    if (!view.error) return null;
+    const status = view.error.status;
+    if (status === 401) return 'auth';
+    if (status === 403 || status === 404) return 'notfound';
+    return 'network';
+  })();
+  const [authOpen, setAuthOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   // Tab is URL-driven: public uses the path segment (/brand/:slug/<seg>), admin
   // uses a ?tab=<seg> query param (consistent with admin's existing ?id=).
@@ -196,68 +204,44 @@ export const PublicBrandGuideline: React.FC<{ idOverride?: string; onBack?: () =
   // modal from the overflow menu — keeps ingest's stream state outside the menu.
   const ingestOpenRef = useRef<(() => void) | null>(null);
 
-  const fetchGuideline = useCallback(async () => {
-    try {
-      if (idOverride) {
-        // Owner editor path — load by id (auth); owner of this brand can always edit.
-        const g = await brandGuidelineApi.getById(idOverride);
-        setGuideline(g);
-        setCanEdit(true);
-      } else if (slug) {
-        const result = await brandGuidelineApi.getPublic(slug);
-        setGuideline(result.guideline);
-        setCanEdit(result.canEdit);
-      } else {
-        return;
-      }
-    } catch (err) {
-      // fetch() rejects with a TypeError on network/CORS/offline failure (no HTTP
-      // response). An HTTP error (403 private / 404 missing / 5xx) surfaces as a
-      // plain Error thrown by the api layer, which has already discarded the status
-      // code — so the best honest split is transient-network vs expected-not-found.
-      const isNetwork = err instanceof TypeError;
-      setError({
-        kind: isNetwork ? 'network' : 'notfound',
-        message: err instanceof Error ? err.message : 'Failed to load brand guidelines',
-      });
-    } finally {
-      setIsLoading(false);
-    }
-  }, [slug, idOverride]);
-
-  const retryFetch = useCallback(() => {
-    setError(null);
-    setIsLoading(true);
-    fetchGuideline();
-  }, [fetchGuideline]);
-
-  useEffect(() => {
-    fetchGuideline();
-  }, [fetchGuideline]);
-
-  // onSave: called by LiveblocksEditorProvider on every patch — persist to DB + update local state
+  // Persist a patch (editor rooms debounce before calling this). Writes the
+  // server answer into the detail cache (useUpdateGuideline), so the page
+  // re-renders from the cache. Rejects on failure so the editor can show a real
+  // "error · retry" status instead of a fake "Saved".
+  const updateMutation = useUpdateGuideline();
+  const guidelineId = guideline?.id;
   const handleSave = useCallback(
     async (patch: Partial<BrandGuideline>) => {
-      if (!guideline?.id) return;
+      if (!guidelineId) return;
       try {
-        const updated = await brandGuidelineApi.update(guideline.id, patch);
-        setGuideline(updated);
-      } catch {
-        toast.error('Failed to save changes');
+        await updateMutation.mutateAsync({ id: guidelineId, data: patch });
+      } catch (err) {
+        toast.error(t('publicBrand.saveFailed'));
+        throw err;
       }
     },
-    [guideline?.id]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [guidelineId, t]
+  );
+  // Fire-and-forget callers (inline hero edits): the toast already reported it.
+  const persist = useCallback(
+    (patch: Partial<BrandGuideline>) => {
+      handleSave(patch).catch(() => {});
+    },
+    [handleSave]
   );
 
-  // Theme: owners persist their pick as the brand's default (loaded first next time).
-  const chooseTheme = useCallback(
-    (next: 'brand' | 'light' | 'dark') => {
-      themePinnedRef.current = true; // explicit viewer choice — stop following the app
-      setTheme(next);
-      if (canEdit && guideline?.id) handleSave({ defaultTheme: next } as Partial<BrandGuideline>);
-    },
-    [canEdit, guideline?.id, handleSave]
-  );
+  // Theme in VIEW mode is the viewer's local choice — clicking it used to
+  // silently rewrite the brand's public default. Persisting the default is an
+  // explicit owner action in edit mode (saveDefaultTheme below).
+  const chooseTheme = useCallback((next: 'brand' | 'light' | 'dark') => {
+    themePinnedRef.current = true; // explicit viewer choice — stop following the app
+    setTheme(next);
+  }, []);
+  const saveDefaultTheme = useCallback(() => {
+    persist({ defaultTheme: theme } as Partial<BrandGuideline>);
+    toast.success(t('publicBrand.theme.defaultSaved'));
+  }, [persist, theme, t]);
 
   // In-app only: follow the app's light/dark toggle until the viewer pins a
   // choice. The public page ignores the visitor's app theme (curated view).
@@ -279,24 +263,9 @@ export const PublicBrandGuideline: React.FC<{ idOverride?: string; onBack?: () =
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [guideline?.id]);
 
-  // Advanced editor section visibility — persisted in guideline.activeSections (same as admin).
-  const advancedVisibleSections = useMemo(() => {
-    const active = ((guideline?.activeSections as string[]) || []).length
-      ? (guideline!.activeSections as string[])
-      : DEFAULT_SECTION_IDS;
-    return DEFAULT_SECTION_IDS.filter((id) => active.includes(id));
-  }, [guideline]);
-
-  const handleHideSection = useCallback(
-    (id: string) => {
-      const active = ((guideline?.activeSections as string[]) || []).length
-        ? (guideline!.activeSections as string[])
-        : DEFAULT_SECTION_IDS;
-      const next = active.includes(id) ? active.filter((s) => s !== id) : [...active, id];
-      handleSave({ activeSections: next } as Partial<BrandGuideline>);
-    },
-    [guideline, handleSave]
-  );
+  // Advanced editor shows every section. "Hide section" was removed: it had no
+  // undo and the public view never honored it (activeSections is ignored).
+  const advancedVisibleSections = DEFAULT_SECTION_IDS;
 
   // "Criar com esta marca" — a banda interativa saiu do fluxo do brand book
   // (era ruído) e vive num dialog, aberto por este estado.
@@ -325,6 +294,14 @@ export const PublicBrandGuideline: React.FC<{ idOverride?: string; onBack?: () =
 
   const brandTheme = useMemo(() => extractBrandTheme(guideline, theme), [guideline, theme]);
   const tokens = useMemo(() => buildMockTokens(guideline), [guideline]);
+  // Brand fonts load ONCE for the whole page (overview, typography, hero) — not
+  // only inside the Preview tab. One request per family; stacks end in a generic.
+  const hasBrandType = !!guideline?.typography?.length;
+  useBrandFonts(
+    hasBrandType ? tokens.headingFamily : undefined,
+    hasBrandType ? tokens.bodyFamily : undefined
+  );
+  const logoPlate = useLogoPlate(getBrandAvatar(guideline).logoUrl);
   // Canonical brand mark (logo → themed initial) for the hero lockup.
   const avatar = useMemo(() => getBrandAvatar(guideline), [guideline]);
   // Brand theme CSS vars — also passed to portaled overlays (dropdown) so their
@@ -347,11 +324,15 @@ export const PublicBrandGuideline: React.FC<{ idOverride?: string; onBack?: () =
   const hasPreviewData =
     tokens.palette.length > 0 || !!tokens.primaryLogo || !!guideline?.identity?.name;
   // Preview tab is owner/admin-only (idOverride). Hidden on the public-by-slug view.
+  const canSeePreview = !!idOverride && hasPreviewData;
   const visibleTabs = useMemo(
-    () => PUBLIC_TABS.filter((tab) => tab.id !== 'preview' || (!!idOverride && hasPreviewData)),
-    [hasPreviewData, idOverride]
+    () => PUBLIC_TABS.filter((tab) => tab.id !== 'preview' || canSeePreview),
+    [canSeePreview]
   );
-  const currentTab = PUBLIC_TABS.find((t) => t.id === activeTab) || PUBLIC_TABS[0];
+  // A hidden tab reached by URL falls back to Overview — the nav and the URL
+  // must agree (the Preview tab used to open from a typed URL / the bento tile).
+  const effectiveTab = activeTab === 'preview' && !canSeePreview ? 'all' : activeTab;
+  const currentTab = PUBLIC_TABS.find((t) => t.id === effectiveTab) || PUBLIC_TABS[0];
   const visibleSections = currentTab.sections;
 
   // Keep activeTab in sync with the URL (browser back/forward, deep links).
@@ -377,6 +358,21 @@ export const PublicBrandGuideline: React.FC<{ idOverride?: string; onBack?: () =
     },
     [idOverride, slug, searchParams, setSearchParams, navigate]
   );
+
+  // Hidden Preview reached by URL → rewrite the URL to Overview (replace, so
+  // Back doesn't bounce into it again). Waits for the brand: before it loads
+  // `canSeePreview` is false for everyone.
+  useEffect(() => {
+    if (!guideline || activeTab !== 'preview' || canSeePreview) return;
+    setActiveTab('all');
+    if (idOverride) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('tab');
+      setSearchParams(next, { replace: true });
+    } else if (slug) {
+      navigate(`/brand/${slug}`, { replace: true });
+    }
+  }, [guideline, activeTab, canSeePreview, idOverride, slug, searchParams, setSearchParams, navigate]);
 
   // Collapse the top nav into the sidebar once the hero sentinel leaves the top.
   useEffect(() => {
@@ -405,23 +401,37 @@ export const PublicBrandGuideline: React.FC<{ idOverride?: string; onBack?: () =
     );
   }
 
-  if (error || !guideline) {
+  if (errorKind || !guideline) {
     // A transient network/5xx failure is not the visitor's fault and is retryable —
-    // don't shame it with "Access Denied". Expected private/missing keeps that copy.
-    const isNetwork = error?.kind === 'network';
+    // don't shame it with "private or doesn't exist". A signed-out owner opening
+    // their own `?id=` link gets a sign-in prompt instead of "not found".
+    const kind = errorKind ?? 'notfound';
+    const title =
+      kind === 'network'
+        ? t('publicBrand.networkTitle')
+        : kind === 'auth'
+          ? t('publicBrand.signInTitle')
+          : t('publicBrand.notFoundTitle');
+    const body =
+      kind === 'network'
+        ? t('publicBrand.networkBody')
+        : kind === 'auth'
+          ? t('publicBrand.signInBody')
+          : t('publicBrand.notFoundBody');
     return (
       <div className="min-h-screen bg-background flex items-center justify-center p-6">
         <GlassPanel padding="lg" className="relative z-10 max-w-md text-center">
           <AlertCircle size={32} className="mx-auto text-muted-foreground mb-4" />
-          <h1 className="text-xl font-semibold text-foreground mb-2 font-manrope">
-            {isNetwork ? t('publicBrand.networkTitle') : t('publicBrand.notFoundTitle')}
-          </h1>
-          <p className="text-muted-foreground text-sm mb-6 leading-relaxed">
-            {isNetwork ? t('publicBrand.networkBody') : t('publicBrand.notFoundBody')}
-          </p>
-          {isNetwork ? (
-            <Button onClick={retryFetch} variant="outline">
+          <h1 className="text-xl font-semibold text-foreground mb-2 font-manrope">{title}</h1>
+          <p className="text-muted-foreground text-sm mb-6 leading-relaxed">{body}</p>
+          {kind === 'network' ? (
+            <Button onClick={() => refetchGuideline()} variant="outline">
               {t('common.retry')}
+            </Button>
+          ) : kind === 'auth' ? (
+            <Button onClick={() => setAuthOpen(true)} variant="outline" className="gap-2">
+              <LogIn size={14} />
+              {t('auth.signIn')}
             </Button>
           ) : (
             <Link to="/">
@@ -429,6 +439,15 @@ export const PublicBrandGuideline: React.FC<{ idOverride?: string; onBack?: () =
             </Link>
           )}
         </GlassPanel>
+        <AuthModal
+          isOpen={authOpen}
+          onClose={() => setAuthOpen(false)}
+          onSuccess={() => {
+            setAuthOpen(false);
+            refetchGuideline();
+          }}
+          isSignUp={false}
+        />
       </div>
     );
   }
@@ -701,6 +720,26 @@ export const PublicBrandGuideline: React.FC<{ idOverride?: string; onBack?: () =
                 </button>
               ))}
             </div>
+            {/* Persisting the PUBLIC default is an explicit owner act, in edit mode. */}
+            {canEdit && editMode && theme !== (guideline.defaultTheme ?? 'brand') && (
+              <Button variant="menuItem" onClick={saveDefaultTheme}>
+                <Check size={13} /> {t('publicBrand.theme.saveDefault')}
+              </Button>
+            )}
+
+            {/* Danger zone — owner only, behind a typed confirmation. */}
+            {isOwner && guideline.id && (
+              <>
+                <DropdownMenuSeparator />
+                <Button
+                  variant="menuItem"
+                  onClick={() => setDeleteOpen(true)}
+                  className="text-destructive hover:text-destructive"
+                >
+                  <Trash2 size={13} /> {t('brandEditor.deleteGuideline')}
+                </Button>
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
 
@@ -708,7 +747,7 @@ export const PublicBrandGuideline: React.FC<{ idOverride?: string; onBack?: () =
         {canEdit && editMode && guideline.id && (
           <BrandIngestButton
             guideline={guideline}
-            onSuccess={fetchGuideline}
+            onSuccess={() => refetchGuideline()}
             openRef={ingestOpenRef}
             className="sr-only"
           />
@@ -735,19 +774,18 @@ export const PublicBrandGuideline: React.FC<{ idOverride?: string; onBack?: () =
                   editable={canEdit && editMode}
                   placeholder={t('brandView.taglinePlaceholder')}
                   onCommit={(v) =>
-                    handleSave({ identity: { ...(guideline.identity || {}), tagline: v } })
+                    persist({ identity: { ...(guideline.identity || {}), tagline: v } })
                   }
                 />
               </MicroTitle>
               <InlineEditable
                 as="h1"
                 className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-semibold font-manrope tracking-tight leading-[0.95] sm:leading-[0.9] break-words max-w-full"
+                style={hasBrandType ? { fontFamily: tokens.headingFamily } : undefined}
                 value={guideline.identity?.name || ''}
                 editable={canEdit && editMode}
                 placeholder={t('publicBrand.namePlaceholder')}
-                onCommit={(v) =>
-                  handleSave({ identity: { ...(guideline.identity || {}), name: v } })
-                }
+                onCommit={(v) => persist({ identity: { ...(guideline.identity || {}), name: v } })}
               />
 
               {/* Positioning — one line, from identity.description */}
@@ -824,13 +862,16 @@ export const PublicBrandGuideline: React.FC<{ idOverride?: string; onBack?: () =
                     : 'cursor-default'
                 )}
               >
+                {/* Plate follows the LOGO's own luminance (light mark → dark
+                    plate), not a fixed white chip that swallowed negative logos. */}
                 <div
                   className={cn(
                     'flex items-center justify-center rounded-3xl border px-8 py-7 min-w-[180px] md:min-w-[220px]',
                     avatar.logoUrl
-                      ? 'bg-white border-black/5 shadow-sm'
+                      ? cn(LOGO_PLATE_CLASS[logoPlate], 'shadow-sm')
                       : 'bg-[var(--brand-text)]/[0.03] border-[var(--brand-text)]/10'
                   )}
+                  style={avatar.logoUrl ? logoPlateStyle(logoPlate) : undefined}
                 >
                   {avatar.logoUrl ? (
                     <Thumb
@@ -867,7 +908,7 @@ export const PublicBrandGuideline: React.FC<{ idOverride?: string; onBack?: () =
         {/* Unified, scroll-aware section nav (top bar ↔ sidebar) */}
         <BrandSectionNav
           tabs={visibleTabs}
-          activeTab={activeTab}
+          activeTab={effectiveTab}
           onTabChange={(id) => {
             changeTab(id);
             if (navCollapsed) window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -883,7 +924,9 @@ export const PublicBrandGuideline: React.FC<{ idOverride?: string; onBack?: () =
             fluxo do brand book (era ruído no livro) e vive num dialog. Aparece pra
             QUALQUER viewer quando a marca é compartilhada (isShared) — fundadores
             sem cockpit também criam/conectam a IA. */}
-        {!!(guideline.isPublic || guideline.publicSlug) && activeTab === 'all' && guideline.id && (
+        {/* Editors only: its starters open owner dialogs (mockup/share) that a
+            visitor can't mount, so for them every button did nothing. */}
+        {canEdit && effectiveTab === 'all' && guideline.id && (
           <div className="mx-auto w-full max-w-6xl px-4 sm:px-6 my-8 flex justify-center">
             <Button
               variant="outline"
@@ -937,23 +980,29 @@ export const PublicBrandGuideline: React.FC<{ idOverride?: string; onBack?: () =
             · Overview (`all`) in view mode → compact bento snapshot
             · Overview in edit mode + every other tab → BrandReadOnlyView sections
               (kept for inline section editing / focused detail views) */}
-        {activeTab === 'preview' ? (
-          hasPreviewData && (
-            <BrandPreviewGallery tokens={tokens} brandName={brandName} brandId={guideline.id} />
-          )
-        ) : activeTab === 'all' && !(canEdit && editMode) ? (
-          <BrandOverviewBento guideline={guideline} tokens={tokens} onOpenTab={changeTab} />
+        {effectiveTab === 'preview' ? (
+          <BrandPreviewGallery tokens={tokens} brandName={brandName} brandId={guideline.id} />
+        ) : effectiveTab === 'all' && !(canEdit && editMode) ? (
+          <BrandOverviewBento
+            guideline={guideline}
+            tokens={tokens}
+            onOpenTab={changeTab}
+            canOpenPreview={canSeePreview}
+          />
         ) : (
           <BrandReadOnlyView
             guideline={guideline}
             sections={visibleSections}
             searchTerm={searchTerm}
             editable={canEdit && editMode}
-            onPatch={handleSave}
+            onPatch={persist}
+            onAddToSection={canEdit && editMode ? setActiveEditSection : undefined}
             renderSectionActions={
-              editMode
+              canEdit && editMode
                 ? (section) => (
-                    <div className="flex items-center gap-1.5 opacity-100 can-hover:opacity-0 can-hover:group-hover/section:opacity-100 transition-opacity">
+                    // Always visible in edit mode (was hover-only → unreachable
+                    // by keyboard/touch); a real <button>, so it's focusable.
+                    <div className="flex items-center gap-1.5">
                       <SectionPresenceDot section={section} />
                       <button
                         type="button"
@@ -1023,8 +1072,9 @@ export const PublicBrandGuideline: React.FC<{ idOverride?: string; onBack?: () =
         </Sheet>
       )}
 
-      {/* Advanced editor — full GuidelineDetail in a side panel (shared Sheet) */}
-      {canEdit && guideline.id && (
+      {/* Advanced editor — full GuidelineDetail in a side panel (shared Sheet).
+          Edit mode only: GuidelineDetail needs the editor room's context. */}
+      {canEdit && editMode && guideline.id && (
         <Sheet open={advancedEdit} onOpenChange={(open) => setAdvancedEdit(open)}>
           <SheetContent
             side="right"
@@ -1043,7 +1093,6 @@ export const PublicBrandGuideline: React.FC<{ idOverride?: string; onBack?: () =
               <GuidelineDetail
                 guideline={guideline}
                 visibleSections={advancedVisibleSections}
-                onHideSection={handleHideSection}
                 onOpenWizard={() => navigate(`/brand-guidelines?id=${guideline.id}`)}
               />
             </React.Suspense>
@@ -1062,7 +1111,7 @@ export const PublicBrandGuideline: React.FC<{ idOverride?: string; onBack?: () =
               open={isAiPopulateOpen}
               onOpenChange={setIsAiPopulateOpen}
               guideline={guideline}
-              onSuccess={fetchGuideline}
+              onSuccess={() => refetchGuideline()}
             />
           )}
           {isMockupOpen && (
@@ -1081,13 +1130,15 @@ export const PublicBrandGuideline: React.FC<{ idOverride?: string; onBack?: () =
               isOpen={isShareOpen}
               onClose={() => setIsShareOpen(false)}
               guideline={guideline}
-              onUpdate={(g) => setGuideline(g)}
+              onUpdate={(g) => {
+                if (g.id) qc.setQueryData(BRAND_GUIDELINE_KEYS.detail(g.id), g);
+              }}
             />
           )}
           {isReviewOpen && guideline.id && (
             <DesignSystemValidation
               guideline={guideline}
-              onUpdate={(patch) => handleSave(patch)}
+              onUpdate={(patch) => persist(patch)}
               onComplete={() => setIsReviewOpen(false)}
               onEditSection={() => {
                 setIsReviewOpen(false);
@@ -1097,6 +1148,16 @@ export const PublicBrandGuideline: React.FC<{ idOverride?: string; onBack?: () =
             />
           )}
         </React.Suspense>
+      )}
+
+      {isOwner && guideline.id && (
+        <DeleteBrandDialog
+          open={deleteOpen}
+          onOpenChange={setDeleteOpen}
+          guidelineId={guideline.id}
+          brandName={guideline.identity?.name || guideline.name || ''}
+          onDeleted={() => navigate('/brand-guidelines', { replace: true })}
+        />
       )}
     </div>
   );

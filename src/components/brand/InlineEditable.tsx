@@ -8,6 +8,7 @@ interface InlineEditableProps {
   editable?: boolean;
   as?: 'h1' | 'h2' | 'h3' | 'h4' | 'p' | 'span' | 'div';
   className?: string;
+  style?: React.CSSProperties;
   placeholder?: string;
   /** Allow newlines (Enter); otherwise Enter commits + blurs. */
   multiline?: boolean;
@@ -25,6 +26,7 @@ export const InlineEditable: React.FC<InlineEditableProps> = ({
   editable = false,
   as: Tag = 'span',
   className,
+  style,
   placeholder,
   multiline = false,
 }) => {
@@ -40,7 +42,11 @@ export const InlineEditable: React.FC<InlineEditableProps> = ({
   }, [value, editable]);
 
   if (!editable) {
-    return <Tag className={className}>{value || placeholder}</Tag>;
+    return (
+      <Tag className={className} style={style}>
+        {value || placeholder}
+      </Tag>
+    );
   }
 
   const commit = () => {
@@ -68,6 +74,7 @@ export const InlineEditable: React.FC<InlineEditableProps> = ({
         }
       }}
       data-placeholder={placeholder}
+      style={style}
       className={cn(
         'outline-none cursor-text rounded-md transition-[color,background-color,border-color,opacity] -mx-1 px-1',
         'hover:bg-[var(--brand-text)]/[0.04]',

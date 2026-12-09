@@ -11,7 +11,10 @@ import {
   Brain,
   Check,
   ClipboardCheck,
+  AlertCircle,
 } from '@/lib/ui/icons';
+import { GlitchLoader } from '@/components/ui/GlitchLoader';
+import type { SaveStatus } from '@/hooks/useBrandGuidelineDraft';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -28,6 +31,9 @@ import {
 interface GuidelineExportBarProps {
   guideline: BrandGuideline;
   onStartReview?: () => void;
+  /** Real persistence state from the editor; `idle` = nothing edited yet. */
+  saveStatus?: SaveStatus;
+  onRetrySave?: () => void;
 }
 
 interface ExportItem {
@@ -41,6 +47,8 @@ interface ExportItem {
 export const GuidelineExportBar: React.FC<GuidelineExportBarProps> = ({
   guideline,
   onStartReview,
+  saveStatus = 'idle',
+  onRetrySave,
 }) => {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -114,10 +122,36 @@ export const GuidelineExportBar: React.FC<GuidelineExportBarProps> = ({
   return (
     <div className="sticky bottom-0 z-30 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8">
       <div className="flex items-center justify-between h-12 border-t border-border bg-background/90 backdrop-blur-xl">
-        {/* Left: saved status */}
-        <div className="flex items-center gap-2">
-          <Check size={12} className="text-success" />
-          <span className="text-xs text-muted-foreground">{t('guidelineExport.saved')}</span>
+        {/* Left: REAL save status — "Salvo ✓" used to show even when the PUT failed. */}
+        <div className="flex items-center gap-2" role="status" aria-live="polite">
+          {saveStatus === 'saving' && (
+            <>
+              <GlitchLoader size={12} />
+              <span className="text-xs text-muted-foreground">{t('common.saving')}</span>
+            </>
+          )}
+          {saveStatus === 'saved' && (
+            <>
+              <Check size={12} className="text-success" />
+              <span className="text-xs text-muted-foreground">{t('guidelineExport.saved')}</span>
+            </>
+          )}
+          {saveStatus === 'error' && (
+            <>
+              <AlertCircle size={12} className="text-destructive" />
+              <span className="text-xs text-destructive">{t('guidelineExport.saveFailed')}</span>
+              {onRetrySave && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={onRetrySave}
+                  className="h-7 px-2 text-xs"
+                >
+                  {t('common.retry')}
+                </Button>
+              )}
+            </>
+          )}
         </div>
 
         {/* Right: Review + Export */}

@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import {
   FileText,
   RefreshCw,
-  Trash2,
   Globe,
   Instagram,
   Linkedin,
@@ -23,8 +22,6 @@ interface IdentitySectionProps {
   onUpdate: (data: Partial<BrandGuideline>) => void;
   onReIngest?: () => void;
   onOpenWizard?: () => void;
-  onDelete?: () => void;
-  isDeleting?: boolean;
   span?: string;
   rowSpan?: string;
 }
@@ -44,8 +41,6 @@ export const IdentitySection: React.FC<IdentitySectionProps> = ({
   guideline,
   onUpdate,
   onReIngest,
-  onDelete,
-  isDeleting,
   span,
   rowSpan,
 }) => {
@@ -101,18 +96,8 @@ export const IdentitySection: React.FC<IdentitySectionProps> = ({
               <RefreshCw size={11} />
             </Button>
           )}
-          {onDelete && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-6 w-6 text-muted-foreground/70 hover:text-destructive"
-              onClick={onDelete}
-              disabled={isDeleting}
-              aria-label={t('brandEditor.deleteGuideline')}
-            >
-              <Trash2 size={11} />
-            </Button>
-          )}
+          {/* Delete moved to the owner ⋯ menu, behind a typed confirmation
+              (an 11px hover-only trash with no confirm deleted whole brands). */}
         </div>
       }
     >

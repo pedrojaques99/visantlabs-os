@@ -6,7 +6,8 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sh
 import { Thumb } from '@/components/ui/Thumb';
 import { Dropzone } from '@/components/ui/Dropzone';
 import { brandGuidelineApi } from '@/services/brandGuidelineApi';
-import { useUpdateGuideline } from '@/hooks/queries/useBrandGuidelines';
+import { useQuery } from '@tanstack/react-query';
+import { BRAND_GUIDELINE_KEYS, useUpdateGuideline } from '@/hooks/queries/useBrandGuidelines';
 import { useTranslation } from '@/hooks/useTranslation';
 import type { BrandGuideline } from '@/lib/figma-types';
 
@@ -33,8 +34,17 @@ export const ChangeLogoDialog: React.FC<ChangeLogoDialogProps> = ({
 }) => {
   const { t } = useTranslation();
   const id = guideline.id ?? '';
-  const logos = (guideline.logos ?? []) as Logos;
-  const media = (guideline.media ?? []).filter((m) => m.type === 'image');
+  // Read the LIVE guideline from the react-query cache (observer only, never
+  // fetches): the prop can be a stale snapshot, and promoting a logo from a
+  // stale list PUT that list back — dropping the logo uploaded a minute ago.
+  const { data: cached } = useQuery({
+    queryKey: BRAND_GUIDELINE_KEYS.detail(id),
+    queryFn: () => brandGuidelineApi.getById(id),
+    enabled: false,
+  });
+  const live = cached ?? guideline;
+  const logos = (live.logos ?? []) as Logos;
+  const media = (live.media ?? []).filter((m) => m.type === 'image');
   const updateGuideline = useUpdateGuideline();
   const [busy, setBusy] = useState(false);
 

@@ -1,7 +1,15 @@
 import React, { useMemo, useCallback, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { colord } from 'colord';
-import { Download, MousePointerClick, Diamond, User, Copy, FileCode } from '@/lib/ui/icons';
+import {
+  Download,
+  MousePointerClick,
+  Diamond,
+  User,
+  Copy,
+  FileCode,
+  Plus,
+} from '@/lib/ui/icons';
 import { useTranslation } from '@/hooks/useTranslation';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -54,8 +62,90 @@ export interface BrandReadOnlyViewProps {
   /** Owner inline editing of prose fields (identity/manifesto/coreMessage). */
   editable?: boolean;
   onPatch?: (patch: Partial<BrandGuideline>) => void;
+  /**
+   * Edit mode only: an EMPTY section renders a visible "add the first item" slot
+   * that calls this (opens that section's editor). Without it an empty section
+   * collapsed to height 0 and its hover-only pencil was unreachable.
+   */
+  onAddToSection?: (section: BrandViewSection) => void;
   className?: string;
 }
+
+/** i18n label key per section (shared by the page's edit buttons and the empty slots). */
+export const SECTION_LABEL_KEYS: Record<BrandViewSection, string> = {
+  identity: 'brandView.identity',
+  coreMessage: 'brandView.coreMessage',
+  pillars: 'brandView.pillars',
+  manifesto: 'brandView.manifesto',
+  archetypes: 'brandView.archetypes',
+  personas: 'brandView.personas',
+  voiceValues: 'brandView.voice',
+  colors: 'brandView.colors',
+  typography: 'brandView.typography',
+  logos: 'brandView.logos',
+  media: 'brandView.media',
+  guidelines: 'brandView.guidelines',
+};
+
+/**
+ * Same emptiness rule each section view uses to `return null` (ignoring search).
+ * identity/coreMessage/manifesto render their own inline-editable empty state.
+ */
+function isSectionEmpty(id: BrandViewSection, g: BrandGuideline): boolean {
+  const st = g.strategy;
+  switch (id) {
+    case 'pillars':
+      return !st?.pillars?.length;
+    case 'archetypes':
+      return !st?.archetypes?.length;
+    case 'personas':
+      return !st?.personas?.length;
+    case 'voiceValues':
+      return !st?.voiceValues?.length && !(st?.copyExamples || []).some((c) => c.text);
+    case 'colors':
+      return !g.colors?.length;
+    case 'typography':
+      return !g.typography?.length;
+    case 'logos':
+      return !(g.logos || []).some((l) => l.url);
+    case 'media':
+      return !g.media?.length;
+    case 'guidelines': {
+      const gl = g.guidelines || {};
+      return !(gl.voice || gl.dos?.length || gl.donts?.length);
+    }
+    default:
+      return false;
+  }
+}
+
+const EmptySectionSlot: React.FC<{ section: BrandViewSection; onAdd: () => void }> = ({
+  section,
+  onAdd,
+}) => {
+  const { t } = useTranslation();
+  return (
+    <section
+      id={section}
+      className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-2xl border border-dashed border-[var(--brand-text)]/20 px-6 py-5"
+    >
+      <div className="space-y-1">
+        <p className="text-sm font-medium">{t(SECTION_LABEL_KEYS[section])}</p>
+        <p className="text-xs text-[var(--brand-text)]/60">{t('brandView.emptySection.body')}</p>
+      </div>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={onAdd}
+        className="gap-1.5 shrink-0 border-[var(--brand-text)]/20 bg-transparent text-[var(--brand-text)] hover:bg-[var(--brand-text)]/5 hover:text-[var(--brand-text)]"
+      >
+        <Plus size={13} aria-hidden />
+        {t(`brandView.emptySection.add.${section}`)}
+      </Button>
+    </section>
+  );
+};
 
 // ──────────────────────────────────────────────────────────────────────────────
 // Accessibility + theming helpers (reusable)
@@ -111,6 +201,38 @@ function ensureReadable(fg: string, bg: string, target = AA_TEXT): string {
   return colord(bg).isDark() ? '#ffffff' : '#111111';
 }
 
+/** `fg` composited at `alpha` over `bg` — what `text-[var(--brand-text)]/60` really paints. */
+function mixOver(fg: string, bg: string, alpha: number): string {
+  const a = colord(fg).toRgb();
+  const b = colord(bg).toRgb();
+  const m = (x: number, y: number) => Math.round(x * alpha + y * (1 - alpha));
+  return colord({ r: m(a.r, b.r), g: m(a.g, b.g), b: m(a.b, b.b) }).toHex();
+}
+
+// The page sets most secondary copy at 60% of --brand-text.
+const MUTED_ALPHA = 0.6;
+
+/**
+ * Body ink for the canvas. `ensureReadable` alone stops at exactly 4.5:1 — on a
+ * palette that is all near-black that's a washed mid-gray, and every `/60`
+ * label on top of it fails AA. Push further (hue kept) until the MUTED tone
+ * also clears AA, snapping to pure ink when the bg can't support it.
+ */
+function ensureReadableText(fg: string, bg: string): string {
+  const ok = (hex: string) =>
+    contrastHex(hex, bg) >= AA_TEXT && contrastHex(mixOver(hex, bg, MUTED_ALPHA), bg) >= AA_TEXT;
+  let c = colord(ensureReadable(fg, bg, AA_TEXT));
+  if (ok(c.toHex())) return c.toHex();
+  const towardLight = colord(bg).isDark();
+  for (let i = 0; i < 50; i++) {
+    c = towardLight ? c.lighten(0.04) : c.darken(0.04);
+    if (ok(c.toHex())) return c.toHex();
+    const b = c.brightness();
+    if ((towardLight && b >= 0.98) || (!towardLight && b <= 0.02)) break;
+  }
+  return towardLight ? '#ffffff' : '#111111';
+}
+
 /** Most chromatic, mid-luminance palette color — the brand's signature hue. */
 function pickChromatic(hexes: string[]): string | undefined {
   return hexes
@@ -139,7 +261,7 @@ export function toCSSVariables(g: BrandGuideline): string {
       .toLowerCase()
       .replace(/\s+/g, '-')
       .replace(/[^a-z0-9-]/g, '');
-    lines.push(`  --font-${role}: '${t.family}', sans-serif;`);
+    lines.push(`  --font-${role}: ${fontStack(fontFamilyOf(t))};`);
   });
   lines.push('}');
   return lines.join('\n');
@@ -209,13 +331,13 @@ export function extractBrandTheme(
     // Brand LIGHT theme: near-white canvas, darkest brand ink for text.
     rBg = getRelativeLuminance(lightest) > 0.75 ? lightest : '#ffffff';
     rSurface = colord(rBg).darken(0.05).toHex();
-    rText = ensureReadable(darkest, rBg, AA_TEXT);
+    rText = ensureReadableText(darkest, rBg);
   } else if (mode === 'dark') {
     // Brand DARK theme: near-black canvas subtly tinted with the brand hue,
     // light ink lifted to AA. This is what the app renders in dark mode.
     rBg = colord({ h: accentHsl.h, s: tintS, l: 7 }).toHex();
     rSurface = colord({ h: accentHsl.h, s: Math.min(tintS, 14), l: 12 }).toHex();
-    rText = ensureReadable(lightest, rBg, AA_TEXT);
+    rText = ensureReadableText(lightest, rBg);
   } else {
     // 'brand' — honor declared tokens, falling back to the palette's poles,
     // then enforce contrast so a self-declared theme still reads.
@@ -229,7 +351,7 @@ export function extractBrandTheme(
     rSurface =
       surfTok?.hex ||
       (bgDark ? colord(rBg).lighten(0.06).toHex() : colord(rBg).darken(0.05).toHex());
-    rText = ensureReadable(textTok?.hex || (bgDark ? lightest : darkest), rBg, AA_TEXT);
+    rText = ensureReadableText(textTok?.hex || (bgDark ? lightest : darkest), rBg);
   }
 
   // Surface must read as a distinct layer from the canvas.
@@ -261,7 +383,15 @@ export function extractBrandTheme(
   };
 }
 
-import { triggerAssetDownload, safeFileName, extFromUrl } from './brand-shared-config';
+import {
+  triggerAssetDownload,
+  safeFileName,
+  extFromUrl,
+  readableInk,
+  fontFamilyOf,
+  fontStack,
+} from './brand-shared-config';
+import { useLogoPlate, LOGO_PLATE_CLASS, logoPlateStyle } from './useLogoPlate';
 
 // ──────────────────────────────────────────────────────────────────────────────
 // Section sub-components (exported for custom composition)
@@ -1186,9 +1316,12 @@ const ColorUsagePalette: React.FC<{
             {pct !== null && (
               <span
                 className={cn(
-                  'absolute top-3 right-3 tabular-nums text-white/90 drop-shadow',
+                  'absolute top-3 right-3 tabular-nums',
                   big ? 'text-2xl font-semibold' : 'text-xs font-semibold'
                 )}
+                // Ink picked by real WCAG contrast against the swatch: white
+                // "%" on a light color was unreadable.
+                style={{ color: readableInk(color.hex) }}
               >
                 {pct}%
               </span>
@@ -1342,9 +1475,9 @@ export const BrandTypographyView: React.FC<SectionCommonProps> = ({ guideline, c
             <div key={i} className="flex items-baseline justify-between gap-2 text-xs">
               <span
                 className="font-medium text-foreground truncate"
-                style={{ fontFamily: font.family }}
+                style={{ fontFamily: fontStack(fontFamilyOf(font)) }}
               >
-                {font.family}
+                {fontFamilyOf(font)}
               </span>
               <span className="text-2xs text-muted-foreground shrink-0">{font.role}</span>
             </div>
@@ -1374,7 +1507,7 @@ export const BrandTypographyView: React.FC<SectionCommonProps> = ({ guideline, c
             >
               <div
                 className="text-7xl md:text-8xl font-semibold tracking-tighter w-40 text-center shrink-0"
-                style={{ fontFamily: font.family }}
+                style={{ fontFamily: fontStack(fontFamilyOf(font)) }}
               >
                 Aa
               </div>
@@ -1383,11 +1516,13 @@ export const BrandTypographyView: React.FC<SectionCommonProps> = ({ guideline, c
                   <span className="px-3 py-1 rounded-full text-xs font-medium border bg-[var(--brand-text)]/5 text-[var(--brand-text)] border-[var(--brand-text)]/10">
                     {font.role}
                   </span>
-                  <span className="text-sm text-[var(--brand-text)]/60">{font.family}</span>
+                  <span className="text-sm text-[var(--brand-text)]/60">
+                    {fontFamilyOf(font)}
+                  </span>
                 </div>
                 <p
-                  className="text-4xl md:text-5xl tracking-tight leading-none"
-                  style={{ fontFamily: font.family }}
+                  className="text-4xl md:text-5xl tracking-tight leading-tight"
+                  style={{ fontFamily: fontStack(fontFamilyOf(font)) }}
                 >
                   {t('brandView.pangram')}
                 </p>
@@ -1418,6 +1553,22 @@ export const BrandTypographyView: React.FC<SectionCommonProps> = ({ guideline, c
         </div>
       </div>
     </motion.section>
+  );
+};
+
+/** Asset card surface whose plate follows the logo's own luminance (see useLogoPlate). */
+const LogoPlateBox: React.FC<{ url: string; children: React.ReactNode }> = ({ url, children }) => {
+  const plate = useLogoPlate(url);
+  return (
+    <div
+      className={cn(
+        'relative aspect-[4/3] rounded-3xl p-8 flex items-center justify-center overflow-hidden border transition-[border-color] duration-300 group-hover:border-[var(--brand-text)]/30',
+        LOGO_PLATE_CLASS[plate]
+      )}
+      style={logoPlateStyle(plate)}
+    >
+      {children}
+    </div>
   );
 };
 
@@ -1583,7 +1734,7 @@ export const BrandLogosView: React.FC<BrandLogosViewProps> = ({
                   onAssetDragStart?.(e as unknown as React.DragEvent, logo.url, 'logo')
                 }
               >
-                <div className="relative aspect-[4/3] rounded-3xl p-8 flex items-center justify-center overflow-hidden transition-colors duration-300 border bg-[var(--brand-surface)]/20 border-[var(--brand-text)]/5 group-hover:bg-[var(--brand-surface)]/40 group-hover:border-[var(--brand-text)]/10">
+                <LogoPlateBox url={logo.url}>
                   <img
                     src={logo.url}
                     alt={logo.label || t('brandView.logo')}
@@ -1628,7 +1779,7 @@ export const BrandLogosView: React.FC<BrandLogosViewProps> = ({
                       </div>
                     )}
                   </div>
-                </div>
+                </LogoPlateBox>
                 <div className="px-2">
                   <p className="text-sm font-medium">{logo.label || t('brandView.untitled')}</p>
                   {logo.variant && (
@@ -1999,6 +2150,7 @@ export const BrandReadOnlyView: React.FC<BrandReadOnlyViewProps> = ({
   renderSectionActions,
   editable,
   onPatch,
+  onAddToSection,
   className,
 }) => {
   if (!guideline) return null;
@@ -2007,6 +2159,9 @@ export const BrandReadOnlyView: React.FC<BrandReadOnlyViewProps> = ({
   const wrapperCls = compact ? 'flex flex-col' : 'flex flex-col gap-16';
 
   const wrap = (id: BrandViewSection, node: React.ReactNode) => {
+    if (editable && onAddToSection && isSectionEmpty(id, guideline)) {
+      return <EmptySectionSlot key={id} section={id} onAdd={() => onAddToSection(id)} />;
+    }
     const actions = renderSectionActions?.(id);
     if (!actions) return node;
     // Named group so the section-hover doesn't trigger every card's `group-hover`

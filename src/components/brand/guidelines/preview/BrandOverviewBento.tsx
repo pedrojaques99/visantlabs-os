@@ -24,13 +24,37 @@ import { Thumb } from '@/components/ui/Thumb';
 import type { BrandGuideline } from '@/lib/figma-types';
 import type { MockTokens } from './mockTokens';
 import { WebsiteHeroMock, InstagramFeedMock } from './BrandMocks';
+import { fontFamilyOf, fontStack } from '@/components/brand/brand-shared-config';
+import { useLogoPlate, LOGO_PLATE_CLASS, logoPlateStyle } from '@/components/brand/useLogoPlate';
 
 interface BrandOverviewBentoProps {
   guideline: BrandGuideline;
   tokens: MockTokens;
   /** Jump to a detail tab id (e.g. 'colors', 'strategy', 'logos', 'preview'). */
   onOpenTab: (tabId: string) => void;
+  /**
+   * Whether the Preview tab is reachable for this viewer. When it's hidden from
+   * the nav, the Mockups tile stays a teaser and doesn't link into a tab that
+   * isn't there.
+   */
+  canOpenPreview?: boolean;
 }
+
+/** Primary logo on a plate chosen from the logo's own luminance. */
+const LogoPlateThumb: React.FC<{ url: string; alt: string }> = ({ url, alt }) => {
+  const plate = useLogoPlate(url);
+  return (
+    <div
+      className={cn(
+        'h-full min-h-[140px] rounded-xl border flex items-center justify-center p-6',
+        LOGO_PLATE_CLASS[plate]
+      )}
+      style={logoPlateStyle(plate)}
+    >
+      <Thumb src={url} alt={alt} className="max-h-24 max-w-full object-contain" loading="lazy" />
+    </div>
+  );
+};
 
 const tileMotion = {
   hidden: { opacity: 0, y: 16 },
@@ -78,6 +102,7 @@ export const BrandOverviewBento: React.FC<BrandOverviewBentoProps> = ({
   guideline,
   tokens,
   onOpenTab,
+  canOpenPreview = true,
 }) => {
   const { t } = useTranslation();
   const copyHex = useCallback(
@@ -138,23 +163,18 @@ export const BrandOverviewBento: React.FC<BrandOverviewBentoProps> = ({
           viewLabel={t('brandView.viewAll')}
           className="md:col-span-2"
         >
-          <div className="h-full min-h-[140px] rounded-xl bg-[var(--brand-surface)]/40 border border-[var(--brand-text)]/5 flex items-center justify-center p-6">
-            {tokens.primaryLogo?.url ? (
-              <Thumb
-                src={tokens.primaryLogo.url}
-                alt={tokens.name}
-                className="max-h-24 max-w-full object-contain"
-                loading="lazy"
-              />
-            ) : (
+          {tokens.primaryLogo?.url ? (
+            <LogoPlateThumb url={tokens.primaryLogo.url} alt={tokens.name} />
+          ) : (
+            <div className="h-full min-h-[140px] rounded-xl bg-[var(--brand-surface)]/40 border border-[var(--brand-text)]/5 flex items-center justify-center p-6">
               <span
                 className="text-3xl font-semibold tracking-tight text-[var(--brand-text)]/90 text-center"
                 style={{ fontFamily: tokens.headingFamily }}
               >
                 {tokens.name}
               </span>
-            )}
-          </div>
+            </div>
+          )}
         </Tile>
       )}
 
@@ -212,9 +232,9 @@ export const BrandOverviewBento: React.FC<BrandOverviewBentoProps> = ({
                 <div key={i} className="min-w-0">
                   <p
                     className="text-base font-medium text-[var(--brand-text)]/90 truncate"
-                    style={{ fontFamily: f.family }}
+                    style={{ fontFamily: fontStack(fontFamilyOf(f)) }}
                   >
-                    {f.family}
+                    {fontFamilyOf(f)}
                   </p>
                   <span className="text-xs text-[var(--brand-text)]/60">{f.role}</span>
                 </div>
@@ -227,24 +247,36 @@ export const BrandOverviewBento: React.FC<BrandOverviewBentoProps> = ({
       {/* Mockups — live preview teaser → Preview tab */}
       <Tile
         label={t('brandView.mockups')}
-        onView={() => onOpenTab('preview')}
+        onView={canOpenPreview ? () => onOpenTab('preview') : undefined}
         viewLabel={t('brandView.viewAll')}
         className={mockupsSpan}
       >
-        <button
-          type="button"
-          onClick={() => onOpenTab('preview')}
-          aria-label={t('brandView.mockups')}
-          className="block w-full rounded-xl overflow-hidden border border-[var(--brand-text)]/8 transition-colors hover:border-[var(--brand-text)]/25 focus:outline-none focus:ring-1 focus:ring-[var(--accent)]/40"
-        >
-          {hasAssets ? (
+        {(() => {
+          const mock = hasAssets ? (
             <WebsiteHeroMock tokens={tokens} />
           ) : (
             <div className="max-w-[340px] mx-auto">
               <InstagramFeedMock tokens={tokens} />
             </div>
-          )}
-        </button>
+          );
+          const frame =
+            'block w-full rounded-xl overflow-hidden border border-[var(--brand-text)]/8';
+          return canOpenPreview ? (
+            <button
+              type="button"
+              onClick={() => onOpenTab('preview')}
+              aria-label={t('brandView.mockups')}
+              className={cn(
+                frame,
+                'transition-colors hover:border-[var(--brand-text)]/25 focus:outline-none focus:ring-1 focus:ring-[var(--accent)]/40'
+              )}
+            >
+              {mock}
+            </button>
+          ) : (
+            <div className={frame}>{mock}</div>
+          );
+        })()}
       </Tile>
 
       {/* Assets — media mosaic */}

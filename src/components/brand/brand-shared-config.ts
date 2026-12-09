@@ -30,6 +30,7 @@ import {
 } from '@/lib/ui/icons';
 import type { BrandViewSection } from './BrandReadOnlyView';
 import type { BrandGuideline } from '@/lib/figma-types';
+import { colord } from 'colord';
 import { getBrandLogoUrl, getBrandInitial } from '@/utils/brandLogo';
 
 // ── Icon Map ────────────────────────────────────────────────────────────────
@@ -265,15 +266,48 @@ export interface BrandAvatar {
   fg: string;
 }
 
-/** Relative luminance (WCAG) → readable ink for a solid background. */
-function readableInk(hex: string): string {
-  const h = (hex || '').replace('#', '').padEnd(6, '0').slice(0, 6);
-  const chan = (i: number) => {
-    const c = parseInt(h.slice(i, i + 2), 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+const INK_DARK = '#111111';
+const INK_LIGHT = '#ffffff';
+
+function wcagLuminance(hex: string): number {
+  // colord parses 3-digit hex, rgb() and named colors — the old hand parser
+  // padded '#fff' into '#fff000' (yellow) and picked the wrong ink.
+  const c = colord(hex);
+  const { r, g, b } = (c.isValid() ? c : colord('#888888')).toRgb();
+  const lin = (v: number) => {
+    const x = v / 255;
+    return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
   };
-  const L = 0.2126 * chan(0) + 0.7152 * chan(2) + 0.0722 * chan(4);
-  return L > 0.5 ? '#111111' : '#ffffff';
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+/**
+ * Readable ink for text ON a solid color: whichever of near-black / white has
+ * the HIGHER WCAG contrast ratio. The old `luminance > 0.5` cut put white on
+ * mid-tone primaries (~2.6:1, fails AA) — the real crossover is ≈0.18.
+ */
+export function readableInk(hex: string): string {
+  const L = wcagLuminance(hex);
+  const darkInkContrast = (L + 0.05) / (wcagLuminance(INK_DARK) + 0.05);
+  const lightInkContrast = 1.05 / (L + 0.05);
+  return darkInkContrast >= lightInkContrast ? INK_DARK : INK_LIGHT;
+}
+
+/** Family name from a typography entry — the DB drifts between `family` and `fontFamily`. */
+export function fontFamilyOf(font: unknown): string | undefined {
+  const f = font as { family?: string; fontFamily?: string } | undefined;
+  return f?.family || f?.fontFamily || undefined;
+}
+
+/**
+ * CSS font stack that always ends in a generic family, so an unloaded or
+ * misspelled brand font degrades to a sane face instead of the UA default.
+ */
+export function fontStack(family?: string, generic: 'sans-serif' | 'serif' = 'sans-serif'): string {
+  const f = family?.trim();
+  if (!f) return generic;
+  if (/,/.test(f)) return f; // already a stack
+  return `'${f.replace(/'/g, '')}', ${generic}`;
 }
 
 export function getBrandAvatar(g?: BrandGuideline | null): BrandAvatar {

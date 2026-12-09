@@ -1,8 +1,8 @@
-import React, { useState, useContext, createContext } from 'react';
+import React, { useState } from 'react';
 import { cn } from '@/lib/utils';
 import { GlassPanel } from '@/components/ui/GlassPanel';
 import { Button } from '@/components/ui/button';
-import { Pencil, X, Save, Maximize2, Minus } from '@/lib/ui/icons';
+import { Pencil, X, Save, Maximize2 } from '@/lib/ui/icons';
 import {
   Dialog,
   DialogContent,
@@ -13,8 +13,8 @@ import {
 } from '@/components/ui/dialog';
 
 import { GlitchLoader } from '@/components/ui/GlitchLoader';
-/** Context provided by GuidelineDetail — lets any SectionBlock hide itself without prop drilling */
-export const SectionHideContext = createContext<((id: string) => void) | null>(null);
+// "Hide section" was removed: it couldn't be undone and the public view never
+// honored it. Section visibility is not a feature until both sides respect it.
 
 interface SectionBlockProps {
   id: string;
@@ -50,7 +50,6 @@ export const SectionBlock: React.FC<SectionBlockProps> = ({
   expandedContent,
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
-  const hideSection = useContext(SectionHideContext);
 
   const spanClasses = {
     '1': 'lg:col-span-4',
@@ -105,17 +104,6 @@ export const SectionBlock: React.FC<SectionBlockProps> = ({
               </Button>
             )}
             {actions}
-            {hideSection && (
-              <Button
-                variant="action"
-                size="icon-sm"
-                className="text-neutral-700"
-                aria-label="Hide section"
-                onClick={() => hideSection(id)}
-              >
-                <Minus size={11} />
-              </Button>
-            )}
           </div>
         </div>
 
