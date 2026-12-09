@@ -456,7 +456,7 @@ export const CommunityPage: React.FC = () => {
         {/* Hero Section */}
         <div className="relative mb-16 min-h-[380px] flex items-center overflow-hidden rounded-xl border border-border bg-card">
           {/* 3D Object - Repositioned for better balance */}
-          <div className="absolute right-0 top-0 w-full md:w-1/2 h-full pointer-events-none z-0">
+          <div className="absolute right-0 top-0 w-full md:w-1/2 h-full pointer-events-none z-0 opacity-15 md:opacity-100">
             <Suspense fallback={null}>
               <ClubLogo3D isMobile={isMobile} color={logo3dColor} starColor="#52ddeb" />
             </Suspense>
