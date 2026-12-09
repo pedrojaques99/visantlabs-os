@@ -394,6 +394,18 @@ describe('cheapText router', () => {
     expect((safeFetch.mock.calls[1][1] as any).timeoutMs).toBe(90_000);
   });
 
+  // Naming pede 8000 tokens: com 15s todo provider estourava e a rota caía
+  // inteira com "nenhum provedor disponível" (produção, 2026-12-09).
+  it('waits longer when a long completion is requested', async () => {
+    const { mod, safeFetch } = await load({ GEMINI_API_KEY: 'gm' }, () => ok('{}'));
+    await mod.completeText({ system: 's', user: 'u', maxTokens: 8000 });
+    expect((safeFetch.mock.calls[0][1] as any).timeoutMs).toBe(90_000);
+    await mod.completeText({ system: 's', user: 'u', maxTokens: 4000 });
+    expect((safeFetch.mock.calls[1][1] as any).timeoutMs).toBe(48_000);
+    await mod.completeText({ system: 's', user: 'u', timeoutMs: 5_000, maxTokens: 8000 });
+    expect((safeFetch.mock.calls[2][1] as any).timeoutMs).toBe(5_000);
+  });
+
   // ── Robustez da cascata ────────────────────────────────────────────────────
 
   it('skips a provider whose key resolver throws instead of aborting the chain', async () => {

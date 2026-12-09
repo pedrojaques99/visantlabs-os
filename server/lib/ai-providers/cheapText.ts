@@ -327,8 +327,10 @@ async function callProvider(
     body: JSON.stringify(body),
     // 15s serve pra sugestão curta. Extração multimodal (PDF de marca, 12
     // imagens inline) não cabe nisso — o timeout curto virava "provider caiu"
-    // e derrubava a cascata inteira por impaciência.
-    timeoutMs: opts.timeoutMs ?? (opts.images?.length ? 90_000 : 15_000),
+    // e derrubava a cascata inteira por impaciência. O mesmo vale para saída
+    // longa: o Naming pede 8000 tokens de JSON e todo provider estourava os 15s,
+    // a cascata inteira esgotava e a rota respondia "nenhum provedor disponível".
+    timeoutMs: opts.timeoutMs ?? defaultTimeoutMs(opts),
   } as any);
 
   if (!res.ok) {
@@ -354,6 +356,16 @@ async function callProvider(
     inputTokens: num(u?.prompt_tokens),
     outputTokens: num(u?.completion_tokens),
   };
+}
+
+/**
+ * Tempo de espera padrão por provider. Cresce com o tamanho da resposta pedida
+ * (~12ms por token de saída, teto de 90s): um modelo "quality" gera algo como
+ * 100 tokens/s, então 8000 tokens precisam de bem mais que os 15s de uma sugestão.
+ */
+export function defaultTimeoutMs(opts: { images?: unknown[]; maxTokens?: number }): number {
+  if (opts.images?.length) return 90_000;
+  return Math.min(90_000, Math.max(15_000, (opts.maxTokens ?? 1024) * 12));
 }
 
 function classifyAndCooldown(p: ProviderSpec, err: unknown): void {
