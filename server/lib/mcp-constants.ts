@@ -22,7 +22,12 @@ export type McpScope = (typeof MCP_SCOPES)[number];
  */
 export const IDENTITY_SCOPE = 'identity';
 export const IDENTITY_SCOPE_ALIASES = ['openid', 'profile', 'email'] as const;
-export const OAUTH_SCOPES = [...MCP_SCOPES, IDENTITY_SCOPE] as const;
+/**
+ * Visant Board: o escopo `board` deixa um app (o Atlas) agir nas demandas da pessoa no
+ * Board. Sozinho NÃO abre a MCP nem a API REST do Labs (igual a `identity`).
+ */
+export const BOARD_SCOPE = 'board';
+export const OAUTH_SCOPES = [...MCP_SCOPES, IDENTITY_SCOPE, BOARD_SCOPE] as const;
 
 /**
  * Escopos pedidos no /oauth/authorize (ou device). Sem `scope` nenhum, ou só com nomes
@@ -39,7 +44,10 @@ export function resolveRequestedScopes(raw: string | undefined | null): string[]
   return out.length > 0 ? out : [...MCP_SCOPES];
 }
 
-/** Token que só serve pra identidade: tem escopo, mas nenhum de read/write/generate. */
+/**
+ * Token que não abre a API do Labs: tem escopo, mas nenhum de read/write/generate
+ * (só `identity` e/ou `board`).
+ */
 export function isIdentityOnly(scopes: readonly string[] | string | undefined | null): boolean {
   const list = Array.isArray(scopes)
     ? scopes

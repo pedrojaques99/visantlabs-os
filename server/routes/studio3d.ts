@@ -5,6 +5,7 @@ import { prisma } from '../db/prisma.js';
 import { authenticate, type AuthRequest } from '../middleware/auth.js';
 import { JWT_SECRET } from '../utils/jwtSecret.js';
 import { isIdentityOnly } from '../lib/mcp-constants.js';
+import { isResourceServerAudience } from '../lib/oauth-resource-servers.js';
 import { trace as tracePipeline, parseBase64Image } from '@visant/logo-trace';
 import { recordToolUsage } from '../utils/toolUsageTracking.js';
 
@@ -22,10 +23,17 @@ function optionalAuth(req: AuthRequest, _res: unknown, next: NextFunction) {
         userId?: string;
         sub?: string;
         scope?: string;
+        aud?: string | string[];
       };
       if (decoded.userId) req.userId = decoded.userId;
       // Token só de identidade ("Entrar com Visant") não lê cena privada.
-      else if (decoded.sub && !isIdentityOnly(decoded.scope)) req.userId = decoded.sub;
+      // Nem token de outro servidor de recurso (Board, Atlas).
+      else if (
+        decoded.sub &&
+        !isIdentityOnly(decoded.scope) &&
+        !isResourceServerAudience(decoded.aud)
+      )
+        req.userId = decoded.sub;
     } catch {
       /* ignore invalid tokens — anonymous access still allowed for public scenes */
     }

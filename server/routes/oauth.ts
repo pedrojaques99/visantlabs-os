@@ -12,7 +12,7 @@ import {
   MCP_SCOPES,
   OAUTH_SCOPES,
   MCP_SPEC_VERSION,
-  isIdentityOnly,
+  IDENTITY_SCOPE,
   resolveRequestedScopes,
   MCP_HINTS,
   DEVICE_CODE_GRANT,
@@ -32,6 +32,14 @@ import {
 } from './oauth-pages.js';
 import { firstPartyClient, ensureFirstPartyClient } from '../lib/oauth-first-party.js';
 import { appBrandFor, knownAppFor } from '../lib/app-brands.js';
+import {
+  type ResourceServer,
+  resourceServerFor,
+  isResourceServerAudience,
+  audienceIs,
+  scopesForResource,
+  authenticateResourceServer,
+} from '../lib/oauth-resource-servers.js';
 
 const router = express.Router();
 
@@ -130,10 +138,19 @@ function redirectUriMatches(presented: string, stored: string): boolean {
   return false;
 }
 
+/**
+ * client_id em forma de URL (Client ID Metadata Document): só https e host público por nome.
+ * Sem isso, o servidor buscaria qualquer endereço, inclusive a rede interna (SSRF).
+ */
 function isClientIdUrl(clientId: string): boolean {
   try {
     const u = new URL(clientId);
-    return u.protocol === 'https:' || u.protocol === 'http:';
+    if (u.protocol !== 'https:' || u.username || u.password) return false;
+    const host = u.hostname.toLowerCase();
+    if (!host.includes('.') || host === 'localhost' || host.endsWith('.localhost')) return false;
+    if (/^[\d.]+$/.test(host) || host.startsWith('[')) return false; // IP literal
+    if (/\.(internal|local|lan|home|corp)$/.test(host)) return false;
+    return true;
   } catch {
     return false;
   }
@@ -152,6 +169,7 @@ async function resolveOrRegisterClient(clientId: string) {
   try {
     const res = await fetch(clientId, {
       headers: { Accept: 'application/json' },
+      redirect: 'error', // redirect poderia levar pra rede interna
       signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) return null;
@@ -177,10 +195,10 @@ async function resolveOrRegisterClient(clientId: string) {
       },
     });
 
-    console.log(`[OAuth] Auto-registered client from metadata URL: ${clientId}`);
+    console.log('[OAuth] Auto-registered client from metadata URL: %s', clientId);
     return client;
   } catch (err) {
-    console.error(`[OAuth] Failed to fetch client metadata from ${clientId}:`, err);
+    console.error('[OAuth] Failed to fetch client metadata from %s:', clientId, err);
     return null;
   }
 }
@@ -230,6 +248,50 @@ function issueAccessToken(
   );
 }
 
+/**
+ * aud + escopo do token de acesso que um grant (code / device) emite. `resource` de um
+ * servidor de recurso registrado (Board, Atlas): aud dele e escopo cortado pro que ele
+ * aceita (vazio = null → invalid_scope). Qualquer outro: o de sempre (Labs/MCP).
+ */
+function accessTokenTarget(
+  resource: string | null | undefined,
+  granted: string[]
+): { aud: string; scopes: string[] } | null {
+  const rs = resourceServerFor(resource);
+  if (!rs) return { aud: resource || MCP_RESOURCE, scopes: granted };
+  const scopes = scopesForResource(granted, rs);
+  return scopes.length > 0 ? { aud: rs.resource, scopes } : null;
+}
+
+/**
+ * O refresh guarda o grant do Labs: token de servidor de recurso sai por pedido
+ * (resource=...) e nunca vira o padrão do refresh.
+ */
+function grantResource(resource: string | null | undefined): string {
+  return resource && !resourceServerFor(resource) ? resource : MCP_RESOURCE;
+}
+
+function splitScopes(raw: unknown): string[] {
+  return String(raw || '')
+    .split(/[\s+]+/)
+    .filter(Boolean);
+}
+
+/** Grant vivo (não revogado, não vencido) da pessoa com aquele app. */
+async function hasLiveGrant(userId: string, clientId: string): Promise<boolean> {
+  const grant = await prisma.oAuthRefreshToken.findFirst({
+    where: { userId, clientId, expiresAt: { gt: new Date() } },
+    select: { id: true },
+  });
+  return !!grant;
+}
+
+const TOKEN_EXCHANGE_GRANT = 'urn:ietf:params:oauth:grant-type:token-exchange';
+const ACCESS_TOKEN_TYPE = 'urn:ietf:params:oauth:token-type:access_token';
+/** Troca pro Labs nunca dá write: só ler e gerar (crédito da pessoa). */
+const LABS_EXCHANGE_SCOPES = ['read', 'generate'];
+const EXCHANGED_TOKEN_TTL_SECONDS = 600;
+
 // ── Well-known: OAuth Authorization Server metadata ───────────────────────────
 
 router.get('/.well-known/oauth-authorization-server', (_req, res) => {
@@ -240,11 +302,19 @@ router.get('/.well-known/oauth-authorization-server', (_req, res) => {
     registration_endpoint: `${BASE_URL}/oauth/register`,
     revocation_endpoint: `${BASE_URL}/oauth/revoke`,
     userinfo_endpoint: `${BASE_URL}/oauth/userinfo`,
+    introspection_endpoint: `${BASE_URL}/oauth/introspect`,
+    introspection_endpoint_auth_methods_supported: ['client_secret_basic', 'client_secret_post'],
     code_challenge_methods_supported: ['S256'],
     device_authorization_endpoint: `${BASE_URL}/oauth/device/code`,
-    grant_types_supported: ['authorization_code', 'refresh_token', DEVICE_CODE_GRANT],
+    grant_types_supported: [
+      'authorization_code',
+      'refresh_token',
+      DEVICE_CODE_GRANT,
+      TOKEN_EXCHANGE_GRANT,
+    ],
     response_types_supported: ['code'],
-    token_endpoint_auth_methods_supported: ['none'],
+    // none = apps com PKCE; segredo só pros servidores de recurso (introspecção / troca).
+    token_endpoint_auth_methods_supported: ['none', 'client_secret_basic', 'client_secret_post'],
     scopes_supported: [...OAUTH_SCOPES],
     client_id_metadata_document_supported: true,
     _agent_hint:
@@ -437,8 +507,9 @@ router.get('/oauth/authorize', async (req, res) => {
     };
 
     // App da casa pedindo só identidade: é um login, não uma autorização de agente.
+    // Com `board` (ou qualquer outro) junto, a pessoa vê a lista de permissões.
     const fp = firstPartyClient(client_id);
-    if (fp && isIdentityOnly(resolvedScopes)) {
+    if (fp && resolvedScopes.every((s) => s === IDENTITY_SCOPE)) {
       return res.send(
         buildSignInConsentPage({
           lang,
@@ -569,8 +640,23 @@ router.post('/oauth/authorize', express.urlencoded({ extended: false }), async (
 
 // ── Token endpoint ────────────────────────────────────────────────────────────
 
-router.post('/oauth/token', async (req, res) => {
+// Conta só a troca de token (cliente com segredo); os outros grants seguem sem limite aqui.
+const tokenExchangeLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 600,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: (req) =>
+    (req.body as Record<string, unknown> | undefined)?.grant_type !== TOKEN_EXCHANGE_GRANT,
+  message: { error: 'rate_limited', error_description: 'Too many requests. Try again later.' },
+});
+
+router.post('/oauth/token', tokenExchangeLimiter, async (req, res) => {
   const { grant_type } = req.body as Record<string, string>;
+
+  if (grant_type === TOKEN_EXCHANGE_GRANT) {
+    return handleTokenExchange(req, res);
+  }
 
   if (grant_type === 'authorization_code') {
     return handleAuthCodeExchange(req, res);
@@ -647,11 +733,19 @@ async function handleAuthCodeExchange(req: express.Request, res: express.Respons
         .json({ error: 'invalid_grant', error_description: 'PKCE verification failed' });
     }
 
+    const target = accessTokenTarget(authCode.resource, authCode.scopes);
+    if (!target) {
+      return res.status(400).json({
+        error: 'invalid_scope',
+        error_description: 'None of the granted scopes is accepted by the requested resource.',
+      });
+    }
+
     // Mark code as used
     await prisma.oAuthAuthCode.update({ where: { code }, data: { used: true } });
 
-    const scopes = authCode.scopes.join(' ');
-    const accessToken = issueAccessToken(authCode.userId, client_id, scopes, authCode.resource);
+    const scopes = target.scopes.join(' ');
+    const accessToken = issueAccessToken(authCode.userId, client_id, scopes, target.aud);
 
     // Issue persistent refresh token
     const refreshToken = crypto.randomBytes(32).toString('hex');
@@ -661,7 +755,7 @@ async function handleAuthCodeExchange(req: express.Request, res: express.Respons
         userId: authCode.userId,
         clientId: client_id,
         scopes: authCode.scopes,
-        resource: authCode.resource,
+        resource: grantResource(authCode.resource),
         expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000),
       },
     });
@@ -680,7 +774,7 @@ async function handleAuthCodeExchange(req: express.Request, res: express.Respons
 }
 
 async function handleRefreshToken(req: express.Request, res: express.Response) {
-  const { refresh_token, client_id } = req.body as Record<string, string>;
+  const { refresh_token, client_id, resource, scope } = req.body as Record<string, string>;
 
   if (!refresh_token) {
     return res
@@ -701,6 +795,10 @@ async function handleRefreshToken(req: express.Request, res: express.Response) {
         .status(400)
         .json({ error: 'invalid_grant', error_description: 'client_id mismatch' });
     }
+
+    // resource = servidor de recurso (Board, Atlas): token só pra ele, sem girar o refresh.
+    const rs = resourceServerFor(resource);
+    if (rs) return handleResourceServerToken(res, stored, rs, scope);
 
     // Rotate: delete old, create new
     await prisma.oAuthRefreshToken.delete({ where: { id: stored.id } });
@@ -732,11 +830,177 @@ async function handleRefreshToken(req: express.Request, res: express.Response) {
   }
 }
 
+/**
+ * Token pra um servidor de recurso (RFC 8707): o app troca o refresh dele por um token
+ * de acesso com aud = o servidor (ex.: Board, www.visant.co) e manda pra ele como Bearer.
+ *
+ * - Escopo = concedido ∩ o que o servidor aceita; o `scope` pedido só estreita.
+ *   Nada sobrou (ex.: Board sem `board` no consentimento) → invalid_scope.
+ * - O refresh NÃO gira nem ganha vida nova: continua valendo pro Labs como antes.
+ * - Não devolve refresh_token: o servidor de recurso nunca recebe nada que renove acesso.
+ */
+function handleResourceServerToken(
+  res: express.Response,
+  stored: { userId: string; clientId: string; scopes: string[] },
+  rs: ResourceServer,
+  requestedScope: string | undefined
+) {
+  const available = scopesForResource(stored.scopes, rs);
+  const requested = splitScopes(requestedScope);
+  if (available.length === 0 || requested.some((s) => !available.includes(s))) {
+    return res.status(400).json({
+      error: 'invalid_scope',
+      error_description: `This grant does not cover the requested scope for ${rs.resource}.`,
+    });
+  }
+  const scopes = (
+    requested.length > 0 ? available.filter((s) => requested.includes(s)) : available
+  ).join(' ');
+  const accessToken = issueAccessToken(stored.userId, stored.clientId, scopes, rs.resource);
+  res.setHeader('Cache-Control', 'no-store');
+  return res.json({
+    access_token: accessToken,
+    token_type: 'Bearer',
+    expires_in: 3600,
+    scope: scopes,
+  });
+}
+
+/**
+ * Troca de token (RFC 8693). Um servidor de recurso (Atlas, Board) que recebeu um token
+ * com a audiência DELE troca por um token curto pro Labs (ex.: Atlas → /api/ai/json) ou
+ * pra outro servidor de recurso (ex.: Atlas → Board).
+ *
+ * - Cliente com segredo obrigatório (registro em oauth-resource-servers.ts).
+ * - subject_token válido, com aud = o próprio servidor, e o grant do app ainda vivo.
+ * - Escopo = pedido ∩ do subject ∩ teto do destino (Labs: read/generate; nunca write).
+ * - 10 min, sem refresh_token. client_id = quem trocou (os usos contam pra ele);
+ *   `act` diz quem agiu e `grant_client_id` guarda o app que a pessoa autorizou.
+ */
+async function handleTokenExchange(req: express.Request, res: express.Response) {
+  res.setHeader('Cache-Control', 'no-store');
+  const caller = authenticateResourceServer(req.headers.authorization, req.body);
+  if (!caller) {
+    res.setHeader('WWW-Authenticate', 'Basic realm="Visant Labs"');
+    return res
+      .status(401)
+      .json({ error: 'invalid_client', error_description: 'Client authentication failed' });
+  }
+
+  const { subject_token, subject_token_type, resource, scope } = (req.body || {}) as Record<
+    string,
+    unknown
+  >;
+  if (typeof subject_token !== 'string' || !subject_token) {
+    return res
+      .status(400)
+      .json({ error: 'invalid_request', error_description: 'subject_token is required' });
+  }
+  if (subject_token_type !== ACCESS_TOKEN_TYPE) {
+    return res.status(400).json({
+      error: 'invalid_request',
+      error_description: `subject_token_type must be ${ACCESS_TOKEN_TYPE}`,
+    });
+  }
+
+  // Destino: Labs (sem resource ou o da MCP) ou outro servidor de recurso registrado.
+  let aud: string;
+  let cap: readonly string[];
+  if (resource === undefined || resource === '' || resource === MCP_RESOURCE) {
+    aud = MCP_RESOURCE;
+    cap = LABS_EXCHANGE_SCOPES;
+  } else {
+    const target = resourceServerFor(resource);
+    if (!target || target === caller) {
+      return res
+        .status(400)
+        .json({ error: 'invalid_target', error_description: 'Unknown or disallowed resource' });
+    }
+    aud = target.resource;
+    cap = target.scopes;
+  }
+
+  let subject: {
+    sub?: string;
+    aud?: string | string[];
+    scope?: string;
+    client_id?: string;
+    grant_client_id?: string;
+  };
+  try {
+    subject = jwt.verify(subject_token, JWT_SECRET) as typeof subject;
+  } catch {
+    return res
+      .status(400)
+      .json({ error: 'invalid_grant', error_description: 'Invalid or expired subject_token' });
+  }
+  const grantClientId = subject.grant_client_id || subject.client_id;
+  if (
+    !subject.sub ||
+    !/^[a-f\d]{24}$/i.test(subject.sub) ||
+    !grantClientId ||
+    !audienceIs(subject.aud, caller)
+  ) {
+    return res.status(400).json({
+      error: 'invalid_grant',
+      error_description: 'subject_token was not issued for this client',
+    });
+  }
+
+  try {
+    if (!(await hasLiveGrant(subject.sub, grantClientId))) {
+      return res
+        .status(400)
+        .json({ error: 'invalid_grant', error_description: 'The authorization was revoked' });
+    }
+  } catch (err) {
+    console.error('[OAuth] token exchange grant check error', err);
+    return res.status(500).json({ error: 'server_error' });
+  }
+
+  const requested = splitScopes(scope);
+  const scopes = splitScopes(subject.scope).filter(
+    (s, i, all) =>
+      cap.includes(s) && (requested.length === 0 || requested.includes(s)) && all.indexOf(s) === i
+  );
+  const usable =
+    aud === MCP_RESOURCE
+      ? scopes.some((s) => (MCP_SCOPES as readonly string[]).includes(s))
+      : scopes.length > 0;
+  if (!usable) {
+    return res.status(400).json({
+      error: 'invalid_scope',
+      error_description: 'No usable scope left for the requested resource.',
+    });
+  }
+
+  const accessToken = jwt.sign(
+    {
+      sub: subject.sub,
+      aud,
+      scope: scopes.join(' '),
+      client_id: caller.clientId,
+      grant_client_id: grantClientId,
+      act: { client_id: caller.clientId },
+      jti: crypto.randomUUID(),
+    },
+    JWT_SECRET,
+    { expiresIn: EXCHANGED_TOKEN_TTL_SECONDS }
+  );
+  return res.json({
+    access_token: accessToken,
+    issued_token_type: ACCESS_TOKEN_TYPE,
+    token_type: 'Bearer',
+    expires_in: EXCHANGED_TOKEN_TTL_SECONDS,
+    scope: scopes.join(' '),
+  });
+}
+
 // ── Device Authorization Grant (RFC 8628) ─────────────────────────────────
 
 router.post('/oauth/device/code', async (req, res) => {
   try {
-    const { client_id, scope } = req.body as Record<string, string>;
+    const { client_id, scope, resource } = req.body as Record<string, string>;
 
     if (!client_id) {
       return res
@@ -762,7 +1026,8 @@ router.post('/oauth/device/code', async (req, res) => {
       clientId: client_id,
       clientName: oauthClient.clientName,
       scopes: resolvedScopes,
-      resource: MCP_RESOURCE,
+      // Só Labs ou um servidor de recurso registrado (Atlas, Board); o resto vira Labs.
+      resource: resourceServerFor(resource)?.resource ?? MCP_RESOURCE,
       status: 'pending',
       userId: null,
       expiresAt,
@@ -895,7 +1160,13 @@ router.post('/oauth/device', express.urlencoded({ extended: false }), async (req
 async function handleDeviceCodeExchange(req: express.Request, res: express.Response) {
   const { device_code, client_id } = req.body as Record<string, string>;
 
-  if (!device_code || !client_id) {
+  // Só string: objeto no corpo viraria operador na query do Mongo.
+  if (
+    typeof device_code !== 'string' ||
+    typeof client_id !== 'string' ||
+    !device_code ||
+    !client_id
+  ) {
     return res.status(400).json({
       error: 'invalid_request',
       error_description: 'device_code and client_id are required',
@@ -942,8 +1213,16 @@ async function handleDeviceCodeExchange(req: express.Request, res: express.Respo
     }
 
     // status === 'approved' — issue tokens
-    const scopes = record.scopes.join(' ');
-    const accessToken = issueAccessToken(record.userId, client_id, scopes, record.resource);
+    const target = accessTokenTarget(record.resource, record.scopes);
+    if (!target) {
+      await col.deleteOne({ deviceCode: device_code });
+      return res.status(400).json({
+        error: 'invalid_scope',
+        error_description: 'None of the granted scopes is accepted by the requested resource.',
+      });
+    }
+    const scopes = target.scopes.join(' ');
+    const accessToken = issueAccessToken(record.userId, client_id, scopes, target.aud);
 
     const refreshToken = crypto.randomBytes(32).toString('hex');
     await prisma.oAuthRefreshToken.create({
@@ -952,7 +1231,7 @@ async function handleDeviceCodeExchange(req: express.Request, res: express.Respo
         userId: record.userId,
         clientId: client_id,
         scopes: record.scopes,
-        resource: record.resource,
+        resource: grantResource(record.resource),
         expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000),
       },
     });
@@ -1043,6 +1322,97 @@ router.get('/oauth/userinfo', userinfoLimiter, async (req, res) => {
   }
 });
 
+// ── Introspection (RFC 7662) — o servidor de recurso confere o token que recebeu ──
+//
+// Só servidor de recurso com segredo configurado pode perguntar (registro em
+// oauth-resource-servers.ts), e cada um só enxerga tokens da PRÓPRIA audiência.
+// Sem o segredo no env, ninguém passa (401).
+
+const introspectLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 600,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'rate_limited', error_description: 'Too many requests. Try again later.' },
+});
+
+router.post('/oauth/introspect', introspectLimiter, async (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Pragma', 'no-cache');
+
+  const client = authenticateResourceServer(req.headers.authorization, req.body);
+  if (!client) {
+    res.setHeader('WWW-Authenticate', 'Basic realm="Visant Labs"');
+    return res
+      .status(401)
+      .json({ error: 'invalid_client', error_description: 'Client authentication failed' });
+  }
+
+  const token = (req.body as Record<string, unknown> | undefined)?.token;
+  if (typeof token !== 'string' || !token) {
+    return res
+      .status(400)
+      .json({ error: 'invalid_request', error_description: 'token is required' });
+  }
+
+  const inactive = () => res.json({ active: false });
+
+  let decoded: {
+    sub?: string;
+    aud?: string | string[];
+    scope?: string;
+    client_id?: string;
+    grant_client_id?: string;
+    exp?: number;
+    iat?: number;
+  };
+  try {
+    decoded = jwt.verify(token, JWT_SECRET) as typeof decoded;
+  } catch {
+    return inactive();
+  }
+
+  // Só token de acesso OAuth da audiência deste cliente. Sessão do site, token do Labs etc.: inativo.
+  if (
+    !audienceIs(decoded.aud, client) ||
+    !decoded.client_id ||
+    !decoded.sub ||
+    !/^[a-f\d]{24}$/i.test(decoded.sub)
+  ) {
+    return inactive();
+  }
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: decoded.sub },
+      select: { id: true, email: true, emailVerified: true },
+    });
+    if (!user) return inactive();
+
+    // Token de acesso é JWT sem estado: quem diz se a autorização ainda existe é o grant
+    // (refresh) do app. A pessoa revogou o app (oauth-revoke-app / apps conectados) ou o
+    // grant venceu: inativo, mesmo com o JWT dentro da hora. Não amarra no id do refresh
+    // porque o refresh normal do Labs gira e troca o id.
+    const grantClientId = decoded.grant_client_id || decoded.client_id;
+    if (!(await hasLiveGrant(user.id, grantClientId))) return inactive();
+
+    return res.json({
+      active: true,
+      sub: user.id,
+      client_id: decoded.client_id,
+      scope: decoded.scope || '',
+      aud: client.resource,
+      exp: decoded.exp,
+      iat: decoded.iat,
+      email: user.email,
+      email_verified: !!user.emailVerified,
+    });
+  } catch (err) {
+    console.error('[OAuth] /oauth/introspect error', err);
+    return res.status(500).json({ error: 'server_error' });
+  }
+});
+
 // ── Token Revocation (RFC 7009) ───────────────────────────────────────────
 
 router.post('/oauth/revoke', async (req, res) => {
@@ -1111,7 +1481,15 @@ router.get('/oauth/authorized-apps', async (req, res) => {
     const bearer = req.headers.authorization?.replace(/^Bearer\s+/i, '');
     if (!bearer) return res.status(401).json({ error: 'unauthorized' });
     try {
-      const decoded = jwt.verify(bearer, JWT_SECRET) as { userId?: string; sub?: string };
+      const decoded = jwt.verify(bearer, JWT_SECRET) as {
+        userId?: string;
+        sub?: string;
+        aud?: string | string[];
+      };
+      // Token de servidor de recurso (Board, Atlas) não mexe nos apps conectados da conta.
+      if (isResourceServerAudience(decoded.aud)) {
+        return res.status(401).json({ error: 'invalid_token' });
+      }
       userId = decoded.userId || decoded.sub || null;
     } catch {
       return res.status(401).json({ error: 'invalid_token' });
@@ -1160,7 +1538,15 @@ router.delete('/oauth/authorized-apps/:id', async (req, res) => {
     const bearer = req.headers.authorization?.replace(/^Bearer\s+/i, '');
     if (!bearer) return res.status(401).json({ error: 'unauthorized' });
     try {
-      const decoded = jwt.verify(bearer, JWT_SECRET) as { userId?: string; sub?: string };
+      const decoded = jwt.verify(bearer, JWT_SECRET) as {
+        userId?: string;
+        sub?: string;
+        aud?: string | string[];
+      };
+      // Token de servidor de recurso (Board, Atlas) não mexe nos apps conectados da conta.
+      if (isResourceServerAudience(decoded.aud)) {
+        return res.status(401).json({ error: 'invalid_token' });
+      }
       userId = decoded.userId || decoded.sub || null;
     } catch {
       return res.status(401).json({ error: 'invalid_token' });

@@ -15,6 +15,7 @@ import {
   CopyIcon as Copy,
   EyeIcon as Eye,
   GoogleLogoIcon as GoogleLogo,
+  KanbanIcon as Kanban,
   PencilSimpleIcon as PencilSimple,
   SparkleIcon as Sparkle,
   UserCircleIcon as UserCircle,
@@ -56,6 +57,7 @@ const T = {
     scopeGenerate: 'Gerar imagens, mockups e criativos',
     scopeGenerateNote: 'Usa os créditos da sua conta',
     scopeIdentity: 'Ver seu nome, e-mail e foto',
+    scopeBoard: 'Acessar e operar suas demandas no Visant Board',
     signInWithTitle: (app: string) => `Entrar no ${app} com sua conta Visant`,
     signInWithLead: (app: string) =>
       `O ${app} vai ver só seu nome, e-mail e foto. Não acessa suas marcas nem seus créditos.`,
@@ -121,6 +123,7 @@ const T = {
     scopeGenerate: 'Generate images, mockups and creatives',
     scopeGenerateNote: 'Spends your account credits',
     scopeIdentity: 'See your name, email and photo',
+    scopeBoard: 'Access and operate your requests in Visant Board',
     signInWithTitle: (app: string) => `Sign in to ${app} with your Visant account`,
     signInWithLead: (app: string) =>
       `${app} will only see your name, email and photo. It can't access your brands or credits.`,
@@ -219,6 +222,7 @@ const ICON = {
   copied: icon(Check),
   google: icon(GoogleLogo),
   identity: icon(UserCircle),
+  board: icon(Kanban),
 };
 
 const STYLES = `
@@ -484,6 +488,7 @@ function scopeList(t: (typeof T)[OAuthLang], scopes: string): string {
     set.has('write') && `<li class="scope">${ICON.write}<span>${t.scopeWrite}</span></li>`,
     set.has('generate') &&
       `<li class="scope">${ICON.generate}<span>${t.scopeGenerate}<span class="scope-note">${t.scopeGenerateNote}</span></span></li>`,
+    set.has('board') && `<li class="scope">${ICON.board}<span>${t.scopeBoard}</span></li>`,
   ].filter(Boolean);
   return `<div><p class="list-label">${t.willBeAble}</p><ul class="scopes">${items.join('')}</ul></div>`;
 }

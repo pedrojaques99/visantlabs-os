@@ -4,6 +4,7 @@ import { prisma } from '../db/prisma.js';
 import { JWT_SECRET } from '../utils/jwtSecret.js';
 import { authenticateApiKey } from './apiKeyAuth.js';
 import { MCP_ENDPOINT, isIdentityOnly } from '../lib/mcp-constants.js';
+import { isResourceServerAudience } from '../lib/oauth-resource-servers.js';
 
 const isDev = process.env.NODE_ENV !== 'production';
 
@@ -73,6 +74,19 @@ export const authenticate = async (req: AuthRequest, res: Response, next: NextFu
       scope?: string;
     };
 
+    // Token emitido pra outro servidor de recurso (Board, Atlas…) só vale lá, nunca na API do Labs.
+    if (decoded.sub && isResourceServerAudience(decoded.aud)) {
+      res.setHeader(
+        'WWW-Authenticate',
+        'Bearer realm="Visant Labs", error="invalid_token", error_description="Token audience is another resource server"'
+      );
+      return res.status(401).json({
+        error: 'invalid_token',
+        error_description:
+          'This token was issued for another resource server. It cannot call the Visant Labs API.',
+      });
+    }
+
     // OAuth 2.1 access token path — has `sub` + `aud` (MCP resource)
     const mcpResource = MCP_ENDPOINT;
     const aud = decoded.aud;
@@ -80,7 +94,7 @@ export const authenticate = async (req: AuthRequest, res: Response, next: NextFu
       decoded.sub && (aud === mcpResource || (Array.isArray(aud) && aud.includes(mcpResource)));
 
     if (isOAuthToken && decoded.sub) {
-      // Token de "Entrar com Visant" (só identity) serve pra /oauth/userinfo, não pra API.
+      // Token de "Entrar com Visant" (só identity e/ou board) serve pra /oauth/userinfo, não pra API.
       if (isIdentityOnly(decoded.scope)) {
         res.setHeader(
           'WWW-Authenticate',
@@ -174,6 +188,9 @@ export const optionalAuthenticate = async (
       aud?: string | string[];
       scope?: string;
     };
+
+    // Token de outro servidor de recurso (Board, Atlas…) segue como anônimo aqui.
+    if (decoded.sub && isResourceServerAudience(decoded.aud)) return next();
 
     // OAuth 2.1 access token path — has `sub` + `aud` (MCP resource)
     const aud = decoded.aud;
