@@ -3,7 +3,7 @@
  * coleta todos os .psd e roda o psd-scene-extract --upload um a um, cada
  * PSD num processo filho isolado (memória zerada por arquivo).
  *
- * Uso (com env carregado — Drive + Spaces + Mongo):
+ * Uso (com env carregado — Drive + R2 + Mongo):
  *   npx tsx server/scripts/psd-scene-batch.ts [--root <folderId>] [--skip-existing] [--limit N]
  *
  * --skip-existing pula PSDs que já têm registro em psd_scenes (Mongo).
