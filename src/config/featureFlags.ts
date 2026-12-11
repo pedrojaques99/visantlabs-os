@@ -22,6 +22,9 @@ export const FEATURE_BRAND_BILLING = readFlag(import.meta.env.VITE_FEATURE_BRAND
 /** Gate do onboarding brand-first (Fase 3): wizard v2, checklist v2 e banner de marca demo. */
 export const FEATURE_ONBOARDING_V2 = readFlag(import.meta.env.VITE_FEATURE_ONBOARDING_V2);
 
+/** Gate do Playground (rotas /playground*). Desligado em prod desde 2026-12; espelha FEATURE_PLAYGROUND no backend. */
+export const FEATURE_PLAYGROUND = readFlag(import.meta.env.VITE_FEATURE_PLAYGROUND);
+
 /** Gate do cockpit de marca: rota /cockpit + entrada no launcher TUI. */
 export const FEATURE_COCKPIT = readFlag(import.meta.env.VITE_FEATURE_COCKPIT);
 

@@ -9084,13 +9084,17 @@
     "unitCount": "{count} credits",
     "prevPackage": "Previous pack",
     "nextPackage": "Next pack",
-    "yieldTitle": "What it buys per model",
-    "yieldModel": "Model and resolution",
-    "yieldImages": "Images",
+    "yieldTitle": "What it buys",
     "videoCount": "{count} videos",
     "openSource": "Open source",
     "community": "Community",
-    "tabsLabel": "Credit sections"
+    "tabsLabel": "Credit sections",
+    "imageCount": "{count} images",
+    "badge": {
+      "latest": "New",
+      "popular": "Popular",
+      "fast": "Fast"
+    }
   },
   "byok": {
     "activeCharges": "BYOK active: charges go to your Google account"

@@ -1,7 +1,16 @@
 import type { GeminiModel, Resolution, SeedreamModel, ImageProvider } from '../types/types';
-import { GEMINI_MODELS, MODEL_CONFIG, AVAILABLE_IMAGE_MODELS } from '../constants/geminiModels';
-import { isSeedreamModel } from '../constants/seedreamModels';
-import { isOpenAIImageModel } from '../constants/openaiModels';
+import { GEMINI_MODELS, MODEL_CONFIG } from '../constants/geminiModels';
+import {
+  isSeedreamModel,
+  SEEDREAM_MODELS,
+  SEEDREAM_MODEL_CONFIG,
+} from '../constants/seedreamModels';
+import {
+  isOpenAIImageModel,
+  OPENAI_IMAGE_MODELS,
+  OPENAI_IMAGE_MODEL_CONFIG,
+} from '../constants/openaiModels';
+import { VIDEO_MODEL_CONFIG, VIDEO_MODEL_IDS } from '../constants/videoModels';
 import { isImagenModel } from '../constants/imagenModels';
 import { resolveModelAlias } from '../constants/modelAliases';
 import { isIdeogramModel } from '../constants/ideogramModels';
@@ -38,7 +47,7 @@ export function getCreditsRequired(
       case '1K':
         return 2;
       case '2K':
-        return 3;
+        return 4; // 2K sai como quality=high (US$ 0,211); 3 dava prejuízo
       case '4K':
         return 4;
       default:
@@ -137,36 +146,60 @@ export function getCreditsRequired(
   return 1;
 }
 
+/** Um modelo na vitrine "quanto rende" do modal de créditos. */
+export interface CreditYieldItem {
+  id: string;
+  label: string;
+  /** Resolução padrão do modelo (a que o seletor usa ao escolhê-lo). */
+  resolution?: Resolution;
+  cost: number;
+  kind: 'image' | 'video';
+  badge?: string;
+  providerDomain?: string;
+}
+
 /**
- * Generate credit yield table rows from single source of truth.
- * Used by CreditPackagesModal to show "images per model/resolution".
+ * Vitrine do modal: só os modelos de selo `latest`/`popular` (a mesma régua do ModelSelector),
+ * um por família, na resolução padrão. Label, selo, logo e custo vêm das configs e da conta
+ * acima; nada de número fixo aqui (o "Veo 3 = 15" fixo no modal já tinha ficado velho).
  */
-const IMAGE_RESOLUTIONS: Record<string, Resolution[]> = {
-  [GEMINI_MODELS.IMAGE_PRO]: ['1K', '2K', '4K'],
-  [GEMINI_MODELS.IMAGE_NB2]: ['512px', '1K', '2K', '4K'],
-};
+export function getFeaturedCreditYields(): CreditYieldItem[] {
+  const nb2 = MODEL_CONFIG[GEMINI_MODELS.IMAGE_NB2];
+  const pro = MODEL_CONFIG[GEMINI_MODELS.IMAGE_PRO];
+  const gpt = OPENAI_IMAGE_MODEL_CONFIG[OPENAI_IMAGE_MODELS.GPT_IMAGE_2];
+  const sd = SEEDREAM_MODEL_CONFIG[SEEDREAM_MODELS.SD_5_LITE];
+  const veo = VIDEO_MODEL_CONFIG[VIDEO_MODEL_IDS.VEO_3_1_FAST];
 
-export function getCreditYieldRows(): { label: string; cost: number }[] {
-  const rows: { label: string; cost: number }[] = [];
+  const image = (
+    id: string,
+    cfg: { label: string; badge?: string; providerDomain?: string; defaultResolution?: Resolution }
+  ): CreditYieldItem => ({
+    id,
+    label: cfg.label,
+    resolution: cfg.defaultResolution,
+    cost: getCreditsRequired(id, cfg.defaultResolution),
+    kind: 'image',
+    badge: cfg.badge,
+    providerDomain: cfg.providerDomain,
+  });
 
-  for (const modelId of AVAILABLE_IMAGE_MODELS) {
-    const config = MODEL_CONFIG[modelId];
-    if (!config) continue;
-
-    const resolutions = IMAGE_RESOLUTIONS[modelId];
-    if (!resolutions) {
-      rows.push({ label: config.label, cost: getCreditsRequired(modelId, undefined, 'gemini') });
-    } else {
-      for (const res of resolutions) {
-        rows.push({
-          label: `${config.label} ${res}`,
-          cost: getCreditsRequired(modelId, res, 'gemini'),
-        });
-      }
-    }
+  const items: CreditYieldItem[] = [
+    image(GEMINI_MODELS.IMAGE_NB2, nb2),
+    image(GEMINI_MODELS.IMAGE_PRO, pro),
+    image(OPENAI_IMAGE_MODELS.GPT_IMAGE_2, gpt),
+    image(SEEDREAM_MODELS.SD_5_LITE, sd),
+  ];
+  if (veo) {
+    items.push({
+      id: VIDEO_MODEL_IDS.VEO_3_1_FAST,
+      label: veo.label,
+      cost: getVideoCreditsRequired(VIDEO_MODEL_IDS.VEO_3_1_FAST),
+      kind: 'video',
+      badge: veo.badge,
+      providerDomain: veo.providerDomain,
+    });
   }
-
-  return rows;
+  return items.filter((i) => i.cost > 0);
 }
 
 /**

@@ -11,8 +11,6 @@ import {
   Info,
   FileText,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   ArrowRight,
 } from '@/lib/ui/icons';
 import { SegmentedControl } from '@/components/ui/SegmentedControl';
@@ -27,7 +25,7 @@ import {
   getCreditPackageLink,
   getCreditPackagePrice,
 } from '@/utils/creditPackages';
-import { getCreditYieldRows } from '@/utils/creditCalculator';
+import { getFeaturedCreditYields } from '@/utils/creditCalculator';
 import { trackEvent } from '@/utils/analytics';
 import { useTranslation } from '@/hooks/useTranslation';
 import type { SubscriptionStatus } from '../services/subscriptionService';
@@ -117,47 +115,66 @@ const formatDate = (dateString: string | null): string => {
   }
 };
 
-/** Tabela "quanto rende": era duplicada nas abas Créditos e Carteira. */
+const LOGO_DEV_TOKEN = import.meta.env.VITE_LOGO_DEV_TOKEN || '';
+
+/**
+ * "Quanto rende": só os modelos principais (um por provedor + um de vídeo), com logo e selo.
+ * Lista, custo e selo vêm de `getFeaturedCreditYields` (mesma conta que o servidor cobra).
+ */
 const CreditYieldTable: React.FC<{ credits: number }> = ({ credits }) => {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const items = getFeaturedCreditYields();
+  // Chaves estáticas (o i18n:check --strict não resolve chave montada em runtime).
+  const badgeLabel: Record<string, string> = {
+    latest: t('creditsModal.badge.latest'),
+    popular: t('creditsModal.badge.popular'),
+    fast: t('creditsModal.badge.fast'),
+  };
   return (
-    <div className="border border-border rounded-xl overflow-hidden">
-      <button
-        onClick={() => setOpen(!open)}
-        className="w-full flex items-center justify-between px-4 py-3 text-xs text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-        aria-expanded={open}
-      >
-        <span className="flex items-center gap-2">
-          <Pickaxe size={11} className="text-muted-foreground" />
-          {t('creditsModal.yieldTitle')}
-        </span>
-        {open ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-      </button>
-
-      {open && (
-        <div className="px-4 pb-4 pt-1 bg-muted/40 space-y-1.5 animate-in fade-in slide-in-from-top-1 duration-200">
-          <div className="flex justify-between text-xs font-medium text-muted-foreground border-b border-border pb-2 mb-2">
-            <span>{t('creditsModal.yieldModel')}</span>
-            <span>{t('creditsModal.yieldImages')}</span>
-          </div>
-          {getCreditYieldRows().map((item, idx) => (
-            <div key={idx} className="flex justify-between text-xs items-center">
-              <span className="text-muted-foreground">{item.label}</span>
-              <span className="text-foreground font-medium tabular-nums">
-                {Math.floor(credits / item.cost)}
+    <section className="rounded-xl border border-border p-4 space-y-3">
+      <MicroTitle as="h3">{t('creditsModal.yieldTitle')}</MicroTitle>
+      <ul className="space-y-2.5">
+        {items.map((item) => {
+          const count = Math.floor(credits / item.cost);
+          return (
+            <li key={item.id} className="flex items-center gap-3">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-muted">
+                {item.providerDomain && (
+                  <img
+                    src={`https://img.logo.dev/${item.providerDomain}?size=64${
+                      LOGO_DEV_TOKEN ? `&token=${LOGO_DEV_TOKEN}` : ''
+                    }`}
+                    alt=""
+                    loading="lazy"
+                    className="h-4 w-4"
+                    onError={(e) => (e.currentTarget.style.display = 'none')}
+                  />
+                )}
               </span>
-            </div>
-          ))}
-          <div className="flex justify-between text-xs items-center pt-2 border-t border-border mt-1">
-            <span className="text-muted-foreground">Veo 3</span>
-            <span className="text-foreground font-medium tabular-nums">
-              {t('creditsModal.videoCount', { count: Math.floor(credits / 15) })}
-            </span>
-          </div>
-        </div>
-      )}
-    </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5">
+                  <span className="truncate text-sm text-foreground">{item.label}</span>
+                  {item.badge && badgeLabel[item.badge] && (
+                    <Badge variant="neutral" className="px-1.5 py-0">
+                      {badgeLabel[item.badge]}
+                    </Badge>
+                  )}
+                </div>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {item.resolution ? `${item.resolution} · ` : ''}
+                  {t('creditsModal.unitCount', { count: item.cost })}
+                </span>
+              </div>
+              <span className="shrink-0 text-sm font-medium text-foreground tabular-nums">
+                {item.kind === 'video'
+                  ? t('creditsModal.videoCount', { count })
+                  : t('creditsModal.imageCount', { count })}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 };
 
@@ -272,12 +289,13 @@ export const CreditPackagesModal: React.FC<CreditPackagesModalProps> = ({
   };
 
   // Links estáticos do AbacatePay para cada pacote de créditos
-  const ABACATEPAY_LINKS: Record<number, string> = {
-    20: 'https://www.abacatepay.com/pay/bill_TNSpGheWqrAxn3SDB4fFrtr5',
-    50: 'https://www.abacatepay.com/pay/bill_6C3nzx6rNp4YkBkpbuS44qBf',
-    100: 'https://www.abacatepay.com/pay/bill_RS6ytpErrsHZC42fdBtqXQ51',
-    500: 'https://www.abacatepay.com/pay/bill_GSXJBRdEmgb1Mep4X5AtTFAn',
-  };
+  // PIX: link vem do `abacateBillId` do pacote (antes era um mapa à parte, com um pacote de 50 que nem existe).
+  const ABACATEPAY_LINKS: Record<number, string> = Object.fromEntries(
+    CREDIT_PACKAGES.filter((p) => p.abacateBillId).map((p) => [
+      p.credits,
+      `https://www.abacatepay.com/pay/${p.abacateBillId}`,
+    ])
+  );
 
   const handleBuyWithPix = () => {
     if (!currentPackage) return;

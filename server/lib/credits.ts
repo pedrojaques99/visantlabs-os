@@ -205,15 +205,19 @@ export async function refundCredits(
       throw new Error('User not found for refund');
     }
 
+    // Devolve EXATAMENTE N, desfazendo a cobrança na ordem inversa: a dedução tira do comprado
+    // e depois do mensal, então o estorno repõe o mensal primeiro e o resto no comprado.
+    // Antes somava N no comprado E abatia N do mensal: todo estorno sem fonte pagava em dobro.
     const currentCreditsUsed = user.creditsUsed || 0;
     const creditsToReduceFromUsed = Math.min(creditsToRefund, currentCreditsUsed);
+    const toEarned = creditsToRefund - creditsToReduceFromUsed;
 
-    const updateFields: any = {
-      totalCreditsEarned: creditsToRefund,
-    };
+    const updateFields: any = {};
+    if (toEarned > 0) updateFields.totalCreditsEarned = toEarned;
     if (creditsToReduceFromUsed > 0) {
       updateFields.creditsUsed = -creditsToReduceFromUsed;
     }
+    if (Object.keys(updateFields).length === 0) return;
 
     await db.collection('users').updateOne({ _id: new ObjectId(userId) }, { $inc: updateFields });
 

@@ -387,7 +387,12 @@ export function createApp() {
     ['/visant-templates', visantTemplatesRoutes],
     ['/workflows', workflowRoutes],
     ['/node-builder', nodeBuilderRoutes],
-    ['/playground', playgroundRoutes],
+    // Playground desligado (2026-12): tela fraca e o estorno dele gerava crédito do nada
+    // (docs/PAYMENTS-AUDIT-2026-12.md). Sem a rota, as tools MCP playground-* também param,
+    // porque fazem proxy pra cá. Religar: FEATURE_PLAYGROUND=true.
+    ...(flagEnabled('FEATURE_PLAYGROUND')
+      ? [['/playground', playgroundRoutes] as [string, typeof playgroundRoutes]]
+      : []),
     ['/ai', aiRoutes],
     ['/figma', figmaRoutes],
     ['/plugin', pluginRoutes],

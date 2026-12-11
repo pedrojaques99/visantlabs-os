@@ -9084,13 +9084,17 @@
     "unitCount": "{count} créditos",
     "prevPackage": "Pacote anterior",
     "nextPackage": "Próximo pacote",
-    "yieldTitle": "Quanto rende por modelo",
-    "yieldModel": "Modelo e resolução",
-    "yieldImages": "Imagens",
+    "yieldTitle": "Quanto rende",
     "videoCount": "{count} vídeos",
     "openSource": "Código aberto",
     "community": "Comunidade",
-    "tabsLabel": "Seções de créditos"
+    "tabsLabel": "Seções de créditos",
+    "imageCount": "{count} imagens",
+    "badge": {
+      "latest": "Novo",
+      "popular": "Popular",
+      "fast": "Rápido"
+    }
   },
   "byok": {
     "activeCharges": "BYOK ativo: a cobrança vai pra sua conta Google"
