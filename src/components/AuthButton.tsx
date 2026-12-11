@@ -1,3 +1,4 @@
+import { tierLabel } from '@/utils/tierLabel';
 import React, { useState, useEffect } from 'react';
 import { authService, type User } from '../services/authService';
 import { subscriptionService, type SubscriptionStatus } from '../services/subscriptionService';
@@ -165,12 +166,7 @@ export const AuthButton: React.FC<AuthButtonProps> = ({
   const tier = currentStatus?.subscriptionTier;
   // Tier vem do banco (plano do Stripe/Club): só "free" é Free. Antes vision/club/fundador/
   // agency caíam em "Free" no menu de quem paga. `premium` é o nome legado do Vision.
-  const tierLabel =
-    !tier || tier === 'free'
-      ? 'Free'
-      : tier === 'premium'
-        ? 'Vision'
-        : tier.charAt(0).toUpperCase() + tier.slice(1);
+  const planLabel = tierLabel(tier);
   // Saldo zerado também acende o aviso (antes o 0 ficava fora).
   const isLowCredits = availableCredits < 5;
 
@@ -253,7 +249,7 @@ export const AuthButton: React.FC<AuthButtonProps> = ({
                     <UserIcon size={14} />
                     {t('common.profile')}
                   </span>
-                  <span className="text-2xs text-muted-foreground">{tierLabel}</span>
+                  <span className="text-2xs text-muted-foreground">{planLabel}</span>
                 </Button>
                 <Button
                   variant="ghost"
