@@ -1,4 +1,5 @@
 import express from 'express';
+import { isTrustedServerIp } from '../lib/trustedServerIps.js';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { rateLimit } from 'express-rate-limit';
@@ -976,6 +977,8 @@ const userinfoLimiter = rateLimit({
   max: 300,
   standardHeaders: true,
   legacyHeaders: false,
+  // Servidor parceiro (Builder World) faz o userinfo de TODO login a partir de um IP só.
+  skip: (req) => isTrustedServerIp(req),
   message: { error: 'rate_limited', error_description: 'Too many requests. Try again later.' },
 });
 
