@@ -47,6 +47,7 @@ permissões de agente.
 | -------------------------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `visant-board`                         | Visant Board  | `https://www.visant.co` e `https://visant.co` + `localhost`, cada um com `/api/auth/callback/visant` (login) e `/api/visant/link/callback` (vincular) |
 | `visant-atlas`                         | Visant Atlas  | `https://atlas.visantlabs.com/api/auth/callback/visant`, `http://localhost/api/auth/callback/visant`                                                  |
+| `visant-cli`                           | Visant CLI    | `http://localhost` (porta aleatória); pede `read write generate`, então vê a tela de permissões                                                       |
 | `a33aec17-14f9-472a-8ec9-5393b7290272` | Builder World | `https://builder-world-livid.vercel.app/api/auth/visant/volta`, `http://localhost/api/auth/visant/volta`                                              |
 
 `localhost` vale em qualquer porta. Endereço novo = editar a lista e subir o servidor
@@ -54,6 +55,20 @@ permissões de agente.
 
 App de fora usa o cadastro aberto (`POST /oauth/register`) e vê a tela de
 consentimento normal, com a linha "Ver seu nome, e-mail e foto".
+
+### A cara de cada tela
+
+Cada cliente da casa aponta pra uma marca em `server/lib/app-brands.ts` (nome, frase,
+cor, selo, capa). Os popups do plugin, Club e CLI também, pela origem `?source=`.
+O nível vem do registro, nunca do que o cliente manda:
+
+- `visant`: marca do app com "by Visant" ao lado do nome (Atlas, Board, Club, Copilot, CLI).
+- `partner`: marca do parceiro e a linha "Entrar com Visant" (Builder World).
+- sem entrada: tela neutra da Visant, nome do app só em texto e o aviso "App externo,
+  não verificado pela Visant". Logo mandado pelo cliente nunca aparece.
+
+App novo = uma entrada em `APP_BRANDS` + `brand` no cliente. A cor só vale se o texto
+do botão passar AA; senão fica o botão padrão.
 
 ## Passo a passo
 

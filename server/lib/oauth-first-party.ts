@@ -9,18 +9,22 @@
  * localhost vale em qualquer porta (ver redirectUriMatches em routes/oauth.ts).
  */
 import { prisma } from '../db/prisma.js';
+import type { AppBrandKey } from './app-brands.js';
 
 export interface FirstPartyClient {
   clientId: string;
   name: string;
   redirectUris: string[];
   firstParty: true;
+  /** Marca que a tela de login mostra (APP_BRANDS em app-brands.ts). */
+  brand: AppBrandKey;
 }
 
 export const FIRST_PARTY_CLIENTS: readonly FirstPartyClient[] = [
   {
     clientId: 'visant-board',
     name: 'Visant Board',
+    brand: 'board',
     // Login (NextAuth) e "Vincular com Visant" (Configurações). Board local roda na 7777.
     redirectUris: [
       'https://www.visant.co/api/auth/callback/visant',
@@ -35,6 +39,7 @@ export const FIRST_PARTY_CLIENTS: readonly FirstPartyClient[] = [
   {
     clientId: 'visant-atlas',
     name: 'Visant Atlas',
+    brand: 'atlas',
     redirectUris: [
       'https://atlas.visantlabs.com/api/auth/callback/visant',
       'http://localhost/api/auth/callback/visant',
@@ -42,9 +47,19 @@ export const FIRST_PARTY_CLIENTS: readonly FirstPartyClient[] = [
     firstParty: true,
   },
   {
+    // CLI `visantlabs` (cli/src/lib/oauth.ts). Volta num localhost de porta aleatória.
+    // Pede read/write/generate: passa pela tela de permissões, com a marca da CLI.
+    clientId: 'visant-cli',
+    name: 'Visant CLI',
+    brand: 'cli',
+    redirectUris: ['http://localhost'],
+    firstParty: true,
+  },
+  {
     // client_id que o Builder World já usa em produção: NÃO trocar.
     clientId: 'a33aec17-14f9-472a-8ec9-5393b7290272',
     name: 'Builder World',
+    brand: 'builder-world',
     redirectUris: [
       'https://builder-world-livid.vercel.app/api/auth/visant/volta',
       'http://localhost/api/auth/visant/volta',
