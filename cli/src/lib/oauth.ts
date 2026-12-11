@@ -36,20 +36,9 @@ async function oauthPost(path: string, body: Record<string, unknown>): Promise<a
 }
 
 export async function browserOAuthFlow(): Promise<string> {
-  // 1. Dynamic client registration (public client, no secret)
-  let clientId = 'visant-cli';
-  try {
-    const reg = await oauthPost('/oauth/register', {
-      client_name: 'Visant CLI',
-      redirect_uris: ['http://localhost'],
-      grant_types: ['authorization_code'],
-      token_endpoint_auth_method: 'none',
-    });
-    if (!reg.client_id) throw new Error('no client_id');
-    clientId = reg.client_id;
-  } catch {
-    throw new Error('OAuth client registration failed — use visant login --email instead');
-  }
+  // 1. Cliente fixo da casa (server/lib/oauth-first-party.ts): a tela de login
+  //    mostra a marca da CLI. Sem cadastro aberto, que aparece como "app externo".
+  const clientId = 'visant-cli';
 
   const { verifier, challenge } = pkce();
   const state = randomBytes(16).toString('hex');

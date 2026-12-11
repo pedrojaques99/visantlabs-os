@@ -22,6 +22,7 @@ import {
   XIcon as X,
 } from '@phosphor-icons/react/ssr';
 import { FRONTEND_BASE_URL } from '../lib/mcp-constants.js';
+import { accentTokens, type AppBrand } from '../lib/app-brands.js';
 
 // ── Idioma ────────────────────────────────────────────────────────────────────
 
@@ -90,6 +91,11 @@ const T = {
     pageDone: 'Conectado',
     pageDenied: 'Recusado',
     pageError: 'Erro',
+    endorsedBy: 'by',
+    signInWith: 'Entrar com',
+    unverified: 'App externo, não verificado pela Visant.',
+    familyLead: 'Uma conta Visant entra em todos os apps da Visant.',
+    partnerLead: (app: string) => `O ${app} usa sua conta Visant pra você entrar.`,
   },
   en: {
     signInTitle: (app: string) => `Sign in to connect ${app}`,
@@ -149,6 +155,11 @@ const T = {
     pageDone: 'Connected',
     pageDenied: 'Denied',
     pageError: 'Error',
+    endorsedBy: 'by',
+    signInWith: 'Sign in with',
+    unverified: 'External app, not verified by Visant.',
+    familyLead: 'One Visant account signs you into every Visant app.',
+    partnerLead: (app: string) => `${app} uses your Visant account to sign you in.`,
   },
 } as const;
 
@@ -345,13 +356,93 @@ h1 { font-size: 1.25rem; line-height: 1.35; font-weight: 600; letter-spacing: -0
   padding: 0.625rem 0.75rem; border-radius: var(--r-control); background: var(--muted);
   word-break: break-all; user-select: all;
 }
+/* ── Marca do app (app-brands.ts) ── */
+.app { display: flex; align-items: center; gap: 0.75rem; padding-inline: 0.25rem; }
+.app-mark {
+  flex: none; width: 2.75rem; height: 2.75rem; border-radius: var(--r-surface);
+  display: grid; place-items: center; box-shadow: inset 0 0 0 1px oklch(1 0 0 / 8%);
+}
+.app-mark svg { width: 1.75rem; height: auto; display: block; }
+.app-dot { width: 0.625rem; height: 0.625rem; background: currentColor; }
+.app-id { min-width: 0; display: grid; gap: 0.125rem; }
+.app-name { display: flex; align-items: center; gap: 0.5rem; font-size: 1rem; font-weight: 600; letter-spacing: -0.01em; }
+.app-name-mono { font-family: 'Red Hat Mono', ui-monospace, monospace; font-size: 0.8125rem; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; }
+.app-tag { font-size: 0.75rem; color: var(--muted-foreground); }
+.app-by, .authority { display: inline-flex; align-items: center; gap: 0.375rem; font-size: 0.6875rem; font-weight: 500; color: var(--muted-foreground); letter-spacing: 0; text-transform: none; }
+.app-by svg, .authority svg { height: 8px; width: auto; display: block; color: var(--foreground); }
+.authority { padding-inline: 0.25rem; }
+.cover { margin: -1.75rem -1.5rem 0; height: 6.5rem; border-radius: var(--r-surface) var(--r-surface) 0 0; overflow: hidden; position: relative; background: var(--app-surface, var(--muted)); }
+.cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cover::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to bottom, transparent 40%, var(--card)); }
+.note { font-size: 0.75rem; color: var(--warning); margin-top: 0.375rem; }
+.branded .btn-primary { background: var(--app-accent); color: var(--app-on); border-color: transparent; font-weight: 600; }
+.branded .btn-primary:hover { background: oklch(from var(--app-accent) calc(l - 0.06) c h); border-color: transparent; }
+.branded { --focus: 0 0 0 2px var(--background), 0 0 0 4px var(--app-ring-light, var(--foreground)); }
+@media (prefers-color-scheme: dark) {
+  .branded { --focus: 0 0 0 2px var(--background), 0 0 0 4px var(--app-ring-dark, var(--foreground)); }
+}
 .code-pill {
   justify-self: start; font-family: 'Red Hat Mono', ui-monospace, monospace; font-size: 1.125rem;
   letter-spacing: 0.15em; padding: 0.375rem 0.75rem; border-radius: var(--r-control); background: var(--muted);
 }
 `;
 
-function page(p: { lang: OAuthLang; title: string; body: string; script?: string }): string {
+/**
+ * Cabeçalho da marca do app (um componente, três níveis; o nível vem do registro,
+ * nunca do cliente):
+ * - visant: marca do app + "by Visant" ao lado do nome.
+ * - partner: marca do parceiro + linha "Entrar com Visant" (a Visant não faz o app).
+ * - sem marca: logotipo da Visant, como sempre.
+ */
+function brandHeader(brand: AppBrand | null | undefined, lang: OAuthLang): string {
+  if (!brand) return `<div class="mark" role="img" aria-label="Visant">${LOGOTIPO}</div>`;
+  const t = T[lang];
+  const mark = brand.logoSvg ?? '<span class="app-dot"></span>';
+  const by =
+    brand.tier === 'visant'
+      ? ` <span class="app-by">${t.endorsedBy} <span role="img" aria-label="Visant">${LOGOTIPO}</span></span>`
+      : '';
+  const nameCls = brand.wordmark === 'mono-caps' ? 'app-name app-name-mono' : 'app-name';
+  const header = `<header class="app">
+      <span class="app-mark" style="color:${esc(brand.accent)};background:${esc(brand.surface)}">${mark}</span>
+      <div class="app-id">
+        <p class="${nameCls}"><span>${esc(brand.name)}</span>${by}</p>
+        <p class="app-tag">${esc(brand.tagline[lang])}</p>
+      </div>
+    </header>`;
+  const authority =
+    brand.tier === 'partner'
+      ? `\n    <p class="authority">${t.signInWith} <span role="img" aria-label="Visant">${LOGOTIPO}</span></p>`
+      : '';
+  return header + authority;
+}
+
+/** Faixa de capa no topo do cartão, só com imagem do próprio app (registro). */
+const coverBand = (brand: AppBrand | null | undefined) =>
+  brand?.coverUrl
+    ? `<div class="cover"><img src="${esc(brand.coverUrl)}"${brand.coverFocus ? ` style="object-position:${esc(brand.coverFocus)}"` : ''} alt="" loading="eager" decoding="async" referrerpolicy="no-referrer" /></div>`
+    : '';
+
+function brandVars(brand: AppBrand | null | undefined): string {
+  const a = brand && accentTokens(brand.accent);
+  if (!brand || !a) return '';
+  const vars = [
+    `--app-accent:${a.accent}`,
+    `--app-on:${a.on}`,
+    `--app-surface:${brand.surface}`,
+    a.ringLight && `--app-ring-light:${a.ringLight}`,
+    a.ringDark && `--app-ring-dark:${a.ringDark}`,
+  ].filter(Boolean);
+  return ` class="shell branded" style="${esc(vars.join(';'))}"`;
+}
+
+function page(p: {
+  lang: OAuthLang;
+  title: string;
+  body: string;
+  script?: string;
+  brand?: AppBrand | null;
+}): string {
   return `<!DOCTYPE html>
 <html lang="${p.lang === 'pt' ? 'pt-BR' : 'en'}">
 <head>
@@ -366,13 +457,17 @@ function page(p: { lang: OAuthLang; title: string; body: string; script?: string
   <style>${STYLES}</style>
 </head>
 <body>
-  <main class="shell">
-    <div class="mark" role="img" aria-label="Visant">${LOGOTIPO}</div>
+  <main${brandVars(p.brand) || ' class="shell"'}>
+    ${brandHeader(p.brand, p.lang)}
 ${p.body}
   </main>${p.script ? `\n  <script>${p.script}</script>` : ''}
 </body>
 </html>`;
 }
+
+/** App externo (cadastro aberto): o nome é o que ele mesmo disse, sem selo da Visant. */
+const unverifiedNote = (t: (typeof T)[OAuthLang]) =>
+  `\n        <p class="note">${t.unverified}</p>`;
 
 const revokeFoot = (t: (typeof T)[OAuthLang]) =>
   `<p class="foot">${t.revokeHint} <a class="link" href="${FRONTEND_BASE_URL}/settings/connected-apps" target="_blank" rel="noopener">${t.revokeLink}</a>.</p>`;
@@ -494,17 +589,23 @@ export function buildLoginPage(p: {
   authorizeUrl: string;
   /** O Google devolveu erro na tentativa anterior */
   googleFailed?: boolean;
+  /** Marca do app, do registro (app-brands.ts). null = app externo, tela neutra. */
+  brand?: AppBrand | null;
 }): string {
   const t = T[p.lang];
   const { pathname, search } = new URL(p.authorizeUrl);
+  const b = p.brand;
+  const title = b ? t.signInWithTitle(b.name) : t.signInTitle(p.clientName);
+  const lead = !b ? t.signInLead : b.tier === 'partner' ? t.partnerLead(b.name) : t.familyLead;
   return page({
     lang: p.lang,
     title: t.pageSignIn,
+    brand: b,
     body: `
-    <section class="card">
+    <section class="card">${coverBand(b)}
       <div>
-        <h1>${esc(t.signInTitle(p.clientName))}</h1>
-        <p class="lead">${t.signInLead}</p>
+        <h1>${esc(title)}</h1>
+        <p class="lead">${esc(lead)}</p>${b ? '' : unverifiedNote(t)}
       </div>${googleBlock(t)}
       <form class="form" id="signin" novalidate>${credentialFields(t, false)}
         <p class="alert" id="alert" role="alert">${p.googleFailed ? t.googleFailed : ''}</p>
@@ -526,18 +627,24 @@ export function buildConsentPage(p: {
   switchAccountUrl: string;
   scopes: string;
   hidden: Record<string, string>;
+  /** Marca do app, do registro (app-brands.ts). null = app externo, tela neutra. */
+  brand?: AppBrand | null;
 }): string {
   const t = T[p.lang];
   const hidden = Object.entries(p.hidden)
     .filter(([, v]) => v)
     .map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}" />`)
     .join('\n        ');
+  const b = p.brand;
   return page({
     lang: p.lang,
     title: t.pageAuthorize,
+    brand: b,
     body: `
-    <section class="card">
-      <h1>${esc(t.consentTitle(p.clientName))}</h1>
+    <section class="card">${coverBand(b)}
+      <div>
+        <h1>${esc(t.consentTitle(b ? b.name : p.clientName))}</h1>${b ? '' : unverifiedNote(t)}
+      </div>
       ${whoBlock(t, p.accountEmail, p.switchAccountUrl)}
       ${scopeList(t, p.scopes)}
       <p class="dest">${
@@ -567,8 +674,11 @@ export function buildSignInConsentPage(p: {
   accountEmail: string | null;
   switchAccountUrl: string;
   hidden: Record<string, string>;
+  /** Marca do app, do registro (app-brands.ts). */
+  brand?: AppBrand | null;
 }): string {
   const t = T[p.lang];
+  const name = p.brand?.name ?? p.appName;
   const hidden = Object.entries(p.hidden)
     .filter(([, v]) => v)
     .map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}" />`)
@@ -582,11 +692,12 @@ export function buildSignInConsentPage(p: {
   return page({
     lang: p.lang,
     title: t.pageSignIn,
+    brand: p.brand,
     body: `
-    <section class="card">
+    <section class="card">${coverBand(p.brand)}
       <div>
-        <h1>${esc(t.signInWithTitle(p.appName))}</h1>
-        <p class="lead">${esc(t.signInWithLead(p.appName))}</p>
+        <h1>${esc(t.signInWithTitle(name))}</h1>
+        <p class="lead">${esc(t.signInWithLead(name))}</p>
       </div>
       ${whoBlock(t, p.accountEmail, p.switchAccountUrl)}
       ${returnHost ? `<p class="dest">${t.signInWithReturns} <span class="mono">${esc(returnHost)}</span>.</p>` : ''}
@@ -699,10 +810,13 @@ export function buildPopupResultPage(p: {
   title: string;
   lead: string;
   hint: string;
+  /** Marca de quem abriu o popup (app-brands.ts), pela origem `?source=`. */
+  brand?: AppBrand | null;
 }): string {
   return page({
     lang: 'pt',
     title: p.title,
+    brand: p.brand,
     body: `
     <section class="card">
       <div class="status ${p.ok ? 'status-ok' : 'status-warn'}">${p.ok ? ICON.check : ICON.warn}</div>

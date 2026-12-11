@@ -12,6 +12,7 @@
 
 import { buildPopupResultPage } from '../routes/oauth-pages.js';
 import { SUPPORT_EMAIL } from './mcp-constants.js';
+import { appBrandFor } from './app-brands.js';
 
 export type PopupOAuthSource = keyof typeof POPUP_OAUTH_SOURCES;
 
@@ -43,6 +44,7 @@ export function renderPopupSuccessPage(source?: string): string {
     title: 'Login concluído',
     lead: `${backTo} para continuar.`,
     hint: 'Você já pode fechar esta aba.',
+    brand: appBrandFor({ source }),
   });
 }
 
@@ -58,5 +60,6 @@ export function renderPopupErrorPage(source?: string): string {
     title: 'Não deu pra entrar',
     lead,
     hint: `Se insistir, fale com ${SUPPORT_EMAIL}.`,
+    brand: appBrandFor({ source }),
   });
 }

@@ -205,7 +205,8 @@ describe('Entrar com Visant', () => {
       sessionToken: session,
     });
 
-    expect(page.text).toContain('Entrar no Visant Board com sua conta Visant');
+    expect(page.text).toContain('Entrar no Board com sua conta Visant');
+    expect(page.text).toContain('class="app-by"');
     expect(page.text).toContain('Continuar');
     expect(page.text).not.toContain('value="deny"');
     expect(scopes).toBe('identity');
