@@ -49,6 +49,11 @@ export async function ensureCoreIndexes(db: Db): Promise<void> {
     db
       .collection('pending_payments')
       .createIndex({ customerEmail: 1, timestamp: -1 }, { background: true }),
+    // Um pendente por sessão do Stripe (trava contra resgate duplo). Se já houver duplicata
+    // antiga no banco o índice falha sozinho (allSettled) e o upsert do webhook segue valendo.
+    db
+      .collection('pending_payments')
+      .createIndex({ sessionId: 1 }, { unique: true, background: true }),
 
     // Reference library — every read goes through `server/lib/references/engine.ts`,
     // so these mirror the filter shapes that module builds. References share

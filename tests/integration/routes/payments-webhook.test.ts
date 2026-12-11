@@ -204,3 +204,70 @@ describe('POST /api/payments/webhook — pagamento ainda não confirmado', () =>
     expect((await getMongoUser(user.email))?.metadata?.clubFounderNumber).toBe(vaga);
   });
 });
+
+/**
+ * Reembolso/chargeback de pacote de créditos: retira só o que ainda não foi usado, nunca deixa
+ * negativo, e refund + dispute do mesmo pagamento não retiram duas vezes.
+ */
+describe('POST /api/payments/webhook — reembolso de pacote de créditos', () => {
+  const send = async (type: string, body: Record<string, unknown>) => {
+    const { payload, signature } = buildWebhookRequest(type, body);
+    return (await request())
+      .post('/api/payments/webhook')
+      .set('Content-Type', 'application/json')
+      .set('stripe-signature', signature)
+      .send(payload);
+  };
+  const seed = async (email: string, earned: number, pi: string) => {
+    const { connectToMongoDB, getDb } = await import('../../../server/db/mongodb.js');
+    await connectToMongoDB();
+    const db = getDb();
+    const u = await db.collection('users').findOne({ email });
+    await db
+      .collection('users')
+      .updateOne({ _id: u!._id }, { $set: { totalCreditsEarned: earned } });
+    await db.collection('transactions').insertOne({
+      userId: u!._id,
+      type: 'purchase',
+      credits: 100,
+      stripePaymentIntentId: pi,
+      createdAt: new Date(),
+    });
+  };
+
+  it('retira os 100 comprados quando ainda estão no saldo', async () => {
+    const { user } = await createUser({ subscriptionTier: 'free' });
+    await seed(user.email, 130, 'pi_refund_full');
+    await send('charge.refunded', {
+      id: 'ch_1',
+      object: 'charge',
+      refunded: true,
+      payment_intent: 'pi_refund_full',
+    });
+    expect((await getMongoUser(user.email))?.totalCreditsEarned).toBe(30);
+  });
+
+  it('gastou parte: retira só o que sobrou e não fica negativo; dispute depois não retira de novo', async () => {
+    const { user } = await createUser({ subscriptionTier: 'free' });
+    await seed(user.email, 40, 'pi_refund_partial');
+    await send('charge.refunded', {
+      id: 'ch_2',
+      object: 'charge',
+      refunded: true,
+      payment_intent: 'pi_refund_partial',
+    });
+    expect((await getMongoUser(user.email))?.totalCreditsEarned).toBe(0);
+
+    const { connectToMongoDB, getDb } = await import('../../../server/db/mongodb.js');
+    await connectToMongoDB();
+    await getDb()
+      .collection('users')
+      .updateOne({ email: user.email }, { $set: { totalCreditsEarned: 20 } });
+    await send('charge.dispute.created', {
+      id: 'dp_1',
+      object: 'dispute',
+      payment_intent: 'pi_refund_partial',
+    });
+    expect((await getMongoUser(user.email))?.totalCreditsEarned).toBe(20);
+  });
+});

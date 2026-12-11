@@ -9116,7 +9116,8 @@
       "popular": "Popular",
       "fast": "Rápido"
     },
-    "linkMissing": "Esse pacote ainda não tem link de pagamento. Tente outro ou fale com a gente no Discord."
+    "linkMissing": "Esse pacote ainda não tem link de pagamento. Tente outro ou fale com a gente no Discord.",
+    "billingCycle": "Ciclo de cobrança"
   },
   "byok": {
     "activeCharges": "BYOK ativo: a cobrança vai pra sua conta Google"

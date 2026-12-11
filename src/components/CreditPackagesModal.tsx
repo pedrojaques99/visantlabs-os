@@ -1,3 +1,4 @@
+import { FocusScope } from '@radix-ui/react-focus-scope';
 import React, { useState, useEffect, useRef } from 'react';
 import { useScrollLock } from '@/hooks/useScrollLock';
 import { useNavigate } from 'react-router-dom';
@@ -352,438 +353,158 @@ export const CreditPackagesModal: React.FC<CreditPackagesModalProps> = ({
       className="fixed inset-0 z-[9999] flex items-center justify-center bg-background/80 backdrop-blur-sm p-4 sm:p-6 md:p-8 overflow-hidden"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        className={cn(
-          glassSurface.panelStrong,
-          'w-full max-w-xl md:max-w-2xl rounded-xl relative max-h-full overflow-hidden flex flex-col animate-scale-in'
-        )}
-      >
-        <Button
-          variant="ghost"
-          onClick={onClose}
-          aria-label={t('common.close')}
-          className="absolute top-4 right-4 text-muted-foreground hover:text-foreground transition-colors z-30 p-2 hover:bg-accent rounded-full"
+      <FocusScope asChild loop trapped>
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="credit-packages-title"
+          className={cn(
+            glassSurface.panelStrong,
+            'w-full max-w-xl md:max-w-2xl rounded-xl relative max-h-full overflow-hidden flex flex-col animate-scale-in'
+          )}
         >
-          <X size={20} />
-        </Button>
-        <div className="relative flex-1 w-full overflow-y-auto overflow-x-hidden">
-          <div className="relative p-6 sm:p-8 md:p-10 z-10 w-full min-h-full">
-            <div className="space-y-6 sm:space-y-8">
-              {/* Header */}
-              <div className="flex items-center gap-2 sm:gap-3 pb-2">
-                <CreditCard size={16} className="text-muted-foreground" />
-                <MicroTitle className="text-muted-foreground">
-                  {activeTab === 'carteira' ? t('credits.title') : t('creditsPackages.title')}
-                </MicroTitle>
-              </div>
-
-              {contextMessage && (
-                <div className="flex items-start gap-2 p-3 rounded-xl bg-warning/10 border border-warning/30 text-warning text-xs leading-relaxed">
-                  {contextMessage}
+          <Button
+            variant="ghost"
+            onClick={onClose}
+            aria-label={t('common.close')}
+            className="absolute top-4 right-4 text-muted-foreground hover:text-foreground transition-colors z-30 p-2 hover:bg-accent rounded-full"
+          >
+            <X size={20} />
+          </Button>
+          <div className="relative flex-1 w-full overflow-y-auto overflow-x-hidden">
+            <div className="relative p-6 sm:p-8 md:p-10 z-10 w-full min-h-full">
+              <div className="space-y-6 sm:space-y-8">
+                {/* Header */}
+                <div className="flex items-center gap-2 sm:gap-3 pb-2">
+                  <CreditCard size={16} className="text-muted-foreground" />
+                  <MicroTitle id="credit-packages-title" className="text-muted-foreground">
+                    {activeTab === 'carteira' ? t('credits.title') : t('creditsPackages.title')}
+                  </MicroTitle>
                 </div>
-              )}
 
-              {buyError && (
-                <div
-                  role="alert"
-                  className="flex items-start gap-2 p-3 rounded-xl bg-destructive/10 border border-destructive/30 text-destructive text-xs leading-relaxed"
-                >
-                  {buyError}
-                </div>
-              )}
-
-              {/* 3-tab bar */}
-              <SegmentedControl
-                aria-label={t('creditsModal.tabsLabel')}
-                size="sm"
-                fullWidth
-                value={activeTab}
-                onChange={(v) => {
-                  playClickSound();
-                  setActiveTab(v);
-                }}
-                options={[
-                  { value: 'carteira', label: t('creditsModal.tabs.wallet') },
-                  { value: 'creditos', label: t('creditsModal.tabs.credits') },
-                  { value: 'assinatura', label: t('creditsModal.tabs.subscription') },
-                ]}
-              />
-
-              {/* Tab Content */}
-              <div className="relative overflow-hidden">
-                {/* ── Créditos tab ── */}
-                {activeTab === 'creditos' && (
-                  <div>
-                    <div className="animate-fade-in py-4 space-y-3">
-                      {/* Package card */}
-                      <div className="bg-muted/40 border border-border rounded-xl p-5 sm:p-6 space-y-5">
-                        {/* Selector row */}
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-baseline gap-2">
-                            <span className="text-4xl sm:text-5xl font-semibold text-foreground leading-none tabular-nums">
-                              {animatedCredits}
-                            </span>
-                            <span className="text-sm text-muted-foreground">
-                              {t('creditsModal.unit')}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-1">
-                            <Button
-                              variant="outline"
-                              onClick={() => {
-                                playClickSound();
-                                handlePrevious();
-                              }}
-                              disabled={selectedIndex === 0}
-                              aria-label={t('creditsModal.prevPackage')}
-                              className="h-8 w-8 p-0 border-border bg-muted hover:bg-accent hover:border-border-hover disabled:opacity-30 disabled:cursor-not-allowed text-muted-foreground"
-                            >
-                              <Minus size={14} />
-                            </Button>
-                            <Button
-                              variant="outline"
-                              onClick={() => {
-                                playClickSound();
-                                handleNext();
-                              }}
-                              disabled={selectedIndex === CREDIT_PACKAGES.length - 1}
-                              aria-label={t('creditsModal.nextPackage')}
-                              className="h-8 w-8 p-0 border-border bg-muted hover:bg-accent hover:border-border-hover disabled:opacity-30 disabled:cursor-not-allowed text-muted-foreground"
-                            >
-                              <Plus size={14} />
-                            </Button>
-                          </div>
-                        </div>
-
-                        {/* Package dots */}
-                        <div className="flex gap-1.5">
-                          {CREDIT_PACKAGES.map((_, index) => (
-                            <button
-                              key={index}
-                              onClick={() => {
-                                playClickSound();
-                                setSelectedIndex(index);
-                              }}
-                              aria-label={t('creditsModal.unitCount', {
-                                count: CREDIT_PACKAGES[index].credits,
-                              })}
-                              aria-pressed={index === selectedIndex}
-                              className={`h-1.5 rounded-full transition-[width,background-color] duration-300 ${
-                                index === selectedIndex
-                                  ? 'bg-brand-cyan w-6'
-                                  : 'bg-muted hover:bg-muted-foreground w-1.5'
-                              }`}
-                            />
-                          ))}
-                        </div>
-
-                        {/* Price row */}
-                        {currencyInfo && price > 0 && (
-                          <div className="pt-4 border-t border-border flex items-end justify-between">
-                            <div>
-                              <p className="text-xs text-muted-foreground mb-1">
-                                {t('pricing.oneTimePayment')}
-                              </p>
-                              <div className="flex items-baseline gap-1.5">
-                                <span className="text-3xl sm:text-4xl font-medium text-foreground tabular-nums">
-                                  {formatPrice(animatedPrice, chargeCurrency, currencyInfo.locale)}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-
-                      <CreditYieldTable credits={currentPackage.credits} />
-
-                      {/* Action buttons */}
-                      <div className="flex flex-col gap-2 pt-1">
-                        <Button
-                          variant="brand"
-                          onClick={() => {
-                            playClickSound();
-                            handleBuyCredits();
-                          }}
-                          className="w-full"
-                        >
-                          <CreditCard size={14} />
-                          {t('creditsPackages.buy')}
-                        </Button>
-                        {chargeCurrency === 'BRL' && (
-                          <Button
-                            onClick={() => {
-                              playClickSound();
-                              handleBuyWithPix();
-                            }}
-                            className="w-full bg-success/80 hover:bg-success text-black"
-                          >
-                            <QrCode size={14} />
-                            {t('pix.payWithPix')}
-                          </Button>
-                        )}
-                        <button
-                          onClick={() => {
-                            playClickSound();
-                            setActiveTab('assinatura');
-                          }}
-                          className="w-full inline-flex items-center justify-center gap-1.5 text-muted-foreground hover:text-foreground text-xs transition-colors hover:bg-accent rounded-md py-2"
-                        >
-                          {t('creditsPackages.viewPlans')}
-                          <ArrowRight size={12} />
-                        </button>
-                      </div>
-
-                      <p className="text-xs text-muted-foreground text-center pt-1">
-                        {t('creditsPackages.note')}
-                      </p>
-                    </div>
+                {contextMessage && (
+                  <div className="flex items-start gap-2 p-3 rounded-xl bg-warning/10 border border-warning/30 text-warning text-xs leading-relaxed">
+                    {contextMessage}
                   </div>
                 )}
 
-                {/* ── Assinatura tab ── */}
-                {activeTab === 'assinatura' && (
-                  <div className="py-4 space-y-3 animate-fade-in">
-                    {subscriptionPlans.length > 0 ? (
-                      <>
-                        {/* Billing toggle */}
-                        <div className="grid grid-cols-2 bg-muted p-1 rounded-md border border-border">
-                          {(['monthly', 'yearly'] as const).map((cycle) => (
-                            <button
-                              key={cycle}
-                              onClick={() => {
-                                playClickSound();
-                                setBillingCycle(cycle);
-                              }}
-                              className={`py-1.5 text-xs rounded transition-[color,background-color,border-color,box-shadow] flex items-center justify-center gap-1.5 ${
-                                billingCycle === cycle
-                                  ? 'bg-secondary text-secondary-foreground shadow-sm'
-                                  : 'text-muted-foreground hover:text-foreground'
-                              }`}
-                            >
-                              {cycle === 'monthly' ? t('pricing.monthly') : t('pricing.yearly')}
-                              {cycle === 'yearly' && (
-                                <span
-                                  className={`text-2xs px-1 py-0.5 rounded font-medium ${
-                                    billingCycle === 'yearly'
-                                      ? 'bg-success/10 text-success'
-                                      : 'bg-muted text-muted-foreground'
-                                  }`}
-                                >
-                                  -16%
-                                </span>
-                              )}
-                            </button>
-                          ))}
-                        </div>
-
-                        {/* 2-column plan cards */}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          {filteredPlans.map((plan) => {
-                            // Preço e link na MESMA moeda: sem link em USD, mostra e cobra em BRL.
-                            const planCurrency =
-                              currencyInfo?.currency === 'USD' &&
-                              plan.priceUSD &&
-                              plan.paymentLinkUSD
-                                ? 'USD'
-                                : 'BRL';
-                            const planPrice =
-                              planCurrency === 'USD' ? plan.priceUSD : plan.priceBRL;
-                            const benefits = (
-                              plan.metadata?.features && Array.isArray(plan.metadata.features)
-                                ? plan.metadata.features
-                                : (plan.description?.split(',') ?? [])
-                            ).slice(0, 4);
-                            const isPopular = plan.displayOrder === 1;
-                            return (
-                              <div
-                                key={plan.id}
-                                className={`relative bg-muted/40 border rounded-xl p-4 space-y-4 flex flex-col ${
-                                  isPopular ? 'border-ring' : 'border-border'
-                                }`}
-                              >
-                                {isPopular && (
-                                  <div className="absolute -top-px left-1/2 -translate-x-1/2">
-                                    <Badge
-                                      variant="neutral"
-                                      className="text-2xs px-2 py-0.5 rounded-b-md rounded-t-none whitespace-nowrap"
-                                    >
-                                      {t('pricing.popular')}
-                                    </Badge>
-                                  </div>
-                                )}
-
-                                {/* Name */}
-                                <div className="pt-1">
-                                  <div className="flex items-center gap-1.5 flex-wrap">
-                                    <span className="text-base font-medium text-foreground leading-tight">
-                                      {plan.name}
-                                    </span>
-                                    {plan.metadata?.storageMB &&
-                                      parseInt(plan.metadata.storageMB) >= 5120 && (
-                                        <Badge variant="neutral" className="text-2xs px-1">
-                                          BYOK
-                                        </Badge>
-                                      )}
-                                  </div>
-                                </div>
-
-                                {/* Price */}
-                                <div className="border-t border-border pt-3">
-                                  <div className="flex items-baseline gap-1">
-                                    <span className="text-2xl font-semibold text-foreground tabular-nums">
-                                      {formatPrice(
-                                        planPrice,
-                                        planCurrency,
-                                        currencyInfo?.locale || 'pt-BR'
-                                      )}
-                                    </span>
-                                    <span className="text-xs text-muted-foreground">
-                                      {billingCycle === 'yearly'
-                                        ? t('pricing.perYear')
-                                        : t('pricing.perMonth')}
-                                    </span>
-                                  </div>
-                                  <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
-                                    <Pickaxe size={10} />
-                                    <span>
-                                      {t('creditsModal.unitCount', { count: plan.credits })}
-                                    </span>
-                                  </div>
-                                </div>
-
-                                {/* Benefits */}
-                                <div className="space-y-1.5 flex-1">
-                                  {benefits.map((benefit: string, idx: number) => (
-                                    <div
-                                      key={idx}
-                                      className="flex items-start gap-1.5 text-xs text-muted-foreground"
-                                    >
-                                      <CheckCircle2
-                                        size={11}
-                                        className="text-muted-foreground flex-shrink-0 mt-0.5"
-                                      />
-                                      <span>{benefit.trim()}</span>
-                                    </div>
-                                  ))}
-                                </div>
-
-                                {/* CTA */}
-                                <Button
-                                  onClick={async () => {
-                                    playClickSound();
-                                    const link =
-                                      planCurrency === 'USD'
-                                        ? plan.paymentLinkUSD
-                                        : plan.paymentLinkBRL;
-                                    if (!link) {
-                                      setBuyError(t('creditsModal.linkMissing'));
-                                      return;
-                                    }
-                                    trackEvent('checkout_started', {
-                                      type: 'subscription',
-                                      plan: plan.name,
-                                      currency: planCurrency,
-                                    });
-                                    window.location.href = await withBuyer(link);
-                                  }}
-                                  variant={isPopular ? 'brand' : 'secondary'}
-                                  className="w-full text-xs"
-                                >
-                                  <CreditCard size={12} />
-                                  {t('pricing.subscribe')}
-                                </Button>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </>
-                    ) : (
-                      <div className="text-center py-12 text-muted-foreground text-sm">
-                        {t('pricing.noPlansFound')}
-                      </div>
-                    )}
+                {buyError && (
+                  <div
+                    role="alert"
+                    className="flex items-start gap-2 p-3 rounded-xl bg-destructive/10 border border-destructive/30 text-destructive text-xs leading-relaxed"
+                  >
+                    {buyError}
                   </div>
                 )}
 
-                {/* ── Carteira tab ── */}
-                {activeTab === 'carteira' &&
-                  subscriptionStatus &&
-                  (() => {
-                    const {
-                      hasActiveSubscription,
-                      subscriptionTier,
-                      monthlyCredits,
-                      creditsUsed,
-                      creditsResetDate,
-                      totalCreditsEarned,
-                      totalCredits,
-                    } = subscriptionStatus;
+                {/* 3-tab bar */}
+                <SegmentedControl
+                  aria-label={t('creditsModal.tabsLabel')}
+                  size="sm"
+                  fullWidth
+                  value={activeTab}
+                  onChange={(v) => {
+                    playClickSound();
+                    setActiveTab(v);
+                  }}
+                  options={[
+                    { value: 'carteira', label: t('creditsModal.tabs.wallet') },
+                    { value: 'creditos', label: t('creditsModal.tabs.credits') },
+                    { value: 'assinatura', label: t('creditsModal.tabs.subscription') },
+                  ]}
+                />
 
-                    const totalCreditsAvailable =
-                      typeof totalCredits === 'number' ? totalCredits : (totalCreditsEarned ?? 0);
-
-                    const usedPercentage =
-                      monthlyCredits > 0
-                        ? Math.min(Math.round((creditsUsed / monthlyCredits) * 100), 100)
-                        : 0;
-
-                    return (
-                      <div className="animate-slide-in-left py-4 sm:py-6 space-y-3">
-                        {/* Header: balance + tier */}
+                {/* Tab Content */}
+                <div className="relative overflow-hidden">
+                  {/* ── Créditos tab ── */}
+                  {activeTab === 'creditos' && (
+                    <div>
+                      <div className="animate-fade-in py-4 space-y-3">
+                        {/* Package card */}
                         <div className="bg-muted/40 border border-border rounded-xl p-5 sm:p-6 space-y-5">
-                          {/* Balance row */}
+                          {/* Selector row */}
                           <div className="flex items-center justify-between">
-                            <div>
-                              <p className="text-xs text-muted-foreground mb-1">
-                                {t('credits.available')}
-                              </p>
-                              <div className="flex items-baseline gap-2">
-                                <span className="text-4xl sm:text-5xl font-semibold text-foreground leading-none tabular-nums">
-                                  {totalCreditsAvailable}
-                                </span>
-                                <span className="text-sm text-muted-foreground">
-                                  {t('creditsModal.unit')}
-                                </span>
-                              </div>
+                            <div className="flex items-baseline gap-2">
+                              <span className="text-4xl sm:text-5xl font-semibold text-foreground leading-none tabular-nums">
+                                {animatedCredits}
+                              </span>
+                              <span className="text-sm text-muted-foreground">
+                                {t('creditsModal.unit')}
+                              </span>
                             </div>
-                            {subscriptionTier && (
-                              <Badge variant="neutral" className="px-2.5 py-1">
-                                {subscriptionTier}
-                              </Badge>
-                            )}
+                            <div className="flex items-center gap-1">
+                              <Button
+                                variant="outline"
+                                onClick={() => {
+                                  playClickSound();
+                                  handlePrevious();
+                                }}
+                                disabled={selectedIndex === 0}
+                                aria-label={t('creditsModal.prevPackage')}
+                                className="h-8 w-8 p-0 border-border bg-muted hover:bg-accent hover:border-border-hover disabled:opacity-30 disabled:cursor-not-allowed text-muted-foreground"
+                              >
+                                <Minus size={14} />
+                              </Button>
+                              <Button
+                                variant="outline"
+                                onClick={() => {
+                                  playClickSound();
+                                  handleNext();
+                                }}
+                                disabled={selectedIndex === CREDIT_PACKAGES.length - 1}
+                                aria-label={t('creditsModal.nextPackage')}
+                                className="h-8 w-8 p-0 border-border bg-muted hover:bg-accent hover:border-border-hover disabled:opacity-30 disabled:cursor-not-allowed text-muted-foreground"
+                              >
+                                <Plus size={14} />
+                              </Button>
+                            </div>
                           </div>
 
-                          {/* Monthly usage bar */}
-                          {monthlyCredits > 0 && (
-                            <div className="space-y-1.5">
-                              <div className="flex justify-between text-xs text-muted-foreground">
-                                <span>{t('credits.monthlyUsage')}</span>
-                                <span className="tabular-nums">
-                                  {creditsUsed} / {monthlyCredits}
-                                </span>
-                              </div>
-                              <div className="h-1.5 bg-muted rounded-full overflow-hidden">
-                                <div
-                                  className="h-full bg-muted-foreground rounded-full transition-colors duration-500"
-                                  style={{ width: `${usedPercentage}%` }}
-                                />
+                          {/* Package dots */}
+                          <div className="flex gap-1.5">
+                            {CREDIT_PACKAGES.map((_, index) => (
+                              <button
+                                key={index}
+                                onClick={() => {
+                                  playClickSound();
+                                  setSelectedIndex(index);
+                                }}
+                                aria-label={t('creditsModal.unitCount', {
+                                  count: CREDIT_PACKAGES[index].credits,
+                                })}
+                                aria-pressed={index === selectedIndex}
+                                // Alvo de toque de ~26px com o traço de 6px desenhado no meio (WCAG 2.5.8).
+                                className={`relative h-1.5 rounded-full transition-[width,background-color] duration-300 before:absolute before:-inset-2.5 before:content-[''] ${
+                                  index === selectedIndex
+                                    ? 'bg-brand-cyan w-6'
+                                    : 'bg-muted hover:bg-muted-foreground w-1.5'
+                                }`}
+                              />
+                            ))}
+                          </div>
+
+                          {/* Price row */}
+                          {currencyInfo && price > 0 && (
+                            <div className="pt-4 border-t border-border flex items-end justify-between">
+                              <div>
+                                <p className="text-xs text-muted-foreground mb-1">
+                                  {t('pricing.oneTimePayment')}
+                                </p>
+                                <div className="flex items-baseline gap-1.5">
+                                  <span className="text-3xl sm:text-4xl font-medium text-foreground tabular-nums">
+                                    {formatPrice(
+                                      animatedPrice,
+                                      chargeCurrency,
+                                      currencyInfo.locale
+                                    )}
+                                  </span>
+                                </div>
                               </div>
                             </div>
-                          )}
-
-                          {/* Reset date */}
-                          {creditsResetDate && (
-                            <p className="text-xs text-muted-foreground">
-                              {hasActiveSubscription
-                                ? t('credits.renews', { date: formatDate(creditsResetDate) })
-                                : t('credits.resets', { date: formatDate(creditsResetDate) })}
-                            </p>
                           )}
                         </div>
 
-                        <CreditYieldTable credits={totalCreditsAvailable} />
+                        <CreditYieldTable credits={currentPackage.credits} />
 
                         {/* Action buttons */}
                         <div className="flex flex-col gap-2 pt-1">
@@ -791,77 +512,359 @@ export const CreditPackagesModal: React.FC<CreditPackagesModalProps> = ({
                             variant="brand"
                             onClick={() => {
                               playClickSound();
-                              setActiveTab('creditos');
+                              handleBuyCredits();
                             }}
                             className="w-full"
                           >
                             <CreditCard size={14} />
-                            {t('creditsPackages.title')}
+                            {t('creditsPackages.buy')}
                           </Button>
-                          <Button
-                            variant="outline"
+                          {chargeCurrency === 'BRL' && (
+                            <Button
+                              onClick={() => {
+                                playClickSound();
+                                handleBuyWithPix();
+                              }}
+                              className="w-full bg-success/80 hover:bg-success text-success-foreground"
+                            >
+                              <QrCode size={14} />
+                              {t('pix.payWithPix')}
+                            </Button>
+                          )}
+                          <button
                             onClick={() => {
                               playClickSound();
-                              onClose();
-                              navigate('/profile');
-                              setTimeout(() => {
-                                document
-                                  .getElementById('usage-history-section')
-                                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                              }, 300);
+                              setActiveTab('assinatura');
                             }}
-                            className="w-full text-muted-foreground"
+                            className="w-full inline-flex items-center justify-center gap-1.5 text-muted-foreground hover:text-foreground text-xs transition-colors hover:bg-accent rounded-md py-2"
                           >
-                            <FileText size={14} />
-                            {t('usageHistory.title')}
-                          </Button>
+                            {t('creditsPackages.viewPlans')}
+                            <ArrowRight size={12} />
+                          </button>
                         </div>
+
+                        <p className="text-xs text-muted-foreground text-center pt-1">
+                          {t('creditsPackages.note')}
+                        </p>
                       </div>
-                    );
-                  })()}
+                    </div>
+                  )}
 
-                {/* Carteira — no subscription */}
-                {activeTab === 'carteira' && !subscriptionStatus && (
-                  <div className="flex flex-col items-center justify-center py-8 text-center space-y-4">
-                    <p className="text-muted-foreground text-sm">{t('credits.noSubscription')}</p>
-                    <button
-                      onClick={() => {
-                        playClickSound();
-                        setActiveTab('creditos');
-                      }}
-                      className="inline-flex items-center gap-1.5 text-xs text-foreground transition-colors px-3 py-2 hover:bg-accent rounded"
-                    >
-                      {t('creditsPackages.title')}
-                      <ArrowRight size={12} />
-                    </button>
-                  </div>
-                )}
-              </div>
+                  {/* ── Assinatura tab ── */}
+                  {activeTab === 'assinatura' && (
+                    <div className="py-4 space-y-3 animate-fade-in">
+                      {subscriptionPlans.length > 0 ? (
+                        <>
+                          {/* Billing toggle */}
+                          <SegmentedControl
+                            aria-label={t('creditsModal.billingCycle')}
+                            size="sm"
+                            fullWidth
+                            value={billingCycle}
+                            onChange={(v) => {
+                              playClickSound();
+                              setBillingCycle(v);
+                            }}
+                            options={[
+                              { value: 'monthly', label: t('pricing.monthly') },
+                              {
+                                value: 'yearly',
+                                label: (
+                                  <span className="inline-flex items-center gap-1.5">
+                                    {t('pricing.yearly')}
+                                    <span className="text-2xs font-medium text-success">-16%</span>
+                                  </span>
+                                ),
+                                'aria-label': `${t('pricing.yearly')} -16%`,
+                              },
+                            ]}
+                          />
 
-              <div className="pt-6 mt-4 border-t border-border flex items-center gap-4">
-                <a
-                  href="https://github.com/visantlabs"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  <Pickaxe size={12} />
-                  <span>{t('creditsModal.openSource')}</span>
-                </a>
-                <a
-                  href="https://discord.gg/visant"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors"
-                >
-                  <Info size={12} />
-                  <span>{t('creditsModal.community')}</span>
-                </a>
+                          {/* 2-column plan cards */}
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            {filteredPlans.map((plan) => {
+                              // Preço e link na MESMA moeda: sem link em USD, mostra e cobra em BRL.
+                              const planCurrency =
+                                currencyInfo?.currency === 'USD' &&
+                                plan.priceUSD &&
+                                plan.paymentLinkUSD
+                                  ? 'USD'
+                                  : 'BRL';
+                              const planPrice =
+                                planCurrency === 'USD' ? plan.priceUSD : plan.priceBRL;
+                              const benefits = (
+                                plan.metadata?.features && Array.isArray(plan.metadata.features)
+                                  ? plan.metadata.features
+                                  : (plan.description?.split(',') ?? [])
+                              ).slice(0, 4);
+                              const isPopular = plan.displayOrder === 1;
+                              return (
+                                <div
+                                  key={plan.id}
+                                  className={`relative bg-muted/40 border rounded-xl p-4 space-y-4 flex flex-col ${
+                                    isPopular ? 'border-ring' : 'border-border'
+                                  }`}
+                                >
+                                  {isPopular && (
+                                    <div className="absolute -top-px left-1/2 -translate-x-1/2">
+                                      <Badge
+                                        variant="neutral"
+                                        className="text-2xs px-2 py-0.5 rounded-b-md rounded-t-none whitespace-nowrap"
+                                      >
+                                        {t('pricing.popular')}
+                                      </Badge>
+                                    </div>
+                                  )}
+
+                                  {/* Name */}
+                                  <div className="pt-1">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span className="text-base font-medium text-foreground leading-tight">
+                                        {plan.name}
+                                      </span>
+                                      {plan.metadata?.storageMB &&
+                                        parseInt(plan.metadata.storageMB) >= 5120 && (
+                                          <Badge variant="neutral" className="text-2xs px-1">
+                                            BYOK
+                                          </Badge>
+                                        )}
+                                    </div>
+                                  </div>
+
+                                  {/* Price */}
+                                  <div className="border-t border-border pt-3">
+                                    <div className="flex items-baseline gap-1">
+                                      <span className="text-2xl font-semibold text-foreground tabular-nums">
+                                        {formatPrice(
+                                          planPrice,
+                                          planCurrency,
+                                          currencyInfo?.locale || 'pt-BR'
+                                        )}
+                                      </span>
+                                      <span className="text-xs text-muted-foreground">
+                                        {billingCycle === 'yearly'
+                                          ? t('pricing.perYear')
+                                          : t('pricing.perMonth')}
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
+                                      <Pickaxe size={10} />
+                                      <span>
+                                        {t('creditsModal.unitCount', { count: plan.credits })}
+                                      </span>
+                                    </div>
+                                  </div>
+
+                                  {/* Benefits */}
+                                  <div className="space-y-1.5 flex-1">
+                                    {benefits.map((benefit: string, idx: number) => (
+                                      <div
+                                        key={idx}
+                                        className="flex items-start gap-1.5 text-xs text-muted-foreground"
+                                      >
+                                        <CheckCircle2
+                                          size={11}
+                                          className="text-muted-foreground flex-shrink-0 mt-0.5"
+                                        />
+                                        <span>{benefit.trim()}</span>
+                                      </div>
+                                    ))}
+                                  </div>
+
+                                  {/* CTA */}
+                                  <Button
+                                    onClick={async () => {
+                                      playClickSound();
+                                      const link =
+                                        planCurrency === 'USD'
+                                          ? plan.paymentLinkUSD
+                                          : plan.paymentLinkBRL;
+                                      if (!link) {
+                                        setBuyError(t('creditsModal.linkMissing'));
+                                        return;
+                                      }
+                                      trackEvent('checkout_started', {
+                                        type: 'subscription',
+                                        plan: plan.name,
+                                        currency: planCurrency,
+                                      });
+                                      window.location.href = await withBuyer(link);
+                                    }}
+                                    variant={isPopular ? 'brand' : 'secondary'}
+                                    className="w-full text-xs"
+                                  >
+                                    <CreditCard size={12} />
+                                    {t('pricing.subscribe')}
+                                  </Button>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </>
+                      ) : (
+                        <div className="text-center py-12 text-muted-foreground text-sm">
+                          {t('pricing.noPlansFound')}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* ── Carteira tab ── */}
+                  {activeTab === 'carteira' &&
+                    subscriptionStatus &&
+                    (() => {
+                      const {
+                        hasActiveSubscription,
+                        subscriptionTier,
+                        monthlyCredits,
+                        creditsUsed,
+                        creditsResetDate,
+                        totalCreditsEarned,
+                        totalCredits,
+                      } = subscriptionStatus;
+
+                      const totalCreditsAvailable =
+                        typeof totalCredits === 'number' ? totalCredits : (totalCreditsEarned ?? 0);
+
+                      const usedPercentage =
+                        monthlyCredits > 0
+                          ? Math.min(Math.round((creditsUsed / monthlyCredits) * 100), 100)
+                          : 0;
+
+                      return (
+                        <div className="animate-slide-in-left py-4 sm:py-6 space-y-3">
+                          {/* Header: balance + tier */}
+                          <div className="bg-muted/40 border border-border rounded-xl p-5 sm:p-6 space-y-5">
+                            {/* Balance row */}
+                            <div className="flex items-center justify-between">
+                              <div>
+                                <p className="text-xs text-muted-foreground mb-1">
+                                  {t('credits.available')}
+                                </p>
+                                <div className="flex items-baseline gap-2">
+                                  <span className="text-4xl sm:text-5xl font-semibold text-foreground leading-none tabular-nums">
+                                    {totalCreditsAvailable}
+                                  </span>
+                                  <span className="text-sm text-muted-foreground">
+                                    {t('creditsModal.unit')}
+                                  </span>
+                                </div>
+                              </div>
+                              {subscriptionTier && (
+                                <Badge variant="neutral" className="px-2.5 py-1">
+                                  {subscriptionTier}
+                                </Badge>
+                              )}
+                            </div>
+
+                            {/* Monthly usage bar */}
+                            {monthlyCredits > 0 && (
+                              <div className="space-y-1.5">
+                                <div className="flex justify-between text-xs text-muted-foreground">
+                                  <span>{t('credits.monthlyUsage')}</span>
+                                  <span className="tabular-nums">
+                                    {creditsUsed} / {monthlyCredits}
+                                  </span>
+                                </div>
+                                <div className="h-1.5 bg-muted rounded-full overflow-hidden">
+                                  <div
+                                    className="h-full bg-muted-foreground rounded-full transition-colors duration-500"
+                                    style={{ width: `${usedPercentage}%` }}
+                                  />
+                                </div>
+                              </div>
+                            )}
+
+                            {/* Reset date */}
+                            {creditsResetDate && (
+                              <p className="text-xs text-muted-foreground">
+                                {hasActiveSubscription
+                                  ? t('credits.renews', { date: formatDate(creditsResetDate) })
+                                  : t('credits.resets', { date: formatDate(creditsResetDate) })}
+                              </p>
+                            )}
+                          </div>
+
+                          <CreditYieldTable credits={totalCreditsAvailable} />
+
+                          {/* Action buttons */}
+                          <div className="flex flex-col gap-2 pt-1">
+                            <Button
+                              variant="brand"
+                              onClick={() => {
+                                playClickSound();
+                                setActiveTab('creditos');
+                              }}
+                              className="w-full"
+                            >
+                              <CreditCard size={14} />
+                              {t('creditsPackages.title')}
+                            </Button>
+                            <Button
+                              variant="outline"
+                              onClick={() => {
+                                playClickSound();
+                                onClose();
+                                navigate('/profile');
+                                setTimeout(() => {
+                                  document
+                                    .getElementById('usage-history-section')
+                                    ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                                }, 300);
+                              }}
+                              className="w-full text-muted-foreground"
+                            >
+                              <FileText size={14} />
+                              {t('usageHistory.title')}
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                  {/* Carteira — no subscription */}
+                  {activeTab === 'carteira' && !subscriptionStatus && (
+                    <div className="flex flex-col items-center justify-center py-8 text-center space-y-4">
+                      <p className="text-muted-foreground text-sm">{t('credits.noSubscription')}</p>
+                      <button
+                        onClick={() => {
+                          playClickSound();
+                          setActiveTab('creditos');
+                        }}
+                        className="inline-flex items-center gap-1.5 text-xs text-foreground transition-colors px-3 py-2 hover:bg-accent rounded"
+                      >
+                        {t('creditsPackages.title')}
+                        <ArrowRight size={12} />
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                <div className="pt-6 mt-4 border-t border-border flex items-center gap-4">
+                  <a
+                    href="https://github.com/visantlabs"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    <Pickaxe size={12} />
+                    <span>{t('creditsModal.openSource')}</span>
+                  </a>
+                  <a
+                    href="https://discord.gg/visant"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                  >
+                    <Info size={12} />
+                    <span>{t('creditsModal.community')}</span>
+                  </a>
+                </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
+      </FocusScope>
     </div>
   );
 };

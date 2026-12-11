@@ -113,6 +113,7 @@ export const ThankYouPage: React.FC<ThankYouPageProps> = ({ planName, planCredit
 
   // Retrieve credits from localStorage for display
   const [purchasedCredits, setPurchasedCredits] = useState<number | null>(null);
+  const [earnedBefore, setEarnedBefore] = useState<number | null>(null);
 
   useEffect(() => {
     try {
@@ -122,6 +123,9 @@ export const ThankYouPage: React.FC<ThankYouPageProps> = ({ planName, planCredit
         // Valid for 1 hour
         if (Date.now() - pendingPurchase.timestamp < 3600000) {
           setPurchasedCredits(pendingPurchase.credits);
+          if (typeof pendingPurchase.earnedBefore === 'number') {
+            setEarnedBefore(pendingPurchase.earnedBefore);
+          }
           // Optional: Clear it so it doesn't persist forever, but maybe keep for refresh?
           // localStorage.removeItem('credit_purchase_pending');
         }
@@ -130,6 +134,30 @@ export const ThankYouPage: React.FC<ThankYouPageProps> = ({ planName, planCredit
       // ignore
     }
   }, []);
+
+  // Crédito só é "ativo" quando o SALDO no servidor subiu em relação ao de antes da compra.
+  // Antes bastava o aviso no localStorage: quem fechava o checkout sem pagar via "ativo".
+  const creditsConfirmed =
+    purchasedCredits != null &&
+    earnedBefore != null &&
+    (subscriptionStatus?.totalCreditsEarned ?? 0) > earnedBefore;
+  const creditsProcessing = purchasedCredits != null && !creditsConfirmed && !planName;
+
+  // Enquanto processa, reconsulta o saldo (3s × 20 = 1 min) pra virar "ativo" sozinho.
+  useEffect(() => {
+    if (!creditsProcessing || isAuthenticated !== true) return;
+    let tries = 0;
+    const id = setInterval(async () => {
+      tries++;
+      try {
+        setSubscriptionStatus(await subscriptionService.getSubscriptionStatus());
+      } catch {
+        /* a próxima tentativa cobre */
+      }
+      if (tries >= 20) clearInterval(id);
+    }, 3000);
+    return () => clearInterval(id);
+  }, [creditsProcessing, isAuthenticated]);
 
   const creditsUsagePercent =
     subscriptionStatus?.monthlyCredits && subscriptionStatus.monthlyCredits > 0
@@ -175,13 +203,17 @@ export const ThankYouPage: React.FC<ThankYouPageProps> = ({ planName, planCredit
             <div className="flex items-center justify-center gap-2 mt-4">
               <GlitchLoader size={20} className="text-muted-foreground" />
             </div>
-          ) : subscriptionStatus?.hasActiveSubscription || planName || purchasedCredits ? (
+          ) : creditsProcessing ? (
+            <div className="mt-6 inline-block bg-warning/10 border border-warning/30 rounded-md px-4 py-2">
+              <p className="text-warning text-sm">{t('creditsPackages.purchaseProcessing')}</p>
+            </div>
+          ) : subscriptionStatus?.hasActiveSubscription || planName || creditsConfirmed ? (
             <div className="mt-6 inline-block bg-success/10 border border-success/30 rounded-md px-4 py-2">
               <p className="text-success text-sm">
                 {t('thankYou.subscriptionActive', {
                   plan:
                     planName ||
-                    (purchasedCredits
+                    (creditsConfirmed && purchasedCredits
                       ? t('thankYou.creditsCount', { count: purchasedCredits })
                       : t('subscriptionStatus.premium')),
                 })}

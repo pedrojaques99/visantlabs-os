@@ -464,16 +464,6 @@ export const CREDIT_PACKAGES: CreditPackage[] = [
     videosStandard: 0,
   },
   {
-    credits: 50,
-    priceBRL: 25.9,
-    priceUSD: 4.71,
-    pricePerCreditUSD: 0.094,
-    imagesHD: 25,
-    images4K: 12,
-    videosFast: 2,
-    videosStandard: 0,
-  },
-  {
     credits: 100,
     priceBRL: 45.9,
     priceUSD: 8.35,
