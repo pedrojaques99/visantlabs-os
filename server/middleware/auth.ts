@@ -3,25 +3,9 @@ import jwt from 'jsonwebtoken';
 import { prisma } from '../db/prisma.js';
 import { JWT_SECRET } from '../utils/jwtSecret.js';
 import { authenticateApiKey } from './apiKeyAuth.js';
-import { LRUCache } from 'lru-cache';
 import { MCP_ENDPOINT, isIdentityOnly } from '../lib/mcp-constants.js';
 
 const isDev = process.env.NODE_ENV !== 'production';
-
-/**
- * Token OAuth vive 1h sem tocar no banco: conta apagada seguiria entrando. Confere que o
- * usuário existe, com cache curto só dos "existe" (apagar a conta derruba em até 1 min).
- */
-const oauthUserSeen = new LRUCache<string, true>({ max: 5000, ttl: 60_000 });
-
-async function oauthUserExists(userId: string): Promise<boolean> {
-  if (oauthUserSeen.has(userId)) return true;
-  if (!/^[a-f\d]{24}$/i.test(userId)) return false;
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
-  if (!user) return false;
-  oauthUserSeen.set(userId, true);
-  return true;
-}
 
 export type AuthMethod = 'apikey' | 'oauth' | 'jwt' | 'mcp';
 
@@ -106,9 +90,6 @@ export const authenticate = async (req: AuthRequest, res: Response, next: NextFu
           error: 'insufficient_scope',
           error_description: 'This token only grants sign-in (identity). It cannot call the API.',
         });
-      }
-      if (!(await oauthUserExists(decoded.sub))) {
-        return res.status(401).json({ error: 'User not found' });
       }
       req.userId = decoded.sub;
       req.authMethod = 'oauth';
@@ -200,8 +181,8 @@ export const optionalAuthenticate = async (
       decoded.sub && (aud === MCP_ENDPOINT || (Array.isArray(aud) && aud.includes(MCP_ENDPOINT)));
 
     if (isOAuthToken && decoded.sub) {
-      // Só identity ou conta que não existe mais: segue como anônimo.
-      if (isIdentityOnly(decoded.scope) || !(await oauthUserExists(decoded.sub))) return next();
+      // Token só de identity (Entrar com Visant) segue como anônimo.
+      if (isIdentityOnly(decoded.scope)) return next();
       req.userId = decoded.sub;
       req.authMethod = 'oauth';
       req.authScopes = decoded.scope ? decoded.scope.split(/\s+/).filter(Boolean) : [];
