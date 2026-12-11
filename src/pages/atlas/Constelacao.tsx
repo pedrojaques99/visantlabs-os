@@ -199,7 +199,15 @@ const H = Math.max(...ys) + PAD_Y - Y0;
 // A ficha nasce mostrando a troca azul → areia: o mapa já abre contando uma história.
 const DESTAQUE = 'd-areia';
 // Decisões e âncoras têm rótulo; pessoa, peça, tarefa e elemento só quando entram no foco.
-const COM_ROTULO = new Set<Tipo>(['marca', 'projeto', 'veto', 'gosto', 'aberta', 'fonte', 'trocada']);
+const COM_ROTULO = new Set<Tipo>([
+  'marca',
+  'projeto',
+  'veto',
+  'gosto',
+  'aberta',
+  'fonte',
+  'trocada',
+]);
 const px = (n: DemoNo) => ((n.x - X0) / W) * 100;
 const py = (n: DemoNo) => ((n.y - Y0) / H) * 100;
 
@@ -284,7 +292,9 @@ export const Constelacao: React.FC<Props> = ({ lang, ativo, onAtivo, t }) => {
                 className={cn(
                   'rounded-full transition-shadow',
                   sel && 'ring-2 ring-white ring-offset-2 ring-offset-neutral-950',
-                  !sel && alvo === n.id && 'ring-1 ring-white/50 ring-offset-2 ring-offset-neutral-950'
+                  !sel &&
+                    alvo === n.id &&
+                    'ring-1 ring-white/50 ring-offset-2 ring-offset-neutral-950'
                 )}
               >
                 <Glifo tipo={tipo} nome={tx(n.titulo)} size={tipo === 'pessoa' ? 20 : 22} />
