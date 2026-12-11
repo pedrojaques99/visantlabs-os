@@ -41,7 +41,7 @@ const Copiar: React.FC<{ texto: string; t: (k: string) => string }> = ({ texto, 
           setTimeout(() => setOk(false), 1400);
         })
       }
-      className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-xs text-neutral-400 transition-colors hover:bg-white/5 hover:text-neutral-100"
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-1 text-xs text-neutral-400 transition-colors hover:bg-white/5 hover:text-neutral-100"
       aria-live="polite"
     >
       {ok ? <Check size={14} /> : <Copy size={14} />}
@@ -139,7 +139,7 @@ export const AtlasPage: React.FC = () => {
                 {...entra(i * 0.05)}
                 type="button"
                 onClick={() => verNoMapa(id)}
-                className="group flex flex-col items-start gap-4 rounded-2xl border border-white/10 bg-neutral-900/40 p-5 text-left transition-colors hover:bg-neutral-900"
+                className="group flex flex-col items-start gap-4 rounded-xl border border-white/10 bg-neutral-900/40 p-5 text-left transition-colors hover:bg-neutral-900"
               >
                 <Glifo tipo={tipo} size={30} />
                 <div>
@@ -172,7 +172,7 @@ export const AtlasPage: React.FC = () => {
           </div>
           <motion.div
             {...entra(0.1)}
-            className="rounded-2xl border border-white/10 bg-neutral-900/40 p-5"
+            className="rounded-xl border border-white/10 bg-neutral-900/40 p-5"
           >
             <div className="flex items-start gap-3 opacity-60">
               <Glifo tipo="trocada" size={24} />
@@ -219,7 +219,7 @@ export const AtlasPage: React.FC = () => {
           </div>
           <motion.div
             {...entra(0.05)}
-            className="relative mt-8 overflow-hidden rounded-2xl border border-white/10 bg-neutral-900"
+            className="relative mt-8 overflow-hidden rounded-xl border border-white/10 bg-neutral-900"
             style={{ aspectRatio: '16 / 10' }}
           >
             <AnimatePresence initial={false}>
@@ -266,7 +266,7 @@ export const AtlasPage: React.FC = () => {
           </div>
           <motion.div
             {...entra(0.1)}
-            className="rounded-2xl border border-white/10 bg-neutral-900/60 p-5 font-redhatmono text-[13px] leading-relaxed"
+            className="rounded-xl border border-white/10 bg-neutral-900/60 p-5 font-redhatmono text-sm leading-relaxed"
           >
             <p className="flex items-center gap-2 text-neutral-500">
               <Bot size={15} /> atlas_marca <span className="text-neutral-300">orla</span>
@@ -304,14 +304,14 @@ export const AtlasPage: React.FC = () => {
               <motion.li
                 key={cmd}
                 {...entra(0.08 + i * 0.05)}
-                className="flex items-start gap-4 rounded-2xl border border-white/10 bg-neutral-900/50 p-4"
+                className="flex items-start gap-4 rounded-xl border border-white/10 bg-neutral-900/50 p-4"
               >
                 <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-neutral-800 text-xs font-semibold text-neutral-200">
                   {i + 1}
                 </span>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm text-neutral-400">{t(`atlas.steps.${i}`)}</p>
-                  <pre className="mt-1 overflow-x-auto whitespace-pre font-redhatmono text-[13px] text-neutral-100">
+                  <pre className="mt-1 overflow-x-auto whitespace-pre font-redhatmono text-sm text-neutral-100">
                     <Terminal size={13} className="mr-2 inline text-neutral-500" />
                     {cmd}
                   </pre>

@@ -133,7 +133,7 @@ export const Glifo: React.FC<{ tipo: Tipo; nome?: string; size?: number }> = ({
       return (
         <span
           style={{ ...s, color: COR_ATLAS.elemento }}
-          className="grid place-items-center rounded-md bg-neutral-800"
+          className="grid place-items-center rounded bg-neutral-800"
         >
           <Sparkles size={ic} />
         </span>
@@ -142,7 +142,7 @@ export const Glifo: React.FC<{ tipo: Tipo; nome?: string; size?: number }> = ({
       return (
         <span
           style={{ ...s, color: COR_ATLAS.ref }}
-          className="grid place-items-center rounded-md bg-neutral-800"
+          className="grid place-items-center rounded bg-neutral-800"
         >
           <Bookmark size={ic} weight="fill" />
         </span>
@@ -151,7 +151,7 @@ export const Glifo: React.FC<{ tipo: Tipo; nome?: string; size?: number }> = ({
       return (
         <span
           style={s}
-          className="grid place-items-center rounded-full bg-neutral-700 text-[10px] font-semibold text-neutral-100"
+          className="grid place-items-center rounded-full bg-neutral-700 text-2xs font-semibold text-neutral-100"
         >
           {iniciais(nome)}
         </span>
@@ -166,7 +166,7 @@ export const Glifo: React.FC<{ tipo: Tipo; nome?: string; size?: number }> = ({
       return (
         <span
           style={{ borderColor: COR_ATLAS.fonte }}
-          className="rounded border-l-2 bg-neutral-800 px-1.5 py-0.5 text-[10px] text-neutral-300"
+          className="rounded border-l-2 bg-neutral-800 px-1.5 py-0.5 text-2xs text-neutral-300"
         >
           Task
         </span>
@@ -228,7 +228,7 @@ export const Constelacao: React.FC<Props> = ({ lang, ativo, onAtivo, t }) => {
   return (
     <div className="relative">
       <div
-        className="relative aspect-[3/4] w-full overflow-hidden rounded-2xl border border-white/10 bg-neutral-900/40 sm:aspect-[var(--ar)]"
+        className="relative aspect-[3/4] w-full overflow-hidden rounded-xl border border-white/10 bg-neutral-900/40 sm:aspect-[var(--ar)]"
         // no celular o quadro fica em pé: as posições são %, então os pontos se espalham na altura
         style={{ '--ar': `${W} / ${H}` } as React.CSSProperties}
         onClick={() => onAtivo(null)}
@@ -301,7 +301,7 @@ export const Constelacao: React.FC<Props> = ({ lang, ativo, onAtivo, t }) => {
               </span>
               <span
                 className={cn(
-                  'pointer-events-none absolute top-full mt-1 max-w-[120px] md:max-w-[180px] truncate whitespace-nowrap text-[11px] leading-tight',
+                  'pointer-events-none absolute top-full mt-1 max-w-[120px] md:max-w-[180px] truncate whitespace-nowrap text-2xs leading-tight',
                   tipo === 'marca'
                     ? 'mt-3 text-sm font-semibold text-neutral-100'
                     : 'text-neutral-300',
@@ -316,7 +316,7 @@ export const Constelacao: React.FC<Props> = ({ lang, ativo, onAtivo, t }) => {
           );
         })}
 
-        <div className="pointer-events-none absolute left-4 top-3 flex items-center gap-2 text-[11px] text-neutral-500">
+        <div className="pointer-events-none absolute left-4 top-3 flex items-center gap-2 text-2xs text-neutral-500">
           <span className="font-redhatmono">{t('atlas.demoLabel')}</span>
         </div>
         {ativo ? (
@@ -326,12 +326,12 @@ export const Constelacao: React.FC<Props> = ({ lang, ativo, onAtivo, t }) => {
               e.stopPropagation();
               onAtivo(null);
             }}
-            className="absolute right-3 top-3 rounded-full bg-neutral-800/80 px-3 py-1 text-[11px] text-neutral-300 transition-colors hover:text-white"
+            className="absolute right-3 top-3 rounded-full bg-neutral-800/80 px-3 py-1 text-2xs text-neutral-300 transition-colors hover:text-white"
           >
             {t('atlas.demoReset')}
           </button>
         ) : (
-          <span className="pointer-events-none absolute right-4 top-3 hidden text-[11px] text-neutral-500 sm:block">
+          <span className="pointer-events-none absolute right-4 top-3 hidden text-2xs text-neutral-500 sm:block">
             {t('atlas.demoHint')}
           </span>
         )}
@@ -347,13 +347,13 @@ export const Constelacao: React.FC<Props> = ({ lang, ativo, onAtivo, t }) => {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
               transition={{ duration: DUR.fast, ease: EASE_OUT }}
-              className="flex gap-4 rounded-2xl border border-white/10 bg-neutral-900/60 p-4"
+              className="flex gap-4 rounded-xl border border-white/10 bg-neutral-900/60 p-4"
             >
               <div className="pt-0.5">
                 <Glifo tipo={tipoDe(card)} nome={tx(card.titulo)} size={26} />
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-[11px] uppercase tracking-wider text-neutral-500">
+                <p className="text-2xs uppercase tracking-wider text-neutral-500">
                   {t(`atlas.kinds.${tipoDe(card)}`)}
                   {card.quando && (
                     <span className="ml-2 normal-case tracking-normal">· {card.quando}</span>
