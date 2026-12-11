@@ -49,14 +49,15 @@ import { MediaTile } from '@/components/ui/MediaTile';
 /** Narrow translate signature — matches useTranslation's `t`. */
 type TFn = (key: string, params?: Record<string, string | number>) => string;
 
+/** Mockup é aplicação da marca: todo resultado salvo vai pro capítulo 07 (Aplicações). */
+const saveAs = 'application' as const;
+
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   guideline: BrandGuideline;
   /** Seed the scene prompt (e.g. from an interactive suggestion → one-tap generate). */
   initialPrompt?: string;
-  /** 'application' = saved results land in chapter 07 (Aplicações), not the imagery kit. */
-  saveAs?: 'application';
 }
 
 interface Suggestion {
@@ -110,7 +111,6 @@ export const BrandMockupDialog: React.FC<Props> = ({
   onOpenChange,
   guideline,
   initialPrompt,
-  saveAs,
 }) => {
   const { t } = useTranslation();
   const { onCreditPackagesModalOpen } = useLayout();
@@ -446,16 +446,14 @@ export const BrandMockupDialog: React.FC<Props> = ({
         } else {
           await brandGuidelineApi.uploadMediaFromUrl(guideline.id, url, label, 'image', saveAs);
         }
-        toast.success(
-          saveAs ? t('brandbook.apps.savedOne') : t('brandMockupDialog.toast.savedToMediaKit')
-        );
+        toast.success(t('brandbook.apps.savedOne'));
       } catch (err: any) {
         toast.error(err.message || t('brandMockupDialog.toast.saveError'));
       } finally {
         setSaving(false);
       }
     },
-    [guideline.id, saveAs, t]
+    [guideline.id, t]
   );
 
   const handleSaveAll = useCallback(async () => {
@@ -487,15 +485,8 @@ export const BrandMockupDialog: React.FC<Props> = ({
     }
     setSaved(true);
     setSaving(false);
-    toast.success(
-      saveAs
-        ? t('brandbook.apps.savedMany', { count })
-        : t('brandMockupDialog.toast.savedAllToMediaKit', {
-            count,
-            plural: count !== 1 ? 's' : '',
-          })
-    );
-  }, [batchResults, guideline.id, saveAs, t]);
+    toast.success(t('brandbook.apps.savedMany', { count }));
+  }, [batchResults, guideline.id, t]);
 
   const handleDownload = useCallback((url: string, name: string) => {
     downloadImage(url, name);
