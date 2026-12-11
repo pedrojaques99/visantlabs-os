@@ -3201,11 +3201,13 @@ router.post('/webhook', webhookRateLimiter, async (req, res) => {
 
 /**
  * E-mail do checkout bate com o do cadastro mesmo com caixa diferente ("Joao@" x "joao@").
- * `$in` (e não regex) pra continuar usando o índice de email.
+ * `$in` (e não regex) pra continuar usando o índice de email. Só aceita string: o e-mail vem
+ * do corpo do webhook, e um objeto ali ({ $ne: null }) virava injeção de consulta no Mongo.
  */
-function emailMatch(email: string) {
-  const lower = email.toLowerCase();
-  return lower === email ? email : { $in: [email, lower] };
+function emailMatch(email: unknown) {
+  const raw = typeof email === 'string' ? email.trim() : '';
+  if (!raw) return { $in: [] as string[] }; // não bate em ninguém
+  return { $in: [raw, raw.toLowerCase()] };
 }
 
 // ========== ABACATEPAY ENDPOINTS ==========
