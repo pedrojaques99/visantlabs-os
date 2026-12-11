@@ -31,7 +31,7 @@ import {
   buildErrorPage,
 } from './oauth-pages.js';
 import { firstPartyClient, ensureFirstPartyClient } from '../lib/oauth-first-party.js';
-import { appBrandFor } from '../lib/app-brands.js';
+import { appBrandFor, knownAppFor } from '../lib/app-brands.js';
 
 const router = express.Router();
 
@@ -411,6 +411,7 @@ router.get('/oauth/authorize', async (req, res) => {
           authorizeUrl,
           googleFailed: req.query.login_error === 'google',
           brand: appBrandFor({ clientId: client_id }),
+          known: knownAppFor(redirect_uri),
         })
       );
     }
@@ -462,6 +463,7 @@ router.get('/oauth/authorize', async (req, res) => {
         scopes: resolvedScopes.join(' '),
         hidden: hiddenFields,
         brand: appBrandFor({ clientId: client_id }),
+        known: knownAppFor(redirect_uri),
       })
     );
   } catch (err) {

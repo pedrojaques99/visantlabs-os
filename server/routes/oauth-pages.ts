@@ -22,7 +22,7 @@ import {
   XIcon as X,
 } from '@phosphor-icons/react/ssr';
 import { FRONTEND_BASE_URL } from '../lib/mcp-constants.js';
-import { accentTokens, type AppBrand } from '../lib/app-brands.js';
+import { accentTokens, type AppBrand, type KnownApp } from '../lib/app-brands.js';
 
 // ── Idioma ────────────────────────────────────────────────────────────────────
 
@@ -94,6 +94,7 @@ const T = {
     endorsedBy: 'by',
     signInWith: 'Entrar com',
     unverified: 'App externo, não verificado pela Visant.',
+    knownApp: (host: string) => `App externo. Você volta pra ${host}.`,
     familyLead: 'Uma conta Visant entra em todos os apps da Visant.',
     partnerLead: (app: string) => `O ${app} usa sua conta Visant pra você entrar.`,
   },
@@ -158,6 +159,7 @@ const T = {
     endorsedBy: 'by',
     signInWith: 'Sign in with',
     unverified: 'External app, not verified by Visant.',
+    knownApp: (host: string) => `External app. You go back to ${host}.`,
     familyLead: 'One Visant account signs you into every Visant app.',
     partnerLead: (app: string) => `${app} uses your Visant account to sign you in.`,
   },
@@ -466,8 +468,10 @@ ${p.body}
 }
 
 /** App externo (cadastro aberto): o nome é o que ele mesmo disse, sem selo da Visant. */
-const unverifiedNote = (t: (typeof T)[OAuthLang]) =>
-  `\n        <p class="note">${t.unverified}</p>`;
+const unverifiedNote = (t: (typeof T)[OAuthLang], known?: KnownApp | null) =>
+  known
+    ? `\n        <p class="lead">${esc(t.knownApp(known.host))}</p>`
+    : `\n        <p class="note">${t.unverified}</p>`;
 
 const revokeFoot = (t: (typeof T)[OAuthLang]) =>
   `<p class="foot">${t.revokeHint} <a class="link" href="${FRONTEND_BASE_URL}/settings/connected-apps" target="_blank" rel="noopener">${t.revokeLink}</a>.</p>`;
@@ -591,11 +595,13 @@ export function buildLoginPage(p: {
   googleFailed?: boolean;
   /** Marca do app, do registro (app-brands.ts). null = app externo, tela neutra. */
   brand?: AppBrand | null;
+  /** App externo reconhecido pelo host do redirect_uri (só quando não há marca). */
+  known?: KnownApp | null;
 }): string {
   const t = T[p.lang];
   const { pathname, search } = new URL(p.authorizeUrl);
   const b = p.brand;
-  const title = b ? t.signInWithTitle(b.name) : t.signInTitle(p.clientName);
+  const title = b ? t.signInWithTitle(b.name) : t.signInTitle(p.known?.name ?? p.clientName);
   const lead = !b ? t.signInLead : b.tier === 'partner' ? t.partnerLead(b.name) : t.familyLead;
   return page({
     lang: p.lang,
@@ -605,7 +611,7 @@ export function buildLoginPage(p: {
     <section class="card">${coverBand(b)}
       <div>
         <h1>${esc(title)}</h1>
-        <p class="lead">${esc(lead)}</p>${b ? '' : unverifiedNote(t)}
+        <p class="lead">${esc(lead)}</p>${b ? '' : unverifiedNote(t, p.known)}
       </div>${googleBlock(t)}
       <form class="form" id="signin" novalidate>${credentialFields(t, false)}
         <p class="alert" id="alert" role="alert">${p.googleFailed ? t.googleFailed : ''}</p>
@@ -629,6 +635,8 @@ export function buildConsentPage(p: {
   hidden: Record<string, string>;
   /** Marca do app, do registro (app-brands.ts). null = app externo, tela neutra. */
   brand?: AppBrand | null;
+  /** App externo reconhecido pelo host do redirect_uri (só quando não há marca). */
+  known?: KnownApp | null;
 }): string {
   const t = T[p.lang];
   const hidden = Object.entries(p.hidden)
@@ -643,7 +651,7 @@ export function buildConsentPage(p: {
     body: `
     <section class="card">${coverBand(b)}
       <div>
-        <h1>${esc(t.consentTitle(b ? b.name : p.clientName))}</h1>${b ? '' : unverifiedNote(t)}
+        <h1>${esc(t.consentTitle(b ? b.name : (p.known?.name ?? p.clientName)))}</h1>${b ? '' : unverifiedNote(t, p.known)}
       </div>
       ${whoBlock(t, p.accountEmail, p.switchAccountUrl)}
       ${scopeList(t, p.scopes)}
