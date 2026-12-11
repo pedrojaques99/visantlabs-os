@@ -2908,9 +2908,15 @@ router.post('/webhook', webhookRateLimiter, async (req, res) => {
           });
 
           const currentTier = user?.subscriptionTier || 'free';
-          const currentPeriodEnd = user?.creditsResetDate
-            ? new Date(user.creditsResetDate).getTime()
+          // Período cujos créditos já foram entregues. `creditsResetDate` avança mesmo com a
+          // assinatura em past_due; sem este marco, a renovação paga depois (past_due → active)
+          // não zerava o uso do mês.
+          const grantedPeriodEnd = user?.creditsPeriodEnd
+            ? new Date(user.creditsPeriodEnd).getTime()
             : null;
+          const currentPeriodEnd =
+            grantedPeriodEnd ??
+            (user?.creditsResetDate ? new Date(user.creditsResetDate).getTime() : null);
           const newPeriodEnd = ((subscription as any).current_period_end as number) * 1000;
 
           // Get plan info from Stripe metadata
@@ -2943,6 +2949,7 @@ router.post('/webhook', webhookRateLimiter, async (req, res) => {
           // Reset credits if period renewed or plan changed
           if (subscription.status === 'active' && (planChanged || periodRenewed)) {
             updateData.creditsUsed = 0;
+            updateData.creditsPeriodEnd = new Date(newPeriodEnd);
             // creditsUsed now tracks ALL credits used (both earned and monthly)
             // When resetting, we only reset creditsUsed to 0
             // totalCreditsEarned is not affected (it was already deducted when used)

@@ -4,6 +4,21 @@ import { connectToMongoDB, getDb } from '../db/mongodb.js';
 import { AuthRequest } from './auth.js';
 import { FREE_GENERATIONS_LIMIT, FREE_MONTHLY_CREDITS } from '../lib/credits.js';
 
+/**
+ * Próxima data de renovação dos créditos. Fim de assinatura já vencido (ex.: past_due sem
+ * webhook novo) não pode virar a próxima data: ela ficaria no passado e o uso seria zerado a
+ * cada requisição. Usado aqui e no MCP.
+ */
+export function nextCreditsResetDate(
+  user: { subscriptionEndDate?: Date | string | null },
+  now = new Date()
+): Date {
+  const subscriptionEnd = user.subscriptionEndDate ? new Date(user.subscriptionEndDate) : null;
+  return subscriptionEnd && subscriptionEnd > now
+    ? subscriptionEnd
+    : new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+}
+
 // Helper function to renew credits if reset date has passed
 const renewCreditsIfNeeded = async (user: any, db: any) => {
   const creditsResetDate = user.creditsResetDate ? new Date(user.creditsResetDate) : null;
@@ -18,9 +33,7 @@ const renewCreditsIfNeeded = async (user: any, db: any) => {
     // totalCreditsEarned is not affected (it was already deducted when used)
 
     // Calculate next reset date (30 days from now for free users, or use subscriptionEndDate)
-    const nextResetDate = user.subscriptionEndDate
-      ? new Date(user.subscriptionEndDate)
-      : new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
+    const nextResetDate = nextCreditsResetDate(user, now);
 
     await db.collection('users').updateOne(
       { _id: user._id },

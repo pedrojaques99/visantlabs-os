@@ -253,9 +253,8 @@ async function computeQuotaMeta(userId: string) {
   let creditsUsed = user.creditsUsed || 0;
   const creditsResetDate = user.creditsResetDate ? new Date(user.creditsResetDate) : null;
   if (creditsResetDate && new Date() >= creditsResetDate) {
-    const nextReset = user.subscriptionEndDate
-      ? new Date(user.subscriptionEndDate)
-      : new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+    const { nextCreditsResetDate } = await import('../middleware/subscription.js');
+    const nextReset = nextCreditsResetDate({ subscriptionEndDate: user.subscriptionEndDate });
     await db
       .collection('users')
       .updateOne({ _id: user._id }, { $set: { creditsUsed: 0, creditsResetDate: nextReset } });

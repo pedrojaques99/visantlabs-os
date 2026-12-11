@@ -55,6 +55,9 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
   // Note: Payment Links redirect to /thank-you page, not back to modal
   // This effect handles legacy Checkout Session redirects only
   useEffect(() => {
+    // Fechado, o modal não mexe na URL: o Layout é quem acompanha a volta do checkout
+    // (session_id), e um reload aqui matava essa checagem.
+    if (!isOpen) return;
     const urlParams = new URLSearchParams(window.location.search);
     const sessionId = urlParams.get('session_id');
     const canceled = urlParams.get('canceled');
@@ -69,7 +72,7 @@ export const SubscriptionModal: React.FC<SubscriptionModalProps> = ({
       window.history.replaceState({}, '', window.location.pathname);
       setError(t('subscription.paymentCanceled'));
     }
-  }, [onClose, t]);
+  }, [isOpen, onClose, t]);
 
   const handleSubscribe = () => {
     setIsLoading(true);

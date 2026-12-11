@@ -2,6 +2,26 @@
 
 Leitura completa (sem edição). Confiança: **H** = caminho verificado no código; **M** = depende de config do provedor (Stripe/AbacatePay) que não dá pra ver daqui.
 
+## Status (2026-12-11, fim da rodada)
+
+| #    | Item                                                                                 | Status                                                                                                                                                                  |
+| ---- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1-2  | Estorno em dobro / Playground gerando crédito                                        | Corrigido (#332); Playground desligado por flag                                                                                                                         |
+| 3-4  | Webhook sem `paid` / 200 em falha                                                    | Corrigido (#332). **Dono:** assinar `checkout.session.async_payment_succeeded` no Stripe                                                                                |
+| 5    | `pending_payments` duplicado / email null                                            | Corrigido (#334), índice único                                                                                                                                          |
+| 6    | Reembolso não retira créditos                                                        | Corrigido (#334): retira os não usados, sem negativo                                                                                                                    |
+| 7    | Reset mensal pulado em past_due → pago                                               | Corrigido (#338): marco `creditsPeriodEnd`; e o reset preguiçoso não grava mais data vencida (zerava a cada requisição)                                                 |
+| 8-10 | Comprador anônimo, PIX compartilhado, moeda trocada                                  | Corrigido (#332)                                                                                                                                                        |
+| 11   | Casamento por valor frouxo                                                           | Moeda cruzada corrigida (#337). Valor abaixo do preço → menor pacote que cobre: **mantido**, porque só acontece com cupom criado pelo dono, e o webhook já exige `paid` |
+| 12   | `/abacate-webhook` sem segredo                                                       | Sem risco de crédito falso: o serviço confirma cada cobrança na API do AbacatePay antes de creditar; o `/webhook` já exige segredo em produção                          |
+| P1   | Volta do checkout, sucesso sem confirmar, becos sem saída, PIX escondido, AuthButton | Corrigido (#332/#334)                                                                                                                                                   |
+| P1   | /pricing "mais créditos" comprava o pacote mais barato                               | Corrigido (#338): abre o modal de compra do app                                                                                                                         |
+| P1   | SubscriptionModal recarregava a página fechado (matava o polling)                    | Corrigido (#338)                                                                                                                                                        |
+| P1   | ThankYou com preços antigos no analytics                                             | Corrigido (#338): lê `PRICING_TIERS`                                                                                                                                    |
+| P1   | Modal lê pacotes estáticos, /pricing lê do banco                                     | Resolvido pelo caminho oposto: /pricing usa o modal; os pacotes são a constante travada por teste (docs = servidor = modal)                                             |
+| P2   | Foco, aria, toggles, alvos de toque, tokens                                          | Corrigido (#334)                                                                                                                                                        |
+| P2   | Som de clique no modal                                                               | Mantido: escolha de marca; é baixo (0.3) e falha em silêncio                                                                                                            |
+
 ## Já corrigido nesta rodada
 
 - Modal "Quanto rende": só modelos principais com logo e selo, via `getFeaturedCreditYields()` (src/utils/creditCalculator.ts).
