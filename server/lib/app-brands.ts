@@ -209,3 +209,40 @@ export function accentTokens(hex: string, minText = AA_TEXT): AccentTokens | nul
     ringDark: ring(PAGE_BG.dark),
   };
 }
+
+// ── Apps externos conhecidos (pelo endereço de volta) ─────────────────────────
+
+/**
+ * Agentes e apps de fora que a gente reconhece pelo HOST do redirect_uri. O código de
+ * acesso só chega nesse host, então o nome não dá pra forjar trocando o client_name do
+ * cadastro aberto. Não são da Visant nem parceiros: só nome em texto, sem logo, sem cor,
+ * e sem o aviso de "não verificado".
+ */
+export interface KnownApp {
+  name: string;
+  host: string;
+}
+
+const KNOWN_APP_HOSTS: ReadonlyArray<{ name: string; hosts: readonly string[] }> = [
+  { name: 'Claude', hosts: ['claude.ai', 'claude.com'] },
+  { name: 'ChatGPT', hosts: ['chatgpt.com', 'chat.openai.com'] },
+];
+
+/** Só https e host exato (ou subdomínio) da lista. Qualquer outra coisa = desconhecido. */
+export function knownAppFor(redirectUri: string | null | undefined): KnownApp | null {
+  if (!redirectUri) return null;
+  let url: URL;
+  try {
+    url = new URL(redirectUri);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:') return null;
+  const host = url.hostname.toLowerCase();
+  for (const app of KNOWN_APP_HOSTS) {
+    if (app.hosts.some((h) => host === h || host.endsWith(`.${h}`))) {
+      return { name: app.name, host };
+    }
+  }
+  return null;
+}
