@@ -18,16 +18,18 @@ Os outros fluxos de login: [AUTH_FLOWS.md](./AUTH_FLOWS.md).
 
 ## Escopos
 
-| Escopo                       | Dá acesso a                                       |
-| ---------------------------- | ------------------------------------------------- |
-| `identity`                   | Só `GET /oauth/userinfo`                          |
-| `openid`, `profile`, `email` | Viram `identity` (nomes que libs de login mandam) |
-| `read`, `write`, `generate`  | MCP e API REST (e também `/oauth/userinfo`)       |
+| Escopo                       | Dá acesso a                                                                    |
+| ---------------------------- | ------------------------------------------------------------------------------ |
+| `identity`                   | Só `GET /oauth/userinfo`                                                       |
+| `openid`, `profile`, `email` | Viram `identity` (nomes que libs de login mandam)                              |
+| `read`, `write`, `generate`  | MCP e API REST (e também `/oauth/userinfo`)                                    |
+| `board`                      | Visant Board (ver [Servidores de recurso](#servidores-de-recurso-atlas-board)) |
 
 Sem `scope` na URL, vale o padrão antigo (`read write generate`). **Sempre mande
 `scope=identity`** num login.
 
-Token só com `identity` chamando `/api/mcp` ou a API REST recebe `403 insufficient_scope`.
+Token só com `identity` (ou `identity board`) chamando `/api/mcp` ou a API REST recebe
+`403 insufficient_scope`. `board` sozinho não abre nada do Labs.
 
 ### Gastar crédito da pessoa (texto estruturado)
 
@@ -182,6 +184,134 @@ export const VisantProvider: OAuthConfig<VisantProfile> = {
 
 Callback que o NextAuth usa: `{NEXTAUTH_URL}/api/auth/callback/visant`. Ele precisa estar na
 lista do cliente (ver tabela acima).
+
+## Servidores de recurso (Atlas, Board)
+
+Alguns apps da casa **recebem** token da Visant e precisam conferir quem é a pessoa: o
+Visant Board (quando o Atlas age lá) e o Atlas na nuvem (quando o MCP local manda o token
+do device flow). Cada um tem sua audiência (`aud`, RFC 8707): token com a audiência de um
+deles **só vale lá**. A API do Labs e a MCP recusam (`401 invalid_token`). O servidor
+confere o token em `POST /oauth/introspect` (RFC 7662) com o segredo dele.
+
+Fonte única: `server/lib/oauth-resource-servers.ts`.
+
+| Servidor | client_id      | Audiência (`resource`)                                  | Escopos que o token leva        | Segredo (env)                |
+| -------- | -------------- | ------------------------------------------------------- | ------------------------------- | ---------------------------- |
+| Board    | `visant-board` | `https://www.visant.co` (`https://visant.co` é apelido) | `board`                         | `VISANT_BOARD_CLIENT_SECRET` |
+| Atlas    | `visant-atlas` | `https://atlas.visantlabs.com`                          | `identity`, `generate`, `board` | `VISANT_ATLAS_CLIENT_SECRET` |
+
+O segredo vale só pra introspecção e troca de token. O login desses apps continua público
+com PKCE. Mesmo valor no env do Labs e no do app; vazio no Labs = 401 pra esse servidor.
+
+### Pedir um token com a audiência de um servidor
+
+`resource=<audiência>` em qualquer um destes:
+
+- **Login (`/oauth/authorize`)** ou **device flow (`/oauth/device/code`)**: o token de acesso
+  já sai com `aud` = servidor e escopo = concedido ∩ escopos do servidor. Vem
+  `refresh_token`, e o refresh guarda o grant do Labs: um refresh comum devolve token do Labs.
+- **Refresh com resource** (o Atlas segura 2 tokens do mesmo refresh: um do Labs pra
+  `/api/ai/json`, outro pro Board):
+
+  ```http
+  POST /oauth/token
+  Content-Type: application/x-www-form-urlencoded
+
+  grant_type=refresh_token&refresh_token=<refresh>&client_id=visant-atlas
+  &resource=https://www.visant.co&scope=board
+  ```
+
+  ```json
+  { "access_token": "<jwt>", "token_type": "Bearer", "expires_in": 3600, "scope": "board" }
+  ```
+
+  - **Não vem `refresh_token`** e o refresh **não gira nem ganha vida nova**.
+  - `scope` opcional; só estreita. Pedir escopo fora do concedido ∩ servidor, ou o grant
+    não ter nenhum (ex.: login sem `board`): `400 invalid_scope`.
+  - Refresh inválido ou vencido: `400 invalid_grant`.
+
+### Atlas → Board (passo a passo)
+
+1. Atlas faz login com `scope=identity generate board`. A pessoa vê a linha "Acessar e
+   operar suas demandas no Visant Board". Atlas guarda o `refresh_token`.
+2. Atlas pega o token do Board com o refresh acima (ou troca, ver abaixo).
+3. Atlas chama o Board com `Authorization: Bearer <token>`.
+4. Board confere em `/oauth/introspect` (abaixo).
+5. Regras do Board: aceitar só se `active === true`, `aud === "https://www.visant.co"` e
+   `scope` contém `board`; cache de **no máximo 60 s** (chave = hash do token, nunca além do
+   `exp`); achar o usuário por `(visant, sub)` ([Regra de vínculo](#regra-de-vínculo));
+   vincular por e-mail automaticamente **só com `email_verified: true`**.
+
+### Introspecção
+
+```http
+POST /oauth/introspect
+Authorization: Basic base64(visant-board:<VISANT_BOARD_CLIENT_SECRET>)
+Content-Type: application/x-www-form-urlencoded
+
+token=<access_token>&token_type_hint=access_token
+```
+
+Também aceita `client_id` + `client_secret` no corpo (form ou JSON).
+
+```json
+{
+  "active": true,
+  "sub": "6650f0c2a1b2c3d4e5f60718",
+  "client_id": "visant-atlas",
+  "scope": "board",
+  "aud": "https://www.visant.co",
+  "exp": 1765450000,
+  "iat": 1765446400,
+  "email": "maria@exemplo.com",
+  "email_verified": true
+}
+```
+
+- Cada servidor só enxerga tokens da **própria** audiência. Token de outra audiência
+  (inclusive do Labs), vencido, inválido, de conta apagada ou de app que a pessoa
+  **revogou** (apps conectados / `oauth-revoke-app`): `200 { "active": false }`.
+- Sem autenticação, segredo errado ou segredo vazio no Labs: `401 invalid_client`. Sem
+  `token`: `400 invalid_request`. Limite 600/min por IP. Sempre `Cache-Control: no-store`.
+
+### Troca de token (RFC 8693)
+
+O servidor que recebeu um token com a audiência DELE troca por um token curto pro Labs
+(ex.: Atlas na nuvem chamando `/api/ai/json` com o token que veio do MCP local) ou pra outro
+servidor (ex.: Atlas → Board).
+
+```http
+POST /oauth/token
+Authorization: Basic base64(visant-atlas:<VISANT_ATLAS_CLIENT_SECRET>)
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=urn:ietf:params:oauth:grant-type:token-exchange
+&subject_token=<token com aud https://atlas.visantlabs.com>
+&subject_token_type=urn:ietf:params:oauth:token-type:access_token
+&resource=<vazio = Labs | https://www.visant.co>
+&scope=generate
+```
+
+```json
+{
+  "access_token": "<jwt>",
+  "issued_token_type": "urn:ietf:params:oauth:token-type:access_token",
+  "token_type": "Bearer",
+  "expires_in": 600,
+  "scope": "generate"
+}
+```
+
+- Destino: Labs (sem `resource` ou `https://api.visantlabs.com/api/mcp`) ou outro servidor
+  registrado que não seja quem chama. Outro valor: `400 invalid_target`.
+- Escopo = pedido ∩ do subject ∩ teto do destino. Teto do Labs: `read`, `generate` (nunca
+  `write`). Teto de servidor: os escopos dele. Sobrou nada útil: `400 invalid_scope`.
+- subject inválido, vencido, de outra audiência ou de app revogado: `400 invalid_grant`.
+- Sem segredo / segredo errado: `401 invalid_client`.
+- 10 minutos, **sem `refresh_token`**. `client_id` do token novo = quem trocou (os usos
+  contam pra ele), com `act: { client_id }` e `grant_client_id` = o app que a pessoa autorizou
+  (é esse grant que a revogação derruba).
+- Limite 600/min por IP só nesse grant.
 
 ## Testar local
 

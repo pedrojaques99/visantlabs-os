@@ -10,15 +10,20 @@
  */
 import { prisma } from '../db/prisma.js';
 import type { AppBrandKey } from './app-brands.js';
+import { DEVICE_CODE_GRANT } from './mcp-constants.js';
 
 export interface FirstPartyClient {
   clientId: string;
   name: string;
   redirectUris: string[];
+  /** Padrão: authorization_code + refresh_token. */
+  grantTypes?: string[];
   firstParty: true;
   /** Marca que a tela de login mostra (APP_BRANDS em app-brands.ts). */
   brand: AppBrandKey;
 }
+
+const DEFAULT_GRANT_TYPES = ['authorization_code', 'refresh_token'];
 
 export const FIRST_PARTY_CLIENTS: readonly FirstPartyClient[] = [
   {
@@ -44,6 +49,8 @@ export const FIRST_PARTY_CLIENTS: readonly FirstPartyClient[] = [
       'https://atlas.visantlabs.com/api/auth/callback/visant',
       'http://localhost/api/auth/callback/visant',
     ],
+    // O Atlas também entra pelo device flow.
+    grantTypes: [...DEFAULT_GRANT_TYPES, DEVICE_CODE_GRANT],
     firstParty: true,
   },
   {
@@ -76,32 +83,38 @@ export function firstPartyClient(clientId: string | undefined | null): FirstPart
 
 /**
  * Garante um cliente de primeira mão no banco. Idempotente: cria se faltar; se já
- * existe, só acrescenta endereços de volta que faltarem. Nome e endereços antigos
+ * existe, só acrescenta endereços de volta e grant types que faltarem. Nome e endereços antigos
  * ficam como estão.
  */
 export async function ensureFirstPartyClient(client: FirstPartyClient): Promise<void> {
   // select mínimo: clientes antigos têm updatedAt null e o documento inteiro não lê.
   const existing = await prisma.oAuthClient.findUnique({
     where: { clientId: client.clientId },
-    select: { id: true, redirectUris: true },
+    select: { id: true, redirectUris: true, grantTypes: true },
   });
+  const grantTypes = client.grantTypes ?? DEFAULT_GRANT_TYPES;
   if (!existing) {
     await prisma.oAuthClient.create({
       data: {
         clientId: client.clientId,
         clientName: client.name,
         redirectUris: [...client.redirectUris],
-        grantTypes: ['authorization_code', 'refresh_token'],
+        grantTypes: [...grantTypes],
       },
       select: { id: true },
     });
     return;
   }
   const missing = client.redirectUris.filter((u) => !existing.redirectUris.includes(u));
-  if (missing.length === 0) return;
+  const haveGrants = existing.grantTypes ?? [];
+  const missingGrants = grantTypes.filter((g) => !haveGrants.includes(g));
+  if (missing.length === 0 && missingGrants.length === 0) return;
   await prisma.oAuthClient.update({
     where: { clientId: client.clientId },
-    data: { redirectUris: [...existing.redirectUris, ...missing] },
+    data: {
+      redirectUris: [...existing.redirectUris, ...missing],
+      grantTypes: [...haveGrants, ...missingGrants],
+    },
     select: { id: true },
   });
 }
