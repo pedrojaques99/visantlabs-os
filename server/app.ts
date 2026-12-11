@@ -114,6 +114,7 @@ import {
   MCP_SPEC_VERSION,
   MCP_HINTS,
   DEVICE_CODE_GRANT,
+  isIdentityOnly,
 } from './lib/mcp-constants.js';
 
 export function createApp() {
@@ -535,6 +536,7 @@ export function createApp() {
     const authReq = req as any;
     authReq.userId = undefined;
     authReq.userEmail = undefined;
+    authReq.insufficientScope = false;
     authReq.mcpScopes = ['read', 'write', 'generate']; // default: full access
 
     // 1. Try API key auth (visant_sk_ Bearer tokens) — API keys get full scope
@@ -559,6 +561,13 @@ export function createApp() {
         const aud = decoded.aud;
         const audValid = aud === mcpResource || (Array.isArray(aud) && aud.includes(mcpResource));
         if (decoded.sub && audValid) {
+          // Token só de identidade ("Entrar com Visant") não abre a MCP.
+          if (isIdentityOnly(decoded.scope)) {
+            authReq.insufficientScope = true;
+            setMcpUserId(null);
+            setMcpScopes([]);
+            return false;
+          }
           authReq.userId = decoded.sub;
           authReq.mcpScopes = decoded.scope
             ? decoded.scope.split(' ')
@@ -601,6 +610,21 @@ export function createApp() {
     }
     const mcpApiBase = API_BASE_URL;
     const isAuthenticated = await authenticateMcpRequest(req);
+    if (!isAuthenticated && (req as any).insufficientScope) {
+      res.setHeader(
+        'WWW-Authenticate',
+        `Bearer realm="Visant Labs", error="insufficient_scope", scope="read write generate", resource_metadata="${mcpApiBase}/.well-known/oauth-protected-resource"`
+      );
+      return res.status(403).json({
+        jsonrpc: '2.0',
+        error: {
+          code: -32600,
+          message:
+            'insufficient_scope: this token only grants sign-in (identity). Request read, write or generate to use the MCP.',
+        },
+        id: null,
+      });
+    }
     if (!isAuthenticated) {
       res.setHeader(
         'WWW-Authenticate',

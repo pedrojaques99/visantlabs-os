@@ -17,6 +17,7 @@ import {
   GoogleLogoIcon as GoogleLogo,
   PencilSimpleIcon as PencilSimple,
   SparkleIcon as Sparkle,
+  UserCircleIcon as UserCircle,
   WarningCircleIcon as WarningCircle,
   XIcon as X,
 } from '@phosphor-icons/react/ssr';
@@ -53,6 +54,11 @@ const T = {
     scopeWrite: 'Criar e editar conteúdo em seu nome',
     scopeGenerate: 'Gerar imagens, mockups e criativos',
     scopeGenerateNote: 'Usa os créditos da sua conta',
+    scopeIdentity: 'Ver seu nome, e-mail e foto',
+    signInWithTitle: (app: string) => `Entrar no ${app} com sua conta Visant`,
+    signInWithLead: (app: string) =>
+      `O ${app} vai ver só seu nome, e-mail e foto. Não acessa suas marcas nem seus créditos.`,
+    signInWithReturns: 'Depois, você volta pra',
     returnsTo: 'Depois de permitir, você volta pra',
     oobReturns: 'Depois de permitir, o código aparece aqui pra você colar no agente.',
     deny: 'Recusar',
@@ -107,6 +113,11 @@ const T = {
     scopeWrite: 'Create and edit content on your behalf',
     scopeGenerate: 'Generate images, mockups and creatives',
     scopeGenerateNote: 'Spends your account credits',
+    scopeIdentity: 'See your name, email and photo',
+    signInWithTitle: (app: string) => `Sign in to ${app} with your Visant account`,
+    signInWithLead: (app: string) =>
+      `${app} will only see your name, email and photo. It can't access your brands or credits.`,
+    signInWithReturns: 'Then you go back to',
     returnsTo: 'After you allow, you go back to',
     oobReturns: 'After you allow, the code shows up here for you to paste in your agent.',
     deny: 'Deny',
@@ -194,6 +205,7 @@ const ICON = {
   copy: icon(Copy),
   copied: icon(Check),
   google: icon(GoogleLogo),
+  identity: icon(UserCircle),
 };
 
 const STYLES = `
@@ -368,6 +380,7 @@ const revokeFoot = (t: (typeof T)[OAuthLang]) =>
 function scopeList(t: (typeof T)[OAuthLang], scopes: string): string {
   const set = new Set(scopes.split(/[\s+]+/).filter(Boolean));
   const items = [
+    set.has('identity') && `<li class="scope">${ICON.identity}<span>${t.scopeIdentity}</span></li>`,
     set.has('read') && `<li class="scope">${ICON.read}<span>${t.scopeRead}</span></li>`,
     set.has('write') && `<li class="scope">${ICON.write}<span>${t.scopeWrite}</span></li>`,
     set.has('generate') &&
@@ -539,6 +552,49 @@ export function buildConsentPage(p: {
       </form>
     </section>
     ${revokeFoot(t)}`,
+  });
+}
+
+/**
+ * Login num app da casa ("Entrar com Visant", só escopo identity). Mesmo POST, mesmo
+ * token e mesma validação do consentimento; muda só o texto: é um login, não a
+ * autorização de um agente, então não tem lista de permissões nem "Recusar".
+ */
+export function buildSignInConsentPage(p: {
+  lang: OAuthLang;
+  action: string;
+  appName: string;
+  accountEmail: string | null;
+  switchAccountUrl: string;
+  hidden: Record<string, string>;
+}): string {
+  const t = T[p.lang];
+  const hidden = Object.entries(p.hidden)
+    .filter(([, v]) => v)
+    .map(([k, v]) => `<input type="hidden" name="${esc(k)}" value="${esc(v)}" />`)
+    .join('\n        ');
+  let returnHost = '';
+  try {
+    returnHost = new URL(p.hidden.redirect_uri || '').host;
+  } catch {
+    returnHost = '';
+  }
+  return page({
+    lang: p.lang,
+    title: t.pageSignIn,
+    body: `
+    <section class="card">
+      <div>
+        <h1>${esc(t.signInWithTitle(p.appName))}</h1>
+        <p class="lead">${esc(t.signInWithLead(p.appName))}</p>
+      </div>
+      ${whoBlock(t, p.accountEmail, p.switchAccountUrl)}
+      ${returnHost ? `<p class="dest">${t.signInWithReturns} <span class="mono">${esc(returnHost)}</span>.</p>` : ''}
+      <form method="POST" action="${esc(p.action)}" class="form">
+        ${hidden}
+        <button type="submit" name="action" value="approve" class="btn btn-primary btn-block">${t.continue}</button>
+      </form>
+    </section>`,
   });
 }
 

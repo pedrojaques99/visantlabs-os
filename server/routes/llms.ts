@@ -74,7 +74,7 @@ ${MCP_HINTS.oauthSteps(API_BASE_URL)
   .join('\n')}
 
 Discovery: \`GET ${API_BASE_URL}/.well-known/oauth-authorization-server\`
-Scopes: \`read\`, \`write\`, \`generate\`
+Scopes: \`read\`, \`write\`, \`generate\` (and \`identity\` for sign-in only: \`GET ${API_BASE_URL}/oauth/userinfo\`, not usable on the MCP/API)
 
 **Option B — Device Flow (recommended for agents without a local server)**
 Best for Telegram bots, CLI tools, remote agents. Zero copy-paste — agent polls automatically.
@@ -174,7 +174,7 @@ Accept: application/json
 Full Authorization Code + PKCE (S256) + Dynamic Client Registration. This is the recommended flow for AI agents — no API key needed.
 
 Discovery: \`GET ${API_BASE_URL}/.well-known/oauth-authorization-server\`
-Scopes: \`read\`, \`write\`, \`generate\`
+Scopes: \`read\`, \`write\`, \`generate\` (and \`identity\` for sign-in only: \`GET ${API_BASE_URL}/oauth/userinfo\`, not usable on the MCP/API)
 
 ### Step-by-step OAuth flow for agents:
 

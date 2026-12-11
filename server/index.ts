@@ -89,6 +89,8 @@ if (!process.env.VERCEL) {
     } else {
       // Ensure hot-path indexes once at startup (idempotent, non-blocking).
       ensureCoreIndexes(getDb()).catch(() => {});
+      // Apps da casa com "Entrar com Visant" (idempotente, não apaga nada).
+      import('./lib/oauth-first-party.js').then((m) => m.seedFirstPartyClients()).catch(() => {});
     }
 
     testPrismaConnection().catch(() => {

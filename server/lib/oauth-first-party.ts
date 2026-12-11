@@ -1,0 +1,100 @@
+/**
+ * Apps da própria Visant que usam "Entrar com Visant".
+ *
+ * Não passam pelo cadastro aberto (DCR): o client_id e os endereços de volta ficam
+ * fixos aqui, e o servidor garante o cadastro deles ao subir (sem apagar nada que
+ * já exista). Pra eles, pedindo só `identity`, a tela é de login ("Entrar no X com
+ * sua conta Visant"), sem a lista de permissões de agente.
+ *
+ * localhost vale em qualquer porta (ver redirectUriMatches em routes/oauth.ts).
+ */
+import { prisma } from '../db/prisma.js';
+
+export interface FirstPartyClient {
+  clientId: string;
+  name: string;
+  redirectUris: string[];
+  firstParty: true;
+}
+
+export const FIRST_PARTY_CLIENTS: readonly FirstPartyClient[] = [
+  {
+    clientId: 'visant-board',
+    name: 'Visant Board',
+    // Login (NextAuth) e "Vincular com Visant" (Configurações). Board local roda na 7777.
+    redirectUris: [
+      'https://www.visant.co/api/auth/callback/visant',
+      'https://www.visant.co/api/visant/link/callback',
+      'https://visant.co/api/auth/callback/visant',
+      'https://visant.co/api/visant/link/callback',
+      'http://localhost/api/auth/callback/visant',
+      'http://localhost/api/visant/link/callback',
+    ],
+    firstParty: true,
+  },
+  {
+    clientId: 'visant-atlas',
+    name: 'Visant Atlas',
+    // TODO: incluir o endereço de produção do Atlas quando o domínio estiver definido.
+    redirectUris: ['http://localhost/api/auth/callback/visant'],
+    firstParty: true,
+  },
+  {
+    // client_id que o Builder World já usa em produção: NÃO trocar.
+    clientId: 'a33aec17-14f9-472a-8ec9-5393b7290272',
+    name: 'Builder World',
+    redirectUris: [
+      'https://builder-world-livid.vercel.app/api/auth/visant/volta',
+      'http://localhost/api/auth/visant/volta',
+    ],
+    firstParty: true,
+  },
+];
+
+const byId = new Map(FIRST_PARTY_CLIENTS.map((c) => [c.clientId, c]));
+
+export function firstPartyClient(clientId: string | undefined | null): FirstPartyClient | null {
+  return (clientId && byId.get(clientId)) || null;
+}
+
+/**
+ * Garante um cliente de primeira mão no banco. Idempotente: cria se faltar; se já
+ * existe, só acrescenta endereços de volta que faltarem. Nome e endereços antigos
+ * ficam como estão.
+ */
+export async function ensureFirstPartyClient(client: FirstPartyClient): Promise<void> {
+  // select mínimo: clientes antigos têm updatedAt null e o documento inteiro não lê.
+  const existing = await prisma.oAuthClient.findUnique({
+    where: { clientId: client.clientId },
+    select: { id: true, redirectUris: true },
+  });
+  if (!existing) {
+    await prisma.oAuthClient.create({
+      data: {
+        clientId: client.clientId,
+        clientName: client.name,
+        redirectUris: [...client.redirectUris],
+        grantTypes: ['authorization_code', 'refresh_token'],
+      },
+      select: { id: true },
+    });
+    return;
+  }
+  const missing = client.redirectUris.filter((u) => !existing.redirectUris.includes(u));
+  if (missing.length === 0) return;
+  await prisma.oAuthClient.update({
+    where: { clientId: client.clientId },
+    data: { redirectUris: [...existing.redirectUris, ...missing] },
+    select: { id: true },
+  });
+}
+
+export async function seedFirstPartyClients(): Promise<void> {
+  for (const client of FIRST_PARTY_CLIENTS) {
+    try {
+      await ensureFirstPartyClient(client);
+    } catch (err) {
+      console.error(`[OAuth] seed do cliente ${client.clientId} falhou:`, (err as Error).message);
+    }
+  }
+}

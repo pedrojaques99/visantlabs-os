@@ -4,6 +4,7 @@ import jwt from 'jsonwebtoken';
 import { prisma } from '../db/prisma.js';
 import { authenticate, type AuthRequest } from '../middleware/auth.js';
 import { JWT_SECRET } from '../utils/jwtSecret.js';
+import { isIdentityOnly } from '../lib/mcp-constants.js';
 import { trace as tracePipeline, parseBase64Image } from '@visant/logo-trace';
 import { recordToolUsage } from '../utils/toolUsageTracking.js';
 
@@ -17,9 +18,14 @@ function optionalAuth(req: AuthRequest, _res: unknown, next: NextFunction) {
   const token = req.headers.authorization?.replace('Bearer ', '');
   if (token) {
     try {
-      const decoded = jwt.verify(token, JWT_SECRET) as { userId?: string; sub?: string };
+      const decoded = jwt.verify(token, JWT_SECRET) as {
+        userId?: string;
+        sub?: string;
+        scope?: string;
+      };
       if (decoded.userId) req.userId = decoded.userId;
-      else if (decoded.sub) req.userId = decoded.sub;
+      // Token só de identidade ("Entrar com Visant") não lê cena privada.
+      else if (decoded.sub && !isIdentityOnly(decoded.scope)) req.userId = decoded.sub;
     } catch {
       /* ignore invalid tokens — anonymous access still allowed for public scenes */
     }
