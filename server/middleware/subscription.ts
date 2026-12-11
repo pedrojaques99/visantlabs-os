@@ -20,7 +20,7 @@ export function nextCreditsResetDate(
 }
 
 // Helper function to renew credits if reset date has passed
-const renewCreditsIfNeeded = async (user: any, db: any) => {
+export const renewCreditsIfNeeded = async (user: any, db: any) => {
   const creditsResetDate = user.creditsResetDate ? new Date(user.creditsResetDate) : null;
   const now = new Date();
 

@@ -1,3 +1,4 @@
+import { tierLabel } from '@/utils/tierLabel';
 import { FocusScope } from '@radix-ui/react-focus-scope';
 import React, { useState, useEffect, useRef } from 'react';
 import { useScrollLock } from '@/hooks/useScrollLock';
@@ -752,7 +753,7 @@ export const CreditPackagesModal: React.FC<CreditPackagesModalProps> = ({
                               </div>
                               {subscriptionTier && (
                                 <Badge variant="neutral" className="px-2.5 py-1">
-                                  {subscriptionTier}
+                                  {tierLabel(subscriptionTier)}
                                 </Badge>
                               )}
                             </div>

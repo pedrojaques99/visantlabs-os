@@ -1,3 +1,4 @@
+import { renewCreditsIfNeeded } from '../middleware/subscription.js';
 import express from 'express';
 import Stripe from 'stripe';
 import { authenticate, AuthRequest } from '../middleware/auth.js';
@@ -592,6 +593,9 @@ router.get(
       if (!user) {
         return res.status(404).json({ error: 'User not found' });
       }
+      // A tela de saldo aplica a mesma renovação da geração: sem isso mostrava a data vencida
+      // e o uso do mês passado até a próxima geração.
+      Object.assign(user, (await renewCreditsIfNeeded(user, db)) ?? {});
 
       const freeGenerationsUsed = user.freeGenerationsUsed || 0;
       const subscriptionStatus = user.subscriptionStatus || 'free';
@@ -934,6 +938,7 @@ router.get('/usage', apiRateLimiter, authenticate, async (req: AuthRequest, res,
       return res.status(404).json({ error: 'User not found' });
     }
 
+    Object.assign(user, (await renewCreditsIfNeeded(user, db)) ?? {});
     const freeGenerationsUsed = user.freeGenerationsUsed || 0;
     const hasActiveSubscription = user.subscriptionStatus === 'active';
     const monthlyCredits = user.monthlyCredits || 20;
