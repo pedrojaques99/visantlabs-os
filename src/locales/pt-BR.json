@@ -1301,6 +1301,10 @@
     "inkBleed": {
       "name": "Ink Bleed Machine",
       "description": "Tinta sangrando no papel. Texto ou logo em PNG, SVG, MP4 e GIF, com a sua marca."
+    },
+    "atlas": {
+      "name": "Visant Atlas",
+      "description": "O mapa das decisões de cada marca. Open source, roda na sua máquina."
     }
   },
   "auth": {
@@ -10138,5 +10142,81 @@
         "tagline": "Assinatura"
       }
     }
+  },
+  "atlas": {
+    "seo": {
+      "title": "Visant Atlas: o mapa das decisões de cada marca",
+      "description": "O Atlas guarda o que o cliente aprovou, vetou ou deixou em aberto, e mostra tudo num grafo por marca. Open source, roda na sua máquina, conecta com Claude por MCP."
+    },
+    "eyebrow": "Visant Atlas · open source",
+    "title": "O gosto do cliente, num mapa.",
+    "lead": "Cada marca vira um grafo do que o cliente aprovou, vetou ou deixou em aberto. Designer novo, freela ou IA leem antes de começar e não repetem a rodada que já caiu.",
+    "ctaInstall": "Instalar grátis",
+    "ctaGithub": "Ver no GitHub",
+    "runs": "Roda na sua máquina. Seus dados não saem dela.",
+    "demoLabel": "Mapa de exemplo: Orla Coffee",
+    "demoHint": "Clique num ponto pra focar nele",
+    "demoReset": "Ver tudo",
+    "why": "Por quê",
+    "who": "Quem",
+    "replacedBy": "virou",
+    "replaces": "substitui",
+    "kinds": {
+      "veto": "Veto",
+      "gosto": "Gosto",
+      "aberta": "Em aberto",
+      "fonte": "Fonte da verdade",
+      "trocada": "Trocada",
+      "projeto": "Projeto",
+      "pessoa": "Pessoa",
+      "elemento": "Elemento",
+      "referencia": "Referência",
+      "peca": "Peça",
+      "tarefa": "Tarefa",
+      "marca": "Marca"
+    },
+    "quem": {
+      "cliente": "cliente",
+      "estudio": "estúdio"
+    },
+    "keepsTitle": "O que fica registrado",
+    "keepsLead": "Quatro tipos de decisão, cada um com seu sinal no mapa. Clique pra ver no grafo.",
+    "keeps": {
+      "veto": "O que o cliente não quer nunca mais ver.",
+      "gosto": "O caminho que ele aprovou, e por quê.",
+      "aberta": "A pergunta que ainda espera resposta.",
+      "fonte": "Qual arquivo manda quando duas versões brigam."
+    },
+    "seeOnMap": "Ver no mapa",
+    "changeTitle": "Quando o cliente muda de ideia, o mapa lembra",
+    "changeLead": "A decisão antiga não some: fica riscada e aponta pra nova, com a frase que fez mudar. Meses depois, ninguém volta pro azul.",
+    "changeQuote": "“parece que a gente vende prancha”",
+    "changeQuoteWho": "Davi Rocha, dono da Orla",
+    "viewsTitle": "O mesmo mapa, do jeito que a pergunta pede",
+    "views": {
+      "tempo": "Linha do tempo",
+      "quadro": "Quadro",
+      "camadas": "Camadas"
+    },
+    "viewsCaption": {
+      "tempo": "O que mudou e quando, com as trocas ligadas.",
+      "quadro": "Decisões por tipo, como um quadro de trabalho.",
+      "camadas": "A marca no centro, as decisões em anéis."
+    },
+    "aiTitle": "Sua IA lê a marca antes de começar",
+    "aiLead": "O Atlas também é um servidor MCP. O Claude, ou outro agente, consulta os vetos e o gosto antes de gerar qualquer coisa, e registra o que foi decidido na conversa.",
+    "aiPoints": [
+      "Mesmas permissões da tela: freela vê só as marcas dele.",
+      "O agente propõe; nada entra no mapa sem alguém confirmar.",
+      "Conecta Linear, GitHub, Board ou um CSV pelas tarefas."
+    ],
+    "installTitle": "Instale em um minuto",
+    "installLead": "Precisa de Node 22 ou mais novo. Vem com duas marcas de exemplo pra você clicar à vontade.",
+    "steps": ["Baixe o código", "Instale", "Abra o Atlas"],
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "doctor": "Algo estranho? Rode npm run doctor: ele diz o que falta e como resolver.",
+    "privacy": "Seus dados ficam em workspace/, fora do git. O código é aberto; o gosto dos seus clientes, não.",
+    "aiResult": "gerando a embalagem: sem azul, sem clichê de praia"
   }
 }

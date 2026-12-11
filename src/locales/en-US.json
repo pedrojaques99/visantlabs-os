@@ -1301,6 +1301,10 @@
     "inkBleed": {
       "name": "Ink Bleed Machine",
       "description": "Ink bleeding into paper. Text or logo as PNG, SVG, MP4 and GIF, on your brand."
+    },
+    "atlas": {
+      "name": "Visant Atlas",
+      "description": "A map of the decisions behind every brand. Open source, runs on your machine."
     }
   },
   "auth": {
@@ -10138,5 +10142,81 @@
         "tagline": "Tagline"
       }
     }
+  },
+  "atlas": {
+    "seo": {
+      "title": "Visant Atlas: a map of the decisions behind every brand",
+      "description": "Atlas keeps what the client approved, vetoed or left open, and shows it as one graph per brand. Open source, runs on your machine, connects to Claude over MCP."
+    },
+    "eyebrow": "Visant Atlas · open source",
+    "title": "Your client’s taste, on a map.",
+    "lead": "Every brand becomes a graph of what the client approved, vetoed or left open. A new designer, a freelancer or an AI reads it before starting, and nobody repeats the round that already failed.",
+    "ctaInstall": "Install for free",
+    "ctaGithub": "View on GitHub",
+    "runs": "Runs on your machine. Your data never leaves it.",
+    "demoLabel": "Example map: Orla Coffee",
+    "demoHint": "Click a point to focus on it",
+    "demoReset": "Show all",
+    "why": "Why",
+    "who": "Who",
+    "replacedBy": "became",
+    "replaces": "replaces",
+    "kinds": {
+      "veto": "Veto",
+      "gosto": "Taste",
+      "aberta": "Open",
+      "fonte": "Source of truth",
+      "trocada": "Replaced",
+      "projeto": "Project",
+      "pessoa": "Person",
+      "elemento": "Element",
+      "referencia": "Reference",
+      "peca": "Piece",
+      "tarefa": "Task",
+      "marca": "Brand"
+    },
+    "quem": {
+      "cliente": "client",
+      "estudio": "studio"
+    },
+    "keepsTitle": "What gets recorded",
+    "keepsLead": "Four kinds of decision, each with its own mark on the map. Click one to see it in the graph.",
+    "keeps": {
+      "veto": "What the client never wants to see again.",
+      "gosto": "The direction they approved, and why.",
+      "aberta": "The question still waiting for an answer.",
+      "fonte": "Which file wins when two versions disagree."
+    },
+    "seeOnMap": "See on the map",
+    "changeTitle": "When the client changes their mind, the map remembers",
+    "changeLead": "The old decision doesn’t vanish: it’s struck through and points to the new one, with the line that changed it. Months later, nobody goes back to blue.",
+    "changeQuote": "“it looks like we sell boards”",
+    "changeQuoteWho": "Davi Rocha, owner of Orla",
+    "viewsTitle": "The same map, shaped by the question",
+    "views": {
+      "tempo": "Timeline",
+      "quadro": "Board",
+      "camadas": "Layers"
+    },
+    "viewsCaption": {
+      "tempo": "What changed and when, with replacements linked.",
+      "quadro": "Decisions by kind, like a work board.",
+      "camadas": "The brand at the center, decisions in rings."
+    },
+    "aiTitle": "Your AI reads the brand before it starts",
+    "aiLead": "Atlas is also an MCP server. Claude, or any agent, checks the vetoes and the taste before generating anything, and records what was decided in the conversation.",
+    "aiPoints": [
+      "Same permissions as the page: a freelancer sees only their brands.",
+      "The agent proposes; nothing enters the map until someone confirms.",
+      "Pulls tasks from Linear, GitHub, Board or a CSV."
+    ],
+    "installTitle": "Install in a minute",
+    "installLead": "Needs Node 22 or newer. Comes with two example brands you can click around freely.",
+    "steps": ["Get the code", "Install", "Open Atlas"],
+    "copy": "Copy",
+    "copied": "Copied",
+    "doctor": "Something off? Run npm run doctor: it says what is missing and how to fix it.",
+    "privacy": "Your data lives in workspace/, outside git. The code is open; your clients’ taste is not.",
+    "aiResult": "generating the packaging: no blue, no beach clichés"
   }
 }
