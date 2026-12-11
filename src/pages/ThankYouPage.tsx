@@ -8,6 +8,8 @@ import { useLayout } from '@/hooks/useLayout';
 import { subscriptionService } from '../services/subscriptionService';
 import type { SubscriptionStatus } from '../services/subscriptionService';
 import { trackPurchase } from '@/utils/analytics';
+import { getUserLocale } from '@/utils/localeUtils';
+import { PRICING_TIERS, yearlyTotal } from './pricing/pricingTiers';
 import { useRef } from 'react';
 
 interface ThankYouPageProps {
@@ -27,16 +29,16 @@ export const ThankYouPage: React.FC<ThankYouPageProps> = ({ planName, planCredit
     // Track purchase in Himetrica
     if (!trackedRef.current) {
       if (planName) {
-        // Find price based on plan name (heuristic)
-        const priceMap: Record<string, number> = {
-          Pro: 9.99,
-          Vision: 19.99,
-          'Pro Anual': 99.9,
-          'Vision Anual': 199.9,
-        };
+        // Preço da tabela oficial dos planos (a mesma do /pricing), não de um mapa à parte.
+        const name = planName.toLowerCase();
+        const tier = PRICING_TIERS.find((t) => name.includes(t.id));
+        const yearly = /anual|year/.test(name) || /year/.test(interval || '');
+        const currency = getUserLocale().currency === 'USD' ? 'USD' : 'BRL';
+        const monthly = tier?.monthlyList[currency] ?? 0;
         trackPurchase({
-          product_id: planName.toLowerCase().replace(/\s+/g, '_'),
-          price: priceMap[planName] || 0,
+          product_id: name.replace(/\s+/g, '_'),
+          price: yearly ? yearlyTotal(monthly) : monthly,
+          currency,
           credits: planCredits,
         });
         trackedRef.current = true;

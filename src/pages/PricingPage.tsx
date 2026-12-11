@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Check, CreditCard, Zap } from '@/lib/ui/icons';
 import { getUserLocale, type CurrencyInfo } from '@/utils/localeUtils';
-import { getCreditPackageLink } from '@/utils/creditPackages';
+import { useLayout } from '@/hooks/useLayout';
 import { useTranslation } from '@/hooks/useTranslation';
 import { trackEvent } from '@/utils/analytics';
 import {
@@ -19,7 +19,6 @@ import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { MicroTitle } from '../components/ui/MicroTitle';
 import { cn } from '../lib/utils';
-import { authService, type User } from '../services/authService';
 import { getPricingCopy } from './pricing/pricingCopy';
 import {
   PRICING_TIERS,
@@ -41,20 +40,13 @@ export const PricingPage: React.FC = () => {
   const [currencyInfo, setCurrencyInfo] = useState<CurrencyInfo | null>(null);
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
   const [subscriptionPlans, setSubscriptionPlans] = useState<Product[]>([]);
-  const [creditPackages, setCreditPackages] = useState<Product[]>([]);
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { onCreditPackagesModalOpen } = useLayout();
 
   const currency: Currency = currencyInfo?.currency === 'USD' ? 'USD' : 'BRL';
 
   useEffect(() => {
     setCurrencyInfo(getUserLocale());
     productService.getSubscriptionPlans().then(setSubscriptionPlans);
-    productService.getCreditPackages().then(setCreditPackages);
-    authService
-      .verifyToken()
-      .then((user) => user && setCurrentUser(user))
-      .catch((err) => console.error('Auth verification failed:', err));
   }, []);
 
   // Assinatura: reaproveita o payment link real da API (mesmo fluxo Stripe/Abacate
@@ -75,33 +67,11 @@ export const PricingPage: React.FC = () => {
     navigate('/');
   };
 
-  // Pacote avulso de créditos (rodapé discreto) — mesmo Stripe Payment Link
-  // com client_reference_id que o fluxo antigo usava, pego o pacote mais barato.
-  const handleBuyCredits = async () => {
-    if (creditPackages.length === 0) return;
-    const pkg = creditPackages[0];
-    const user = currentUser || (await authService.ensureAuthenticated());
-
-    localStorage.setItem(
-      'credit_purchase_pending',
-      JSON.stringify({ timestamp: Date.now(), credits: pkg.credits })
-    );
-
-    let paymentLink = currency === 'USD' ? pkg.paymentLinkUSD : pkg.paymentLinkBRL;
-    if (!paymentLink) paymentLink = getCreditPackageLink(pkg.credits, currency);
-    if (!paymentLink) {
-      setError('Payment link not found for this package');
-      return;
-    }
-
-    const separator = paymentLink.includes('?') ? '&' : '?';
-    const params: string[] = [];
-    if (user?.id) params.push(`client_reference_id=${user.id}`);
-    if (user?.email) params.push(`prefilled_email=${encodeURIComponent(user.email)}`);
-    trackEvent('checkout_started', { type: 'credit_package', credits: pkg.credits, currency });
-    window.location.href = params.length
-      ? `${paymentLink}${separator}${params.join('&')}`
-      : paymentLink;
+  // Pacote avulso: abre o MESMO modal de compra do app (escolha de pacote, PIX, comprador
+  // identificado). Antes comprava sempre o pacote mais barato, sem escolha.
+  const handleBuyCredits = () => {
+    trackEvent('credit_modal_opened', { source: 'pricing' });
+    onCreditPackagesModalOpen();
   };
 
   return (
@@ -133,12 +103,6 @@ export const PricingPage: React.FC = () => {
               </BreadcrumbList>
             </BreadcrumbWithBack>
           </div>
-
-          {error && (
-            <div className="bg-destructive/10 border border-destructive/30 rounded-md p-4 text-sm text-destructive mb-8 text-center">
-              {error}
-            </div>
-          )}
 
           {/* Header */}
           <div className="text-center mb-10 md:mb-12">
@@ -325,20 +289,18 @@ export const PricingPage: React.FC = () => {
           <p className="mt-6 text-center text-xs text-muted-foreground">{copy.byokBadge}</p>
 
           {/* Rodapé: pacote avulso de créditos, discreto */}
-          {creditPackages.length > 0 && (
-            <div className="mt-14 text-center flex items-center justify-center gap-2 flex-wrap">
-              <MicroTitle as="span" className="text-muted-foreground">
-                {copy.moreCreditsQuestion}
-              </MicroTitle>
-              <Button
-                variant="link"
-                onClick={handleBuyCredits}
-                className="text-xs text-muted-foreground hover:text-foreground h-auto p-0"
-              >
-                {copy.moreCreditsCta}
-              </Button>
-            </div>
-          )}
+          <div className="mt-14 text-center flex items-center justify-center gap-2 flex-wrap">
+            <MicroTitle as="span" className="text-muted-foreground">
+              {copy.moreCreditsQuestion}
+            </MicroTitle>
+            <Button
+              variant="link"
+              onClick={handleBuyCredits}
+              className="text-xs text-muted-foreground hover:text-foreground h-auto p-0"
+            >
+              {copy.moreCreditsCta}
+            </Button>
+          </div>
         </div>
       </div>
     </>
