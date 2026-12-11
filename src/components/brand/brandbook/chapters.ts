@@ -186,7 +186,8 @@ export function sectionHasData(section: BrandEditorSection, g: BrandGuideline): 
     case 'personas':
       return !!st?.personas?.length;
     case 'media':
-      return !!g.media?.length;
+      // Curated applications live in chapter 07, not the imagery library.
+      return !!g.media?.some((m) => m.role !== 'application');
     case 'graphicSystem': {
       const gs = st?.graphicSystem;
       return !!(
@@ -200,6 +201,15 @@ export function sectionHasData(section: BrandEditorSection, g: BrandGuideline): 
       return true;
   }
 }
+
+type Media = NonNullable<BrandGuideline['media']>[number];
+
+/** The brand's curated applications (chapter 07), in book order. */
+export function brandApplications(g: BrandGuideline): Media[] {
+  return (g.media || []).filter((m) => m.role === 'application' && m.type === 'image' && !!m.url);
+}
+
+const isApplication = (g: BrandGuideline) => brandApplications(g).length > 0;
 
 export function chapterHasData(id: ChapterId, g: BrandGuideline): boolean {
   switch (id) {
@@ -219,7 +229,10 @@ export function chapterHasData(id: ChapterId, g: BrandGuideline): boolean {
         sectionHasData('media', g) || !!g.guidelines?.imagery || sectionHasData('graphicSystem', g)
       );
     case 'applications':
-      return !!(g.colors?.length || (g.logos || []).some((l) => l.url) || g.identity?.name);
+      return (
+        isApplication(g) ||
+        !!(g.colors?.length || (g.logos || []).some((l) => l.url) || g.identity?.name)
+      );
     default: {
       const def = CHAPTERS.find((c) => c.id === id);
       return !!def?.sections.some((s) => sectionHasData(s, g));

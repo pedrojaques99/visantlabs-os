@@ -55,6 +55,8 @@ interface Props {
   guideline: BrandGuideline;
   /** Seed the scene prompt (e.g. from an interactive suggestion → one-tap generate). */
   initialPrompt?: string;
+  /** 'application' = saved results land in chapter 07 (Aplicações), not the imagery kit. */
+  saveAs?: 'application';
 }
 
 interface Suggestion {
@@ -108,6 +110,7 @@ export const BrandMockupDialog: React.FC<Props> = ({
   onOpenChange,
   guideline,
   initialPrompt,
+  saveAs,
 }) => {
   const { t } = useTranslation();
   const { onCreditPackagesModalOpen } = useLayout();
@@ -439,18 +442,20 @@ export const BrandMockupDialog: React.FC<Props> = ({
       setSaving(true);
       try {
         if (url.startsWith('data:')) {
-          await brandGuidelineApi.uploadMedia(guideline.id, url, label);
+          await brandGuidelineApi.uploadMedia(guideline.id, url, label, undefined, saveAs);
         } else {
-          await brandGuidelineApi.uploadMediaFromUrl(guideline.id, url, label);
+          await brandGuidelineApi.uploadMediaFromUrl(guideline.id, url, label, 'image', saveAs);
         }
-        toast.success(t('brandMockupDialog.toast.savedToMediaKit'));
+        toast.success(
+          saveAs ? t('brandbook.apps.savedOne') : t('brandMockupDialog.toast.savedToMediaKit')
+        );
       } catch (err: any) {
         toast.error(err.message || t('brandMockupDialog.toast.saveError'));
       } finally {
         setSaving(false);
       }
     },
-    [guideline.id, t]
+    [guideline.id, saveAs, t]
   );
 
   const handleSaveAll = useCallback(async () => {
@@ -465,9 +470,15 @@ export const BrandMockupDialog: React.FC<Props> = ({
       try {
         const mediaLabel = t('brandMockupDialog.mediaLabel', { label: r.label });
         if (r.url.startsWith('data:')) {
-          await brandGuidelineApi.uploadMedia(guideline.id!, r.url, mediaLabel);
+          await brandGuidelineApi.uploadMedia(guideline.id!, r.url, mediaLabel, undefined, saveAs);
         } else {
-          await brandGuidelineApi.uploadMediaFromUrl(guideline.id!, r.url, mediaLabel);
+          await brandGuidelineApi.uploadMediaFromUrl(
+            guideline.id!,
+            r.url,
+            mediaLabel,
+            'image',
+            saveAs
+          );
         }
         count++;
       } catch {
@@ -477,12 +488,14 @@ export const BrandMockupDialog: React.FC<Props> = ({
     setSaved(true);
     setSaving(false);
     toast.success(
-      t('brandMockupDialog.toast.savedAllToMediaKit', {
-        count,
-        plural: count !== 1 ? 's' : '',
-      })
+      saveAs
+        ? t('brandbook.apps.savedMany', { count })
+        : t('brandMockupDialog.toast.savedAllToMediaKit', {
+            count,
+            plural: count !== 1 ? 's' : '',
+          })
     );
-  }, [batchResults, guideline.id, t]);
+  }, [batchResults, guideline.id, saveAs, t]);
 
   const handleDownload = useCallback((url: string, name: string) => {
     downloadImage(url, name);

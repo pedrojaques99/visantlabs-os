@@ -167,6 +167,11 @@ export interface BrandGuidelineMedia {
   hash?: string;
   size?: number;
   phash?: string;
+  /**
+   * 'application' = peça real da marca curada no capítulo 07 (Aplicações).
+   * Sem role = imagem do acervo (capítulo 06). A ordem no array é a ordem no livro.
+   */
+  role?: 'application';
 }
 
 export interface BrandGuidelineTokens {
