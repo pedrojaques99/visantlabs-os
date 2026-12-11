@@ -68,13 +68,14 @@ describe('cheapText router', () => {
       { GROQ_API_KEY: 'g', OPENAI_API_KEY: 'o', GEMINI_API_KEY: 'k' },
       (url) => {
         const host = new URL(url).hostname;
-        const id = host === 'api.groq.com'
-          ? 'groq'
-          : host === 'api.openai.com'
-            ? 'openai'
-            : host === 'generativelanguage.googleapis.com'
-              ? 'gemini'
-              : 'other';
+        const id =
+          host === 'api.groq.com'
+            ? 'groq'
+            : host === 'api.openai.com'
+              ? 'openai'
+              : host === 'generativelanguage.googleapis.com'
+                ? 'gemini'
+                : 'other';
         calls.push(id);
         return id === 'groq' ? ok('hi') : fail(503);
       }
