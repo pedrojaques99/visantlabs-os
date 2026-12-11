@@ -291,6 +291,16 @@ export function createApp() {
   // ── Body parsers & Rate Limiting ─────────────────────────────────────────
   const routePrefix = process.env.VERCEL ? '' : '/api';
 
+  // Servidores nossos que chamam a API em nome de muitos usuários (ex.: o jogo Builder World
+  // na mesma VPS do Coolify) saem todos por UM IP: o limite por IP derrubava o login de todo
+  // mundo depois de ~250 entradas em 15 min. Lista explícita por env, nunca curinga.
+  const trustedServerIps = new Set(
+    (process.env.RATE_LIMIT_TRUSTED_IPS || '')
+      .split(',')
+      .map((ip) => ip.trim())
+      .filter(Boolean)
+  );
+
   // Global API Rate Limiter
   const globalApiLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutes
@@ -301,6 +311,7 @@ export function createApp() {
     skip: (req) => {
       // Skip rate limit for internal health checks if needed
       if (req.path.includes('/health')) return true;
+      if (trustedServerIps.has(req.ip ?? '')) return true;
       // Local dev from the same machine (screen sweeps, Playwright): one run opens 150 screens and
       // used to lock the dev server out for 15 min. Never applies in production.
       return (
