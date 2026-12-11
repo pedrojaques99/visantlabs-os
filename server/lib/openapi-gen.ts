@@ -800,6 +800,57 @@ export function generateOpenAPISpec(
           },
         },
       },
+      {
+        path: '/ai/json',
+        method: 'POST',
+        summary: 'Structured JSON from a prompt + JSON Schema (costs credits)',
+        description:
+          'Returns JSON that follows the given JSON Schema. OAuth tokens need the `generate` scope. Price: max(1, ceil(provider cost USD × 3 / credit USD)). Provider cascade: Gemini → OpenAI → Llama. 402 insufficient_credits carries required, available and plansUrl. See docs/AI-JSON.md.',
+        tags: ['ai'],
+        security: [{ type: 'http', scheme: 'bearer' }],
+        parameters: [],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  prompt: { type: 'string', description: 'Up to 60,000 characters' },
+                  schema: { type: 'object', description: 'JSON Schema of the expected output' },
+                  model: {
+                    type: 'string',
+                    description:
+                      'Optional: gemini-3-flash-preview, gemini-3.1-flash-lite, gemini-2.5-flash, gpt-4o-mini, gpt-4o',
+                  },
+                  temperature: { type: 'number', default: 0.2, description: 'Clamped to 0–1' },
+                },
+                required: ['prompt', 'schema'],
+              },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'Generated JSON and usage',
+            schema: {
+              type: 'object',
+              properties: {
+                json: { type: 'object' },
+                usage: {
+                  type: 'object',
+                  properties: {
+                    inputTokens: { type: 'integer' },
+                    outputTokens: { type: 'integer' },
+                    credits: { type: 'integer' },
+                    model: { type: 'string' },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
       // ============ BRANDING GENERATION (7) ============
       {
         path: '/branding/generate-step',

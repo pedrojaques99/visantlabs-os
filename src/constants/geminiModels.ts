@@ -246,6 +246,19 @@ export const CHAT_MODELS: string[] = [
   OPENAI_CHAT_MODELS.GPT_4O_MINI,
 ];
 
+/**
+ * Modelos que o chamador pode pedir em `POST /api/ai/json`. Sem `model`, vale a cascata
+ * `quality` (Gemini → OpenAI → Llama) de `server/lib/ai-providers/cheapText.ts`. O preço é
+ * o custo real × margem, então modelo mais caro aqui custa mais crédito, não dá prejuízo.
+ */
+export const TEXT_JSON_MODELS: readonly string[] = [
+  GEMINI_MODELS.FLASH_3,
+  GEMINI_MODELS.FLASH_3_LITE,
+  GEMINI_MODELS.FLASH_2_5,
+  OPENAI_CHAT_MODELS.GPT_4O_MINI,
+  OPENAI_CHAT_MODELS.GPT_4O,
+];
+
 export const IMAGE_MODELS: string[] = [
   GEMINI_MODELS.IMAGE_FLASH,
   GEMINI_MODELS.IMAGE_NB2,

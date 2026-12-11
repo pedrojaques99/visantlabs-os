@@ -55,6 +55,8 @@ const baseSchema = z.object({
   TEXT_GEN_PRIMARY: z
     .enum(['groq', 'cerebras', 'nvidia', 'openrouter', 'gemini', 'openai'])
     .optional(),
+  /** POST /api/ai/json: ordem da cascata ('quality' = Gemini → OpenAI → Llama). */
+  AI_JSON_PROVIDER_ORDER: z.enum(['cost', 'quality']).default('quality'),
 
   // Ollama
   OLLAMA_BASE_URL: z.string().url().optional(),

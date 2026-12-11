@@ -49,6 +49,7 @@ import workflowRoutes from './routes/workflows.js';
 import nodeBuilderRoutes from './routes/node-builder.js';
 import playgroundRoutes from './routes/playground.js';
 import aiRoutes from './routes/ai.js';
+import aiJsonRoutes from './routes/aiJson.js';
 import figmaRoutes from './routes/figma.js';
 import pluginRoutes from './routes/plugin.js';
 import imagelabRoutes from './routes/imagelab.js';
@@ -405,6 +406,8 @@ export function createApp() {
     ...(flagEnabled('FEATURE_PLAYGROUND')
       ? [['/playground', playgroundRoutes] as [string, typeof playgroundRoutes]]
       : []),
+    // POST /api/ai/json (texto estruturado para apps) — arquivo próprio, ai.ts já é grande.
+    ['/ai', aiJsonRoutes],
     ['/ai', aiRoutes],
     ['/figma', figmaRoutes],
     ['/plugin', pluginRoutes],

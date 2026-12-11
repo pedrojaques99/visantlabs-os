@@ -29,6 +29,13 @@ Sem `scope` na URL, vale o padrão antigo (`read write generate`). **Sempre mand
 
 Token só com `identity` chamando `/api/mcp` ou a API REST recebe `403 insufficient_scope`.
 
+### Gastar crédito da pessoa (texto estruturado)
+
+Com `scope=identity generate`, o app também chama `POST /api/ai/json`: manda um prompt e um
+JSON Schema, recebe um JSON que segue o schema e a conta da pessoa paga em créditos
+(custo real do provedor × 3, mínimo 1 crédito). Sem crédito, `402` com
+`plansUrl`. Contrato, preço e erros: [AI-JSON.md](./AI-JSON.md).
+
 ## Clientes da casa
 
 Ficam fixos em `server/lib/oauth-first-party.ts` (não passam pelo cadastro aberto) e o
@@ -39,7 +46,7 @@ permissões de agente.
 | client_id                              | App           | Endereços de volta                                                                                                                                    |
 | -------------------------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `visant-board`                         | Visant Board  | `https://www.visant.co` e `https://visant.co` + `localhost`, cada um com `/api/auth/callback/visant` (login) e `/api/visant/link/callback` (vincular) |
-| `visant-atlas`                         | Visant Atlas  | `http://localhost/api/auth/callback/visant` (produção: a definir)                                                                                     |
+| `visant-atlas`                         | Visant Atlas  | `https://atlas.visantlabs.com/api/auth/callback/visant`, `http://localhost/api/auth/callback/visant`                                                  |
 | `a33aec17-14f9-472a-8ec9-5393b7290272` | Builder World | `https://builder-world-livid.vercel.app/api/auth/visant/volta`, `http://localhost/api/auth/visant/volta`                                              |
 
 `localhost` vale em qualquer porta. Endereço novo = editar a lista e subir o servidor
