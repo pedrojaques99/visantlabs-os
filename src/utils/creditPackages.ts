@@ -103,8 +103,12 @@ export const getCreditsByAmount = (amountTotalInMinorUnits: number, currency?: s
     }
   }
 
+  // Moeda conhecida: nunca casar valor de uma moeda com preço de outra (R$ 25,90 = 2590 batia
+  // em pacote de US$ 25,90). Só sem moeda o casamento ignora a moeda.
+  const anyCurrency = !normalizedCurrency;
+
   // Fallback: ignore currency for exact match
-  for (const creditPackage of CREDIT_PACKAGES) {
+  for (const creditPackage of anyCurrency ? CREDIT_PACKAGES : []) {
     for (const priceValue of Object.values(creditPackage.price)) {
       if (priceValue === undefined) continue;
       const priceInMinorUnits = Math.round(priceValue * 100);
@@ -154,7 +158,7 @@ export const getCreditsByAmount = (amountTotalInMinorUnits: number, currency?: s
   }
 
   // Fallback: try all packages regardless of currency
-  for (const { package: creditPackage, priceInMinorUnits } of allPackages) {
+  for (const { package: creditPackage, priceInMinorUnits } of anyCurrency ? allPackages : []) {
     if (amountTotalInMinorUnits <= priceInMinorUnits) {
       return creditPackage.credits;
     }
