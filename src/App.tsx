@@ -205,6 +205,9 @@ const InkBleedPage = lazyWithRetry(() =>
 const GridPaintPage = lazyWithRetry(() =>
   import('./pages/GridPaintPage').then((m) => ({ default: m.GridPaintPage }))
 );
+const AtlasPage = lazyWithRetry(() =>
+  import('./pages/AtlasPage').then((m) => ({ default: m.AtlasPage }))
+);
 const LabsPage = lazyWithRetry(() =>
   import('./pages/labs/LabsPage').then((m) => ({ default: m.LabsPage }))
 );
@@ -417,6 +420,7 @@ const App: React.FC = () => {
                       }
                     />
                     <Route path="/riso-machine" element={<Navigate to="/image-lab" replace />} />
+                    <Route path="/atlas" element={<AtlasPage />} />
                     <Route path="/labs" element={<LabsPage />} />
                     <Route
                       path="/labs/wind-tunnel"

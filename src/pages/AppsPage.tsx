@@ -615,6 +615,16 @@ export const AppsPage: React.FC = () => {
         free: true,
       },
       {
+        id: 'atlas',
+        name: t('apps.atlas.name'),
+        desc: t('apps.atlas.description'),
+        link: '/atlas',
+        thumbnail: '/tools/atlas.webp',
+        badgeVariant: 'free',
+        category: 'community',
+        free: true,
+      },
+      {
         id: 'labs',
         name: t('apps.labs.name'),
         desc: t('apps.labs.description'),
