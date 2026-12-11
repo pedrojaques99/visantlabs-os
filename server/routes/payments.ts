@@ -2013,14 +2013,28 @@ router.post('/webhook', webhookRateLimiter, async (req, res) => {
 
   try {
     switch (event.type) {
+      // Pagamento assíncrono (PIX/boleto): `completed` chega com payment_status='unpaid' e o
+      // dinheiro só cai depois, em `async_payment_succeeded`. Os dois caem no mesmo fluxo;
+      // a trava por session.id impede conceder duas vezes. Assinar o evento no endpoint do Stripe.
+      case 'checkout.session.async_payment_succeeded':
       case 'checkout.session.completed': {
         const session = event.data.object as Stripe.Checkout.Session;
-        console.log('📥 Processing checkout.session.completed event:', {
+        console.log(`📥 Processing ${event.type} event:`, {
           sessionId: session.id,
           mode: session.mode,
+          paymentStatus: session.payment_status,
           customerId: session.customer,
           customerEmail: session.customer_email || session.customer_details?.email,
         });
+
+        // Sem pagamento confirmado não se concede nada (antes creditava o PIX de quem fechou o QR).
+        if (session.payment_status === 'unpaid') {
+          console.log(
+            '⏳ Checkout ainda não pago, aguardando async_payment_succeeded:',
+            session.id
+          );
+          break;
+        }
 
         if (session.mode === 'subscription') {
           const subscriptionId = session.subscription as string;
@@ -2204,7 +2218,9 @@ router.post('/webhook', webhookRateLimiter, async (req, res) => {
               subscriptionId,
               customerId,
             });
-            // Don't throw - we want to acknowledge the webhook
+            // 500 pro Stripe reenviar: a trava já foi liberada no ponto da falha.
+            // Engolir aqui respondia 200 e o pagante ficava sem a assinatura.
+            throw error;
           }
         } else if (session.mode === 'payment') {
           // One-time credit purchase (includes PIX payments)
@@ -2275,6 +2291,7 @@ router.post('/webhook', webhookRateLimiter, async (req, res) => {
                   sessionId: session.id,
                   error: grantError?.message || String(grantError),
                 });
+                throw grantError; // grantProduct é idempotente por session.id: o reenvio é seguro
               }
               break; // não cai em club/tier nem no fluxo de créditos
             }
@@ -2778,6 +2795,7 @@ router.post('/webhook', webhookRateLimiter, async (req, res) => {
               stack: error.stack,
               sessionId: session.id,
             });
+            throw error; // 500 → o Stripe reenvia; a trava foi liberada no ponto da falha
           }
         } else {
           console.log('ℹ️ Checkout session is not for subscription or payment, skipping:', {
