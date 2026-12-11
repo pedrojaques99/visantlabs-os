@@ -314,6 +314,27 @@ async function recordFailedRefund(
 }
 
 /**
+ * Saldo disponível de um documento de usuário (Mongo): comprados + o que sobra do mensal.
+ * Mesma conta que `deductCreditsAtomically` faz antes de cobrar.
+ */
+export function availableCredits(user: any): number {
+  const earned = user?.totalCreditsEarned ?? 0;
+  const monthly = user?.monthlyCredits ?? FREE_MONTHLY_CREDITS;
+  const used = user?.creditsUsed ?? 0;
+  return earned + Math.max(0, monthly - used);
+}
+
+/**
+ * Fonte de um estorno PARCIAL de N créditos de uma cobrança. A cobrança tira do comprado
+ * e depois do mensal; o estorno desfaz na ordem inversa (mensal primeiro).
+ */
+export function partialDeductionSource(source: DeductionSource, credits: number): DeductionSource {
+  const n = Math.max(0, Math.min(credits, source.fromEarned + source.fromMonthly));
+  const fromMonthly = Math.min(n, source.fromMonthly);
+  return { fromMonthly, fromEarned: n - fromMonthly };
+}
+
+/**
  * Check if a user is admin (exempt from credit charges).
  */
 export async function isUserAdmin(userId: string): Promise<{ isAdmin: boolean; user: any }> {

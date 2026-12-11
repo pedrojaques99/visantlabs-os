@@ -62,6 +62,33 @@ describe('cheapText router', () => {
     expect(calls[0]).toBe('groq');
   });
 
+  it("order 'quality' tries Gemini → OpenAI → Llama, cascading in that order", async () => {
+    const calls: string[] = [];
+    const { mod } = await load(
+      { GROQ_API_KEY: 'g', OPENAI_API_KEY: 'o', GEMINI_API_KEY: 'k' },
+      (url) => {
+        const host = new URL(url).hostname;
+        const id =
+          host === 'api.groq.com'
+            ? 'groq'
+            : host === 'api.openai.com'
+              ? 'openai'
+              : host === 'generativelanguage.googleapis.com'
+                ? 'gemini'
+                : 'other';
+        calls.push(id);
+        return id === 'groq' ? ok('hi') : fail(503);
+      }
+    );
+    const res = await mod.completeText({ system: 's', user: 'u', order: 'quality' });
+    expect(calls).toEqual(['gemini', 'openai', 'groq']);
+    expect(res.provider).toBe('groq');
+    expect(mod.candidateModels({ tier: 'quality', order: 'quality' }).slice(0, 2)).toEqual([
+      'gemini-3-flash-preview',
+      'gpt-4o',
+    ]);
+  });
+
   it('honors TEXT_GEN_PRIMARY to jump a provider to the front', async () => {
     const calls: string[] = [];
     const { mod } = await load(

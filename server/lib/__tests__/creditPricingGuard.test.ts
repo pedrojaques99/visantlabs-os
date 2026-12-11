@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { CREDIT_COSTS, CREDIT_PACKAGES, VISANT_INFRA_COSTS } from '../pricing-data.js';
+import {
+  CREDIT_COSTS,
+  CREDIT_PACKAGES,
+  VISANT_INFRA_COSTS,
+  CREDIT_USD,
+  TEXT_COST_MARGIN,
+} from '../pricing-data.js';
 import { getImagePricing } from '../../../src/utils/pricing.js';
 import { CREDIT_PACKAGES as SOLD_PACKAGES } from '../../../src/utils/creditPackages.js';
 import { CREDIT_PACKAGES as DOCS_PACKAGES } from '../../../src/pages/docs/data/pricingData.js';
@@ -7,12 +13,14 @@ import {
   getVideoCreditsRequired as uiCredits,
   getCreditsRequired as uiImageCredits,
   getFeaturedCreditYields,
+  creditsFromCostUsd,
 } from '../../../src/utils/creditCalculator.js';
+import { GEMINI_MODELS } from '../../../src/constants/geminiModels.js';
 import {
   getVideoCreditsRequired as serverCredits,
   getCreditsRequired as serverImageCredits,
 } from '../../utils/usageTracking.js';
-import { videoProviderCostUsd } from '../ai/cost.js';
+import { videoProviderCostUsd, calculateTextGenerationCost, textPricingFor } from '../ai/cost.js';
 
 /**
  * Guarda de margem: o preço em créditos tem que cobrir o custo do provedor.
@@ -166,5 +174,46 @@ describe('pacotes de crédito: o que as docs mostram = o que o modal vende', () 
   });
   it('docs (pricingData)', () => {
     expect(DOCS_PACKAGES.map((p) => [p.credits, p.priceBRL])).toEqual(vendidos);
+  });
+});
+
+describe('texto estruturado (POST /api/ai/json): crédito pelo custo real', () => {
+  const tier = CREDIT_COSTS.find((t) => t.modelId === 'text-json');
+  const credits = (custo: number) => creditsFromCostUsd(custo, TEXT_COST_MARGIN, CREDIT_USD);
+
+  it('o valor do crédito sai do pacote mais barato vendido (não é número solto)', () => {
+    expect(CREDIT_USD).toBe(FLOOR_USD_PER_CREDIT);
+  });
+
+  it('regra: max(1, ceil(custo × margem / crédito))', () => {
+    expect(credits(0)).toBe(1);
+    expect(credits(0.001)).toBe(1);
+    expect(credits(CREDIT_USD / TEXT_COST_MARGIN)).toBe(1); // custo que fecha 1 crédito exato
+    expect(credits((CREDIT_USD / TEXT_COST_MARGIN) * 1.01)).toBe(2);
+    expect(creditsFromCostUsd(0.12, 2, 0.1)).toBe(3);
+    expect(credits(Number.NaN)).toBe(1);
+  });
+
+  it('qualquer custo se paga no crédito mais barato, já descontada taxa e câmbio', () => {
+    for (const custo of [0, 0.0005, 0.01, 0.024, 0.05, 0.12, 0.5, 2]) {
+      const receita = credits(custo) * CREDIT_USD * (1 - PAYMENT_AND_FX_LOSS);
+      expect(receita, `custo ${custo}`).toBeGreaterThanOrEqual(custo * 2);
+    }
+  });
+
+  it('a linha da tabela bate com a regra (piso = CREDIT_USD / margem)', () => {
+    expect(tier).toBeDefined();
+    expect(tier!.googlePriceUSD).toBeCloseTo(CREDIT_USD / TEXT_COST_MARGIN, 6);
+    expect(credits(tier!.googlePriceUSD)).toBe(tier!.creditsRequired);
+    expect(tier!.resolution).toContain(`× ${TEXT_COST_MARGIN}`);
+  });
+
+  it('modelo fora da tabela de texto custa a linha do modelo padrão, sem número solto', () => {
+    const padrao = textPricingFor(GEMINI_MODELS.TEXT);
+    expect(textPricingFor('modelo-que-nao-existe')).toEqual(padrao);
+    expect(calculateTextGenerationCost(1_000_000, 1_000_000, 'modelo-que-nao-existe')).toBeCloseTo(
+      padrao.inputPricePer1M + padrao.outputPricePer1M,
+      9
+    );
   });
 });

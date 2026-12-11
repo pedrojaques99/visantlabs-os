@@ -231,7 +231,15 @@ export const requireScope =
   (req: AuthRequest, res: Response, next: NextFunction) => {
     if (req.authMethod === 'jwt' || req.authMethod === 'mcp') return next();
     if (req.authScopes?.includes(required)) return next();
+    // Mesmo formato do token só-identity em `authenticate` (RFC 6750): app de fora lê
+    // `error` como código e `error_description` como frase.
+    res.setHeader(
+      'WWW-Authenticate',
+      `Bearer realm="Visant Labs", error="insufficient_scope", scope="${required}"`
+    );
     return res.status(403).json({
-      error: `Insufficient scope: this credential requires the "${required}" scope`,
+      error: 'insufficient_scope',
+      error_description: `This credential requires the "${required}" scope.`,
+      scope: required,
     });
   };

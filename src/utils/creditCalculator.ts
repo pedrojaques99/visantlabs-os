@@ -307,3 +307,26 @@ export function getMessagesUntilNextCredit(userMessageCount: number): number {
   const remainder = userMessageCount % 4;
   return remainder === 0 ? 4 : 4 - remainder;
 }
+
+// ── Texto estruturado (POST /api/ai/json) ──────────────────────────────────
+//
+// Preço dinâmico: créditos = max(1, ceil(custoUSD × margem / valor do crédito)). O custo é o
+// que o portão de contabilização calcula (`computeCost`, server/lib/ai/cost.ts). Margem e valor
+// do crédito NÃO moram aqui: vêm de `TEXT_COST_MARGIN` e `CREDIT_USD` em
+// server/lib/pricing-data.ts (o valor do crédito sai do pacote mais barato vendido).
+
+/** Teto de tokens de saída por tentativa em `/api/ai/json` (inclui raciocínio). */
+export const TEXT_JSON_MAX_OUTPUT_TOKENS = 8_192;
+
+/** Estimativa de tokens a partir do nº de caracteres (~4 caracteres por token). */
+export function estimateTextTokens(chars: number): number {
+  return Math.ceil(Math.max(0, chars) / 4);
+}
+
+/** Créditos para um custo de provedor em US$ (mínimo 1). */
+export function creditsFromCostUsd(costUsd: number, margin: number, creditUsd: number): number {
+  const cost = Number.isFinite(costUsd) ? Math.max(0, costUsd) : 0;
+  // Arredonda em 1e-9 antes do ceil: 0.024 × 3 / 0.072 dá 1.0000000000000002 em float.
+  const raw = Math.round(((cost * margin) / creditUsd) * 1e9) / 1e9;
+  return Math.max(1, Math.ceil(raw));
+}

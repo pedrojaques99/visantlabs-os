@@ -432,6 +432,17 @@ export const CREDIT_COSTS: PricingTier[] = [
     creditsRequired: 1,
     category: 'text',
   },
+  {
+    // POST /api/ai/json — preço DINÂMICO: max(1, ceil(custo real × TEXT_COST_MARGIN / CREDIT_USD)),
+    // regra em `creditsFromCostUsd` (src/utils/creditCalculator.ts). Esta linha mostra o piso
+    // (1 crédito) e o maior custo de provedor que ainda cabe nele (CREDIT_USD / TEXT_COST_MARGIN).
+    model: 'AI JSON (structured)',
+    modelId: 'text-json',
+    resolution: 'custo real × 3 (mín. 1)',
+    googlePriceUSD: 0.024,
+    creditsRequired: 1,
+    category: 'text',
+  },
 ];
 
 // ── Lookup helpers (single source of truth for credit calculations) ──
@@ -495,3 +506,13 @@ export function getPricingPayload() {
     infraCosts: VISANT_INFRA_COSTS,
   };
 }
+
+// ── Crédito por custo (POST /api/ai/json) ──
+// Fonte única de margem e valor do crédito. O servidor importa daqui; a regra é
+// `creditsFromCostUsd` (src/utils/creditCalculator.ts).
+
+/** Valor de 1 crédito em US$: o crédito mais barato vendido (maior pacote). */
+export const CREDIT_USD = Math.min(...CREDIT_PACKAGES.map((p) => p.pricePerCreditUSD));
+
+/** Margem sobre o custo do provedor (3 = cobra 3x o custo). */
+export const TEXT_COST_MARGIN = 3;

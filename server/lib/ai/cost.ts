@@ -27,15 +27,27 @@ export interface MeteredUsage {
   resolution?: string | null;
 }
 
-// Preço de texto por 1M de tokens (USD).
+// Preço de texto por 1M de tokens (USD), tier pago Standard. Saída inclui tokens de raciocínio.
+// Conferido em 2026-12-11 contra https://ai.google.dev/gemini-api/docs/pricing (redireciona pra
+// aistudio.google.com/docs/pricing) e https://developers.openai.com/api/docs/pricing:
+//  - Gemini 3 Flash: 0,50 / 3,00 (antes 0,10 / 0,40 — subcontava ~7x);
+//  - Gemini 3.1 Flash-Lite: 0,25 / 1,50 (não tinha linha; caía no preço do Gemini 3 Flash);
+//  - Gemini 3.1 Pro (prompt ≤ 200k): 2,00 / 12,00 (antes 1,25 / 5,00);
+//  - Gemini 2.5 Flash: 0,30 / 2,50 (antes 0,15 / 0,60). Não aparece mais na página de preços;
+//    vale o último preço publicado;
+//  - Gemini 3.5 Flash: NÃO está na página (só "3.5 Flash-Lite"); mantido sem conferência;
+//  - gpt-4o e gpt-4o-mini: conferidos, sem mudança.
+// Esta tabela é a ÚNICA fonte de preço de texto por modelo. Modelo fora dela é cobrado pela
+// linha de `GEMINI_MODELS.TEXT` — nunca por um número solto (guarda: creditPricingGuard.test.ts).
 const TEXT_GENERATION_PRICING: Record<
   string,
   { inputPricePer1M: number; outputPricePer1M: number }
 > = {
   [GEMINI_MODELS.FLASH_3_5]: { inputPricePer1M: 1.5, outputPricePer1M: 9.0 },
-  [GEMINI_MODELS.FLASH_3]: { inputPricePer1M: 0.1, outputPricePer1M: 0.4 },
-  [GEMINI_MODELS.PRO_3_1]: { inputPricePer1M: 1.25, outputPricePer1M: 5.0 },
-  [GEMINI_MODELS.FLASH_2_5]: { inputPricePer1M: 0.15, outputPricePer1M: 0.6 },
+  [GEMINI_MODELS.FLASH_3]: { inputPricePer1M: 0.5, outputPricePer1M: 3.0 },
+  [GEMINI_MODELS.FLASH_3_LITE]: { inputPricePer1M: 0.25, outputPricePer1M: 1.5 },
+  [GEMINI_MODELS.PRO_3_1]: { inputPricePer1M: 2.0, outputPricePer1M: 12.0 },
+  [GEMINI_MODELS.FLASH_2_5]: { inputPricePer1M: 0.3, outputPricePer1M: 2.5 },
   // OpenAI — o fallback que EFETIVAMENTE roda quando o Gemini cai (cascata de
   // `ai-providers/cheapText.ts`). Sem estas duas linhas o custo do fallback
   // saía cobrado a tabela do Flash, ou seja: o dia em que o Gemini cai é
@@ -44,19 +56,21 @@ const TEXT_GENERATION_PRICING: Record<
   'gpt-4o-mini': { inputPricePer1M: 0.15, outputPricePer1M: 0.6 },
 };
 
+/** Preço de texto de um modelo; fora da tabela vale a linha do modelo de texto padrão. */
+export function textPricingFor(model: string): {
+  inputPricePer1M: number;
+  outputPricePer1M: number;
+} {
+  return TEXT_GENERATION_PRICING[model] ?? TEXT_GENERATION_PRICING[GEMINI_MODELS.TEXT];
+}
+
 /** Custo de geração de texto (por token, input e output com preços distintos). */
 export function calculateTextGenerationCost(
   inputTokens: number,
   outputTokens: number,
   model: string = GEMINI_MODELS.TEXT
 ): number {
-  const pricing = TEXT_GENERATION_PRICING[model] || TEXT_GENERATION_PRICING[GEMINI_MODELS.TEXT];
-
-  if (!pricing) {
-    console.warn(`Unknown text model pricing for ${model}, using Flash rates as fallback`);
-    return (inputTokens / 1_000_000) * 0.3 + (outputTokens / 1_000_000) * 2.5;
-  }
-
+  const pricing = textPricingFor(model);
   return (
     (inputTokens / 1_000_000) * pricing.inputPricePer1M +
     (outputTokens / 1_000_000) * pricing.outputPricePer1M

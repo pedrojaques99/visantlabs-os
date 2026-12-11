@@ -35,8 +35,10 @@ export const FIRST_PARTY_CLIENTS: readonly FirstPartyClient[] = [
   {
     clientId: 'visant-atlas',
     name: 'Visant Atlas',
-    // TODO: incluir o endereço de produção do Atlas quando o domínio estiver definido.
-    redirectUris: ['http://localhost/api/auth/callback/visant'],
+    redirectUris: [
+      'https://atlas.visantlabs.com/api/auth/callback/visant',
+      'http://localhost/api/auth/callback/visant',
+    ],
     firstParty: true,
   },
   {

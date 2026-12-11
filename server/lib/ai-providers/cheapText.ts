@@ -35,6 +35,14 @@ export type CheapTextProviderId =
  */
 export type TextTier = 'cheap' | 'quality';
 
+/**
+ * Ordem da cascata. `cost` = mais barato primeiro (o padrão de sempre). `quality` = o
+ * modelo mais forte primeiro (Gemini → OpenAI → Llama como reserva), pra rota que o
+ * usuário paga e quer a melhor resposta. Quem escolhe é o caller (de preferência via
+ * env/config), não esta lista.
+ */
+export type TextOrder = 'cost' | 'quality';
+
 interface ProviderSpec {
   id: CheapTextProviderId;
   label: string;
@@ -43,6 +51,8 @@ interface ProviderSpec {
   models: Record<TextTier, string>;
   /** Lower = cheaper/preferred. Free tiers rank lowest. */
   costRank: number;
+  /** Posição na ordem `quality` (menor = tentado antes). */
+  qualityRank: number;
   /** Resolve the API key (async for user-aware Gemini/OpenAI; sync for env keys). */
   getKey: (userId?: string) => Promise<string | undefined> | string | undefined;
   /** Resolve SÓ a chave do usuário (sem cair na da plataforma). */
@@ -74,6 +84,7 @@ const PROVIDERS: ProviderSpec[] = [
     // llama-3.3-70b já é modelo forte — serve os dois tiers sem inventar ID novo.
     models: { cheap: 'llama-3.3-70b-versatile', quality: 'llama-3.3-70b-versatile' },
     costRank: 10,
+    qualityRank: 30,
     getKey: () => env.GROQ_API_KEY,
   },
   {
@@ -82,6 +93,7 @@ const PROVIDERS: ProviderSpec[] = [
     baseUrl: 'https://api.cerebras.ai/v1',
     models: { cheap: 'llama-3.3-70b', quality: 'llama-3.3-70b' },
     costRank: 20,
+    qualityRank: 40,
     getKey: () => env.CEREBRAS_API_KEY,
   },
   {
@@ -93,6 +105,7 @@ const PROVIDERS: ProviderSpec[] = [
       quality: 'meta/llama-3.3-70b-instruct',
     },
     costRank: 30,
+    qualityRank: 50,
     getKey: () => env.NVIDIA_API_KEY,
   },
   {
@@ -104,6 +117,7 @@ const PROVIDERS: ProviderSpec[] = [
       quality: 'meta-llama/llama-3.3-70b-instruct:free',
     },
     costRank: 40,
+    qualityRank: 60,
     getKey: () => env.OPENROUTER_API_KEY,
   },
   {
@@ -113,6 +127,7 @@ const PROVIDERS: ProviderSpec[] = [
     baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai',
     models: { cheap: 'gemini-2.5-flash', quality: 'gemini-3-flash-preview' },
     costRank: 50,
+    qualityRank: 10,
     getKey: (userId) => getGeminiApiKey(userId),
     getOwnKey: (userId) => getGeminiApiKey(userId, { skipFallback: true }),
     supportsByok: true,
@@ -127,6 +142,7 @@ const PROVIDERS: ProviderSpec[] = [
     // gpt-4o já roda neste projeto (server/routes/campaign.ts) — ID comprovado.
     models: { cheap: 'gpt-4o-mini', quality: 'gpt-4o' },
     costRank: 60,
+    qualityRank: 20,
     getKey: (userId) => getOpenAiApiKey(userId),
     getOwnKey: (userId) => getOpenAiApiKey(userId, { skipFallback: true }),
     supportsByok: true,
@@ -167,6 +183,8 @@ export interface CheapTextOptions {
   tier?: TextTier;
   /** Tenta este provider primeiro (escolha explícita do usuário). */
   preferProvider?: CheapTextProviderId;
+  /** Ordem da cascata. Default 'cost'. */
+  order?: TextOrder;
   /**
    * JSON Schema do formato esperado. Substitui o `responseSchema` do Gemini ao
    * migrar rotas para cá. Onde o provider suporta (`supportsJsonSchema`) o
@@ -226,16 +244,36 @@ export interface CheapTextResult {
  * usuário só valeria por acaso, quando os anteriores falhassem. Preferir é
  * "tenta primeiro", não "só esse": o fallback continua valendo se ele cair.
  */
-function orderedProviders(prefer?: CheapTextProviderId, needsVision = false): ProviderSpec[] {
-  const primary = prefer || (env.TEXT_GEN_PRIMARY as CheapTextProviderId | undefined);
+function orderedProviders(
+  prefer?: CheapTextProviderId,
+  needsVision = false,
+  order: TextOrder = 'cost'
+): ProviderSpec[] {
+  // TEXT_GEN_PRIMARY afina a ordem de custo; na ordem `quality` quem pediu a ordem manda.
+  const primary =
+    prefer ||
+    (order === 'cost' ? (env.TEXT_GEN_PRIMARY as CheapTextProviderId | undefined) : undefined);
   const pool = needsVision ? PROVIDERS.filter((p) => p.supportsVision) : PROVIDERS;
+  const rank = (p: ProviderSpec) => (order === 'quality' ? p.qualityRank : p.costRank);
   return [...pool].sort((a, b) => {
     if (primary) {
       if (a.id === primary) return -1;
       if (b.id === primary) return 1;
     }
-    return a.costRank - b.costRank;
+    return rank(a) - rank(b);
   });
+}
+
+/**
+ * Modelos que a cascata pode usar para estas opções, na ordem em que seriam tentados.
+ * Serve pra quem cobra estimar o pior caso ANTES da chamada.
+ */
+export function candidateModels(
+  opts: Pick<CheapTextOptions, 'tier' | 'order' | 'preferProvider' | 'modelOverride'>
+): string[] {
+  return orderedProviders(opts.preferProvider, false, opts.order).map((p) =>
+    modelFor(p, opts as CheapTextOptions)
+  );
 }
 
 /** Modelo efetivo do provider para as opções dadas. */
@@ -404,7 +442,11 @@ export async function completeText(opts: CheapTextOptions): Promise<CheapTextRes
   // do usuário, acima de custo e de TEXT_GEN_PRIMARY.
   const override = opts.apiKeyOverride;
   const needsVision = !!opts.images?.length;
-  const providers = orderedProviders(override?.provider || opts.preferProvider, needsVision);
+  const providers = orderedProviders(
+    override?.provider || opts.preferProvider,
+    needsVision,
+    opts.order
+  );
   let configured = 0;
 
   for (const p of providers) {
