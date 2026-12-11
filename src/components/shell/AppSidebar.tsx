@@ -47,8 +47,11 @@ import {
   isDrillInSection,
   sectionUsesRailSlot,
   LIBRARY_ITEMS,
+  appThumbnailFor,
   type NavCtx,
 } from '@/config/navConfig';
+import type { PinnedItem } from '@/hooks/usePinnedNav';
+import type { BrandGuideline } from '@/lib/figma-types';
 
 const RAIL_COLLAPSED_KEY = 'vsn_rail_collapsed';
 
@@ -58,6 +61,41 @@ interface AppSidebarProps {
   /** Chamado após navegar — usado pelo drawer mobile para fechar. */
   onNavigate?: () => void;
 }
+
+/**
+ * Miniatura de um item FIXADO. App = a capa dele no catálogo (pin guarda a
+ * própria, e pin antigo cai na de `appThumbnailFor` pela rota); marca = o avatar
+ * dela. Só sem capa nenhuma (ou com a imagem quebrada) volta pro ícone.
+ */
+const PinThumb: React.FC<{ item: PinnedItem; brand?: BrandGuideline; size: number }> = ({
+  item,
+  brand,
+  size,
+}) => {
+  const src = item.type === 'app' ? item.thumbnail || appThumbnailFor(item.to) : undefined;
+  const [failed, setFailed] = useState<string | null>(null);
+  if (item.type === 'brand' && brand) return <BrandAvatar brand={brand} size={size} rounded="sm" />;
+  if (src && failed !== src) {
+    return (
+      <img
+        src={src}
+        alt=""
+        aria-hidden
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailed(src)}
+        className="shrink-0 rounded-md object-cover ring-1 ring-inset ring-sidebar-border"
+        style={{ width: size, height: size }}
+      />
+    );
+  }
+  if (item.type === 'brand') return <Palette size={size - 2} className="shrink-0" />;
+  // createElement: the icon comes from a static map, it is not a new component per render.
+  return React.createElement(getLucideIcon(item.icon) ?? Gem, {
+    size: size - 2,
+    className: 'shrink-0',
+  });
+};
 
 export const AppSidebar: React.FC<AppSidebarProps> = ({ variant = 'desktop', onNavigate }) => {
   const { t } = useTranslation();
@@ -77,6 +115,12 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ variant = 'desktop', onN
       [...brands]
         .sort((a, b) => new Date(b.updatedAt ?? 0).getTime() - new Date(a.updatedAt ?? 0).getTime())
         .slice(0, 5),
+    [brands]
+  );
+
+  // Marca fixada mostra o avatar dela (não o mesmo ícone de paleta pra todas).
+  const brandById = useMemo(
+    () => new Map(brands.filter((b) => b.id).map((b) => [b.id as string, b])),
     [brands]
   );
 
@@ -243,7 +287,6 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ variant = 'desktop', onN
             (collapsed ? (
               <div className="px-2 pt-2 mt-1 border-t border-sidebar-border flex flex-col items-center gap-1">
                 {pinned.map((p) => {
-                  const PinIcon = p.type === 'brand' ? Palette : (getLucideIcon(p.icon) ?? Gem);
                   const active = location.pathname === p.to.split('?')[0];
                   return (
                     <button
@@ -257,7 +300,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ variant = 'desktop', onN
                           : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
                       )}
                     >
-                      <PinIcon size={16} className="shrink-0" />
+                      <PinThumb item={p} brand={brandById.get(p.id)} size={18} />
                     </button>
                   );
                 })}
@@ -269,7 +312,6 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ variant = 'desktop', onN
                 </div>
                 <nav className="space-y-0.5">
                   {pinned.map((p) => {
-                    const PinIcon = p.type === 'brand' ? Palette : (getLucideIcon(p.icon) ?? Gem);
                     const active = location.pathname === p.to.split('?')[0];
                     return (
                       <div key={`${p.type}:${p.id}`} className="group relative flex items-center">
@@ -282,7 +324,7 @@ export const AppSidebar: React.FC<AppSidebarProps> = ({ variant = 'desktop', onN
                               : 'text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground'
                           )}
                         >
-                          <PinIcon size={14} className="shrink-0" />
+                          <PinThumb item={p} brand={brandById.get(p.id)} size={16} />
                           <span className="truncate">{p.label}</span>
                         </button>
                         <button

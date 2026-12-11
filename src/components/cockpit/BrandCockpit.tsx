@@ -22,6 +22,7 @@ import { lazyWithRetry } from '@/utils/lazyWithRetry';
 import { cn } from '@/lib/utils';
 import { glassSurface } from '@/lib/ui/glass';
 import { hoverReveal } from '@/lib/ui/hoverReveal';
+import { BrandSummary } from '@/components/cockpit/BrandSummary';
 
 // Mockup generator dialog — owner-only, loaded on demand (same as brand view).
 const BrandMockupDialog = lazyWithRetry(() =>
@@ -126,8 +127,17 @@ export const BrandCockpit: React.FC = () => {
 
   // Full guideline detail (colors, logos) for the hero — list rows are the
   // placeholder, so the header renders instantly and enriches when it lands.
-  const { data: brandDetail } = useBrandGuideline(activeBrand?.id);
-  const heroBrand = brandDetail ?? activeBrand;
+  const {
+    data: brandQueryData,
+    isPlaceholderData: brandIsPlaceholder,
+    isError: brandDetailError,
+    refetch: refetchBrandDetail,
+  } = useBrandGuideline(activeBrand?.id);
+  // O placeholder é a linha da LISTAGEM (sem strategy/typography): serve pro
+  // hero abrir na hora, mas não pode passar por detalhe — o brandbook diria
+  // "sem fontes" pra uma marca que tem seis.
+  const brandDetail = brandIsPlaceholder ? undefined : brandQueryData;
+  const heroBrand = brandQueryData ?? activeBrand;
   const brandName = heroBrand?.identity?.name || heroBrand?.name || '';
 
   // Tema da marca (accent contrast-safe) — MESMO cálculo da view pública. Sem
@@ -166,21 +176,6 @@ export const BrandCockpit: React.FC = () => {
   const hasCover = !!coverUrl && coverUrl !== failedCover;
   // Thumb que falha some da galeria em vez de virar ícone de imagem quebrada.
   const [failedThumbs, setFailedThumbs] = useState<Set<string>>(() => new Set());
-
-  // Palette strip — the brand's real colors, most-used first (guideline data).
-  const paletteColors = useMemo(() => {
-    const colors = heroBrand?.colors ?? [];
-    const seen = new Set<string>();
-    return [...colors]
-      .sort((a, b) => (a.usageRank ?? 99) - (b.usageRank ?? 99))
-      .filter((c) => {
-        const hex = c.hex?.toLowerCase();
-        if (!hex || seen.has(hex)) return false;
-        seen.add(hex);
-        return true;
-      })
-      .slice(0, 6);
-  }, [heroBrand]);
 
   // "Em andamento" saiu daqui. Ele era montado de `/campaigns` + `/create`, as
   // duas superfícies em alphatest — o cockpit era a vitrine principal delas.
@@ -235,9 +230,12 @@ export const BrandCockpit: React.FC = () => {
   // A deeper brand = better MCP ammunition for every generation surface.
   const depthReport = useMemo(() => computeBrandCompleteness(brandDetail ?? null), [brandDetail]);
   const depthLevel = useMemo(() => completenessLevel(depthReport.score), [depthReport.score]);
+  // Sem o detalhe ainda, o scorer daria TUDO como faltando: a lista piscaria
+  // cheia antes de a marca chegar.
   const nextActions = useMemo(
-    () => [...depthReport.missing].sort((a, b) => b.weight - a.weight).slice(0, 3),
-    [depthReport.missing]
+    () =>
+      brandDetail ? [...depthReport.missing].sort((a, b) => b.weight - a.weight).slice(0, 3) : [],
+    [brandDetail, depthReport.missing]
   );
   const openGuideline = useCallback(
     () => navigate(activeBrandId ? `/brand-guidelines?id=${activeBrandId}` : '/brand-guidelines'),
@@ -290,21 +288,6 @@ export const BrandCockpit: React.FC = () => {
   // diferentes pro mesmo objeto na mesma tela é bug, não resumo.
   // O portfólio saiu daqui: o grid de marcas virou a home (`/`), e o cockpit
   // é de UMA marca. Trocar de marca é trabalho do switcher no topo.
-
-  // O que o agente enxerga da marca hoje. Alimenta o card de contexto, que antes
-  // tinha um vão vertical morto onde devia estar exatamente esta informação.
-  const contextStats = useMemo(() => {
-    if (!brandDetail) return undefined;
-    // Zero não renderiza (espinha 5 do visant-frontend). Um tile "0 ASSETS"
-    // ocupa a mesma área de um dado e não informa nada; o que ele diria de útil
-    // já é trabalho do bloco PRÓXIMO PASSO.
-    return [
-      { labelKey: 'brandPanel.stats.colors', value: brandDetail.colors?.length ?? 0 },
-      { labelKey: 'brandPanel.stats.fonts', value: brandDetail.typography?.length ?? 0 },
-      { labelKey: 'brandPanel.stats.logos', value: brandDetail.logos?.length ?? 0 },
-      { labelKey: 'brandPanel.stats.assets', value: brandDetail.media?.length ?? 0 },
-    ].filter((s) => s.value > 0);
-  }, [brandDetail]);
 
   const galleryItems = useMemo(
     () => brandMockups.filter((m) => !!m.imageUrl && !failedThumbs.has(m._id)).slice(0, 12),
@@ -519,6 +502,25 @@ export const BrandCockpit: React.FC = () => {
                 </section>
               ) : null}
 
+              {/* ── Brandbook: o que a marca É, num relance (logo, cores, as fontes
+                  de verdade carregadas, tom de voz). Substitui a contagem
+                  "8 cores · 6 fontes" do card de contexto: mostrar a coisa em
+                  vez de quantas tem. ── */}
+              {activeBrand?.id && (
+                <div style={brandVars}>
+                  <BrandSummary
+                    className={cn(cardCls, 'p-5')}
+                    guideline={brandDetail}
+                    loading={!brandDetail && !brandDetailError}
+                    error={brandDetailError}
+                    onRetry={() => void refetchBrandDetail()}
+                    onOpen={viewPublicGuidelines}
+                    onEdit={openGuideline}
+                    onAddLogo={() => setChangeLogoOpen(true)}
+                  />
+                </div>
+              )}
+
               {/* PRODUZIR removido — dedupe: as MAKE SOMETHING cards do
                   BrandInteractivePanel (com o card Mockup) são a ÚNICA superfície
                   de produção agora (outcome-first). Fim da briga de hierarquia. */}
@@ -539,8 +541,6 @@ export const BrandCockpit: React.FC = () => {
                         isShared={!!(heroBrand?.isPublic || heroBrand?.publicSlug)}
                         connecting={connecting}
                         onConnect={handleConnect}
-                        contextStats={contextStats}
-                        paletteColors={paletteColors}
                         onGenerate={(p) => {
                           setMockupPrompt(p);
                           setIsMockupOpen(true);
