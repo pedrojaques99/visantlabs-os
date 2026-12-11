@@ -138,10 +138,19 @@ function redirectUriMatches(presented: string, stored: string): boolean {
   return false;
 }
 
+/**
+ * client_id em forma de URL (Client ID Metadata Document): só https e host público por nome.
+ * Sem isso, o servidor buscaria qualquer endereço, inclusive a rede interna (SSRF).
+ */
 function isClientIdUrl(clientId: string): boolean {
   try {
     const u = new URL(clientId);
-    return u.protocol === 'https:' || u.protocol === 'http:';
+    if (u.protocol !== 'https:' || u.username || u.password) return false;
+    const host = u.hostname.toLowerCase();
+    if (!host.includes('.') || host === 'localhost' || host.endsWith('.localhost')) return false;
+    if (/^[\d.]+$/.test(host) || host.startsWith('[')) return false; // IP literal
+    if (/\.(internal|local|lan|home|corp)$/.test(host)) return false;
+    return true;
   } catch {
     return false;
   }
@@ -160,6 +169,7 @@ async function resolveOrRegisterClient(clientId: string) {
   try {
     const res = await fetch(clientId, {
       headers: { Accept: 'application/json' },
+      redirect: 'error', // redirect poderia levar pra rede interna
       signal: AbortSignal.timeout(5000),
     });
     if (!res.ok) return null;
@@ -185,10 +195,10 @@ async function resolveOrRegisterClient(clientId: string) {
       },
     });
 
-    console.log(`[OAuth] Auto-registered client from metadata URL: ${clientId}`);
+    console.log('[OAuth] Auto-registered client from metadata URL: %s', clientId);
     return client;
   } catch (err) {
-    console.error(`[OAuth] Failed to fetch client metadata from ${clientId}:`, err);
+    console.error('[OAuth] Failed to fetch client metadata from %s:', clientId, err);
     return null;
   }
 }
