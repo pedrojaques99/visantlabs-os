@@ -4,6 +4,7 @@ import {
   DeleteObjectCommand,
   ListObjectsV2Command,
   HeadObjectCommand,
+  GetObjectCommand,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { prisma } from '../db/prisma.js';
@@ -1177,4 +1178,64 @@ export async function uploadSharedAsset(
   );
 
   return `${publicUrl}/${key}`;
+}
+
+// ── Objetos privados (Scene Packages) ────────────────────────────────────────
+// Camadas de Scene Package nunca são linkadas por URL pública: o app entrega por
+// signed URL com TTL atrás do gate de tier/licença. Moravam no DO Spaces (bucket
+// `boxy`), que saiu do ar — mesma migração que o #213 fez com o render.
+// `R2_SCENES_BUCKET` permite um bucket sem domínio público; sem ela, usa o
+// bucket principal (a key carrega um hash não-enumerável).
+
+function privateBucket(): string {
+  const bucket = (process.env.R2_SCENES_BUCKET || process.env.R2_BUCKET_NAME)?.trim();
+  if (!bucket) throw new Error('R2 bucket não configurado (R2_SCENES_BUCKET ou R2_BUCKET_NAME)');
+  return bucket;
+}
+
+/** Sobe um buffer como objeto privado e retorna a key. */
+export async function uploadPrivateObject(
+  buffer: Buffer,
+  key: string,
+  contentType = 'application/octet-stream'
+): Promise<{ key: string }> {
+  await getR2Client().send(
+    new PutObjectCommand({
+      Bucket: privateBucket(),
+      Key: key,
+      Body: buffer,
+      ContentType: contentType,
+      CacheControl: 'private, max-age=31536000, immutable',
+    })
+  );
+  return { key };
+}
+
+/** Signed URL de leitura (GET) com TTL entre 60s e 24h. */
+export async function getPrivateObjectUrl(key: string, expiresInSeconds = 600): Promise<string> {
+  return getSignedUrl(getR2Client(), new GetObjectCommand({ Bucket: privateBucket(), Key: key }), {
+    expiresIn: Math.min(Math.max(60, Math.floor(expiresInSeconds)), 86400),
+  });
+}
+
+/** Baixa um objeto por key. */
+export async function downloadPrivateObject(key: string): Promise<Buffer> {
+  const resp = await getR2Client().send(
+    new GetObjectCommand({ Bucket: privateBucket(), Key: key })
+  );
+  const chunks: Uint8Array[] = [];
+  for await (const chunk of resp.Body as AsyncIterable<Uint8Array>) chunks.push(chunk);
+  return Buffer.concat(chunks);
+}
+
+/** true se a key existe no bucket privado (HEAD). Erro que não seja 404 propaga. */
+export async function privateObjectExists(key: string): Promise<boolean> {
+  try {
+    await getR2Client().send(new HeadObjectCommand({ Bucket: privateBucket(), Key: key }));
+    return true;
+  } catch (err: any) {
+    const status = err?.$metadata?.httpStatusCode;
+    if (status === 404 || err?.name === 'NotFound' || err?.name === 'NoSuchKey') return false;
+    throw err;
+  }
 }

@@ -41,7 +41,7 @@ async function main() {
       buf.toString('ascii', 8, 12) === 'WEBP'
     ) {
       throw new Error(
-        `asset WebP (pré-migração) — rode server/scripts/migrate-scene-assets-png.ts`
+        `asset WebP (pré-migração) — rode server/scripts/reextract-scenes-to-r2.ts --apply`
       );
     }
     return adapter.loadImage(buf);

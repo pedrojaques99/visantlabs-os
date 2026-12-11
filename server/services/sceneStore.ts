@@ -6,14 +6,14 @@
  *   - scene.json  (geometria das faces + ordem/blend das camadas flatten)
  *   - imagens WebP das camadas (base abaixo das faces, over acima)
  *
- * Layout no Spaces (objetos PRIVADOS — servidos por signed URL com TTL):
+ * Layout no R2 (objetos PRIVADOS — servidos por signed URL com TTL):
  *   scenes/<hash>/scene.json
  *   scenes/<hash>/<ref>.webp
  *
  * Mongo collection `psd_scenes` (upsert por psdFileName):
  *   { psdFileName, hash, basePath, files[], faces, warnings, width, height, bytes, createdAt, updatedAt }
  *
- * Este módulo NÃO duplica download/upload — reusa driveService, spacesService e o
+ * Este módulo NÃO duplica download/upload — reusa driveService, r2Service e o
  * engine `@visant/psd-engine/scene`. É importado pelo script de extração, pelas
  * rotas e pelo fast path do /render.
  */
@@ -28,8 +28,15 @@ import {
   isDriveConfigured,
   allFolderIds,
   publicFolderIds,
+  findFileByName,
+  configuredFoldersContaining,
 } from './driveService.js';
-import { uploadPrivateAsset, getSignedReadUrl, downloadAsset } from './spacesService.js';
+import {
+  uploadPrivateObject,
+  getPrivateObjectUrl,
+  downloadPrivateObject,
+  privateObjectExists,
+} from './r2Service.js';
 import {
   resolveSceneLicense,
   type SceneLicense,
@@ -39,7 +46,7 @@ import {
 export interface SceneFileEntry {
   /** ref usado no scene.json (ex.: "base-0", "over-1", "mask-0"). */
   ref: string;
-  /** key completa no Spaces (ex.: "scenes/<hash>/base-0.webp"). */
+  /** key completa no R2 (ex.: "scenes/<hash>/base-0.png"). */
   key: string;
   bytes: number;
 }
@@ -47,7 +54,7 @@ export interface SceneFileEntry {
 export interface SceneRecord {
   psdFileName: string;
   hash: string;
-  /** Prefixo no Spaces (ex.: "scenes/<hash>"). */
+  /** Prefixo no R2 (ex.: "scenes/<hash>"). */
   basePath: string;
   /** scene.json serializado. */
   doc: SceneDoc;
@@ -68,6 +75,11 @@ export interface SceneRecord {
   baseLuma?: number;
   /** Classificação clara/escura/mista da base, derivada de baseLuma. */
   baseLuminance?: 'light' | 'dark' | 'mixed';
+  /**
+   * Pastas configuradas do Drive que contêm o PSD (ver configuredFoldersContaining).
+   * Decide o tier sem baixar o PSD. Ausente = registro antigo (checa no Drive).
+   */
+  driveFolderIds?: string[];
   createdAt: Date;
   updatedAt: Date;
 }
@@ -244,11 +256,61 @@ export async function extractSceneFromPsd(
   return { record, uploads };
 }
 
-/** Sobe os assets (privados) do Scene Package pro Spaces. */
+/** Sobe os assets (privados) do Scene Package pro R2. */
 export async function uploadSceneAssets(uploads: ExtractAndStoreResult['uploads']): Promise<void> {
   for (const u of uploads) {
-    await uploadPrivateAsset(u.buffer, u.key, u.contentType);
+    await uploadPrivateObject(u.buffer, u.key, u.contentType);
   }
+}
+
+/** true se TODAS as camadas do registro existem no R2 (idempotência da re-extração). */
+export async function sceneAssetsInStorage(record: Pick<SceneRecord, 'files'>): Promise<boolean> {
+  if (!record.files?.length) return false;
+  for (const f of record.files) {
+    if (!(await privateObjectExists(f.key))) return false;
+  }
+  return true;
+}
+
+/**
+ * Pastas do Drive que contêm o PSD, pra gravar no registro. Só metadados.
+ * Sem Drive configurado (extração de arquivo local) devolve undefined — o
+ * registro fica sem o campo e a leitura cai na checagem ao vivo.
+ */
+export async function sceneDriveFolderIds(psdFileName: string): Promise<string[] | undefined> {
+  if (!isDriveConfigured()) return undefined;
+  return configuredFoldersContaining(psdFileName);
+}
+
+/**
+ * O tier público enxerga a scene? Só pela pasta gravada no registro — sem Drive.
+ * `undefined` = registro sem a informação (antigo): quem chama decide.
+ */
+export function sceneInPublicFolder(
+  record: Pick<SceneRecord, 'driveFolderIds'>,
+  publicFolders: string[] = publicFolderIds()
+): boolean | undefined {
+  if (!record.driveFolderIds) return undefined;
+  return record.driveFolderIds.some((id) => publicFolders.includes(id));
+}
+
+/**
+ * Mesma regra de acesso do resolvePsdPath, sem baixar o PSD:
+ *   - 'all' (equipe/admin) vê tudo;
+ *   - 'public' só PSDs dentro de GOOGLE_DRIVE_PUBLIC_FOLDER_IDS (vazia = ninguém).
+ * Usa a pasta gravada no registro; registro antigo consulta os metadados no Drive.
+ */
+export async function canTierAccessScene(
+  record: Pick<SceneRecord, 'psdFileName' | 'driveFolderIds'>,
+  tier: 'all' | 'public'
+): Promise<boolean> {
+  if (tier === 'all') return true;
+  const publicFolders = publicFolderIds();
+  if (!publicFolders.length) return false;
+  const stored = sceneInPublicFolder(record, publicFolders);
+  if (stored !== undefined) return stored;
+  if (!isDriveConfigured()) return false;
+  return !!(await findFileByName(record.psdFileName, publicFolders));
 }
 
 /** Persiste/atualiza o registro do Scene no Mongo (upsert por psdFileName). */
@@ -286,6 +348,7 @@ export interface SceneCatalogEntry {
   license?: SceneLicense;
   studio?: string;
   baseLuminance?: 'light' | 'dark' | 'mixed';
+  driveFolderIds?: string[];
 }
 
 /**
@@ -315,6 +378,7 @@ export async function listScenes(
           license: 1,
           studio: 1,
           baseLuminance: 1,
+          driveFolderIds: 1,
         },
       }
     )
@@ -337,7 +401,7 @@ export async function signedSceneResponse(
 ): Promise<{ doc: SceneDoc; assets: Record<string, string>; expiresInSeconds: number }> {
   const assets: Record<string, string> = {};
   for (const f of record.files) {
-    assets[f.ref] = await getSignedReadUrl(f.key, ttlSeconds);
+    assets[f.ref] = await getPrivateObjectUrl(f.key, ttlSeconds);
   }
   return { doc: record.doc, assets, expiresInSeconds: ttlSeconds };
 }
@@ -346,7 +410,7 @@ export async function signedSceneResponse(
 export async function downloadSceneAssets(record: SceneRecord): Promise<Record<string, Buffer>> {
   const out: Record<string, Buffer> = {};
   for (const f of record.files) {
-    out[f.ref] = await downloadAsset(f.key);
+    out[f.ref] = await downloadPrivateObject(f.key);
   }
   return out;
 }

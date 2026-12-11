@@ -164,6 +164,20 @@ export async function findFileByName(
   return null;
 }
 
+/**
+ * Quais pastas configuradas (GOOGLE_DRIVE_FOLDER_IDS ∪ GOOGLE_DRIVE_PUBLIC_FOLDER_IDS)
+ * contêm o arquivo. Só metadados — não baixa nada. Gravado no registro da scene
+ * para checar o tier sem ir ao Drive a cada leitura.
+ */
+export async function configuredFoldersContaining(fileName: string): Promise<string[]> {
+  const folders = Array.from(new Set([...allFolderIds(), ...publicFolderIds()]));
+  const out: string[] = [];
+  for (const id of folders) {
+    if (await findFileByName(fileName, [id])) out.push(id);
+  }
+  return out;
+}
+
 function safeCacheName(fileName: string): string {
   return fileName
     .replace(/[^\w.\- À-ɏ]+/g, '_')

@@ -125,7 +125,7 @@ bun server/scripts/psd-scene-extract.ts <psdFileName|path>
 ```
 
 Usa `@visant/psd-engine/scene` (`extractScene`) + adapter node → sobe
-`scene.json` + camadas pro Spaces privado sob `scenes/<psdHash>/` e registra na
+`scene.json` + camadas pro R2 privado sob `scenes/<psdHash>/` e registra na
 collection Mongo `psd_scenes` (`psdFileName, hash, sceneUrl, faces, warnings,
 bytes`). É a única operação pesada e roda **uma vez** por PSD (semáforo Redis).
 

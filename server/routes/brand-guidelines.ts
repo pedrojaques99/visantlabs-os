@@ -42,7 +42,8 @@ import {
   BrandHealthContextError,
 } from '../lib/brandHealth.js';
 import { compileBrandTokens, type CompileFormat } from '../lib/brand-token-compiler.js';
-import { listScenes } from '../services/sceneStore.js';
+import { listScenes, sceneInPublicFolder } from '../services/sceneStore.js';
+import { resolvePsdTier } from '../services/psdTier.js';
 import {
   rankSuggestions,
   type AssetForMatch,
@@ -2058,8 +2059,14 @@ router.get(
       await connectToMongoDB();
       const db = getDb();
       const sceneRows = await listScenes(db, { commercialOnly: true });
+      // Mesmo escopo de pasta do GET /psd-render/scenes/:file — fora da equipe, só
+      // PSDs das pastas públicas. Sem isso o feed oferecia scenes que davam 403 ao
+      // carregar. Registro sem a pasta gravada fica de fora (fail-closed) até a
+      // re-extração (server/scripts/reextract-scenes-to-r2.ts) gravar o campo.
+      const tier = await resolvePsdTier(req);
       const scenes: SceneForMatch[] = sceneRows
         .filter((s) => Array.isArray(s.faces) && s.faces.length > 0)
+        .filter((s) => tier === 'all' || sceneInPublicFolder(s) === true)
         .map((s) => ({
           psdFileName: s.psdFileName,
           baseLuminance: s.baseLuminance,
