@@ -78,6 +78,7 @@
   --color-sidebar-accent: var(--sidebar-accent);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-brand-cyan: var(--brand-cyan);
+  --color-atlas-accent: var(--atlas-accent);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
@@ -220,6 +221,8 @@
 
   /* Brand specific colors (Cyan accent) */
   --brand-cyan: oklch(0.81 0.156 198.6);
+  /* Visant Atlas: monocromático + um acento só pro que está vivo (a LP /atlas). */
+  --atlas-accent: oklch(0.952 0.204 116.4);
   /* A craft layer do registry fala `--brand`; este app sempre chamou a cor
    * de `--brand-cyan`. O alias existe pro --focus e pros componentes do
    * registry funcionarem aqui sem fork. */
@@ -2271,4 +2274,10 @@ select.w-full.font-mono.node-interactive {
 .grid:has(> [data-slider-row]) {
   grid-template-columns: minmax(0, 1fr);
   gap: 0.25rem;
+}
+
+/* Na LP do Atlas o acento da página é o lima do app: o CTA, o foco e o grafo
+ * falam a mesma cor, em vez de ciano + lima. */
+[data-vsn-page='atlas'] {
+  --brand-cyan: var(--atlas-accent);
 }
