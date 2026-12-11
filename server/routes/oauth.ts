@@ -1150,7 +1150,13 @@ router.post('/oauth/device', express.urlencoded({ extended: false }), async (req
 async function handleDeviceCodeExchange(req: express.Request, res: express.Response) {
   const { device_code, client_id } = req.body as Record<string, string>;
 
-  if (!device_code || !client_id) {
+  // Só string: objeto no corpo viraria operador na query do Mongo.
+  if (
+    typeof device_code !== 'string' ||
+    typeof client_id !== 'string' ||
+    !device_code ||
+    !client_id
+  ) {
     return res.status(400).json({
       error: 'invalid_request',
       error_description: 'device_code and client_id are required',
