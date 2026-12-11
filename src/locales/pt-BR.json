@@ -3412,6 +3412,26 @@
       "idle": "Faz {days} dias que a {brand} não recebe peça nova.",
       "gap": "O que falta na {brand} agora: {gap}.",
       "neutral": "{count} peças feitas com a {brand}."
+    },
+    "brandbook": {
+      "title": "Brandbook",
+      "open": "Abrir brandbook",
+      "loadError": "Não deu pra carregar a marca agora. Os dados estão salvos, tente de novo.",
+      "logo": {
+        "add": "Adicionar logo"
+      },
+      "colors": {
+        "add": "Definir cores",
+        "more": "+{n} cores no brandbook"
+      },
+      "type": {
+        "add": "Definir fontes",
+        "fallback": "Fonte não hospedada: prévia na fonte do sistema."
+      },
+      "voice": {
+        "empty": "O tom de voz ainda não foi escrito. É com ele que a IA escreve do jeito da marca.",
+        "add": "Definir tom de voz"
+      }
     }
   },
   "common": {

@@ -411,6 +411,50 @@ const profileNav = (): ContextNavItem[] => [
 ];
 
 /**
+ * Capa de cada app (a mesma arte de `/public/tools/*.webp` que o catálogo `/apps`
+ * mostra), indexada pela ROTA do app. O rail usa isto como miniatura dos FIXADOS:
+ * sem ela todo app fixado sem `AppConfig.icon` caía no mesmo losango genérico.
+ * Chave = rota, porque é o que todo pin guarda (`PinnedItem.to`), inclusive os
+ * fixados antes de o pin passar a guardar a própria capa.
+ */
+const APP_THUMBNAILS: Record<string, string> = {
+  '/mockupmachine': '/tools/mockup-machine.webp',
+  '/branding-machine': '/tools/branding-machine.webp',
+  '/brand-guidelines': '/tools/brand-guidelines.webp',
+  '/canvas': '/tools/canvas.webp',
+  '/extractor': '/tools/instagram-extractor.webp',
+  '/moodboard': '/tools/moodboard-studio.webp',
+  '/budget-machine': '/tools/budget-machine.webp',
+  '/content-studio': '/tools/content-studio.webp',
+  '/naming': '/tools/naming-machine.webp',
+  '/grid-machine': '/tools/grid-machine.webp',
+  '/3d-studio': '/tools/3d-studio.webp',
+  '/image-lab': '/tools/cmyk-halftone.webp',
+  '/ink-bleed': '/tools/ink-bleed.webp',
+  '/grid-paint': '/tools/gridpaint.webp',
+  '/compress': '/tools/compress.webp',
+  '/upscale': '/tools/upscale.webp',
+  '/remove-bg': '/tools/remove-bg.webp',
+  '/watermark': '/tools/watermark.webp',
+  '/visual-search': '/tools/visual-search.webp',
+  '/converter': '/tools/file-converter.webp',
+  '/svg-optimizer': '/tools/svg-optimizer.webp',
+  '/color-converter': '/tools/color-converter.webp',
+  '/qrcode': '/tools/qrcode.webp',
+  '/favicon': '/tools/favicon.webp',
+  '/og-image': '/tools/og-image.webp',
+  '/copilot': '/tools/copilot.webp',
+  '/playground': '/tools/playground.webp',
+};
+
+/** Miniatura de um app pela rota (ignora query/hash). `undefined` = sem capa conhecida. */
+export function appThumbnailFor(to: string | undefined): string | undefined {
+  if (!to || /^https?:/i.test(to)) return undefined;
+  const path = to.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
+  return APP_THUMBNAILS[path];
+}
+
+/**
  * BIBLIOTECA — acervo pessoal + descoberta. Não é produção (cockpit/canvas) nem
  * gestão de conta (profile); são destinos "onde estão minhas coisas" que antes
  * ficavam escondidos como botões no card de profile. Grupo fixo no rail (entre

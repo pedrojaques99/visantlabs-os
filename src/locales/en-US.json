@@ -3412,6 +3412,26 @@
       "idle": "{brand} has not had a new piece in {days} days.",
       "gap": "What {brand} is missing right now: {gap}.",
       "neutral": "{count} pieces made with {brand}."
+    },
+    "brandbook": {
+      "title": "Brandbook",
+      "open": "Open brandbook",
+      "loadError": "Couldn't load the brand right now. Your data is safe, try again.",
+      "logo": {
+        "add": "Add logo"
+      },
+      "colors": {
+        "add": "Define colors",
+        "more": "+{n} colors in the brandbook"
+      },
+      "type": {
+        "add": "Define fonts",
+        "fallback": "Font not hosted: previewing in a system face."
+      },
+      "voice": {
+        "empty": "The tone of voice isn't written yet. It's what the AI uses to write like the brand.",
+        "add": "Define tone of voice"
+      }
     }
   },
   "common": {

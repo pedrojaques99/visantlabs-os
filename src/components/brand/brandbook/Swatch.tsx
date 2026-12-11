@@ -121,8 +121,14 @@ export const Swatch: React.FC<SwatchProps> = ({
           className
         )}
         style={{ backgroundColor: hex, color: ink, flexGrow: grow ?? 1 }}
+        title={[color.name, hex].filter(Boolean).join(' · ')}
       >
-        {color.name && <span className="truncate text-xs font-medium">{color.name}</span>}
+        {/* Faixa estreita (paleta com 5+ cores) cortava o nome em "Aurora ...": quebra em 2 linhas. */}
+        {color.name && (
+          <span className="line-clamp-2 break-words text-xs font-medium leading-tight">
+            {color.name}
+          </span>
+        )}
         <span className="truncate font-mono text-2xs opacity-80">
           {copied === hex ? t('brandbook.copied') : hex}
         </span>

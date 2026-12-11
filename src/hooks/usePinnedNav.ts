@@ -17,6 +17,8 @@ export interface PinnedItem {
   to: string;
   /** Nome de ícone lucide (para apps). Marcas usam avatar/letra. */
   icon?: string;
+  /** Capa do app (a mesma do catálogo /apps), usada como miniatura no rail. */
+  thumbnail?: string;
 }
 
 const KEY = 'vsn_pinned_nav';

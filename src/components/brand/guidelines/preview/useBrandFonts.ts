@@ -12,8 +12,9 @@ const FONT_LINK_ID = 'preview-google-fonts';
 const loaded = new Set<string>();
 
 // Generic / system families that don't need (and would break) a Google Fonts request.
+// Inter is NOT here: the app doesn't ship it, so skipping it left every brand
+// set in Inter rendering in the system fallback.
 const SYSTEM = new Set([
-  'inter',
   'sans-serif',
   'serif',
   'monospace',
