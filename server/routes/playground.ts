@@ -6,7 +6,11 @@ import { prisma } from '../db/prisma.js';
 import type { Prisma } from '@prisma/client';
 import { GEMINI_MODELS } from '../../src/constants/geminiModels.js';
 import { sanitizeForPrompt } from '../utils/promptSanitize.js';
-import { chargeCredits, refundCreditsWithRetry as refundCredits } from '../lib/credits.js';
+import {
+  chargeCredits,
+  refundCreditsWithRetry as refundCredits,
+  type DeductionSource,
+} from '../lib/credits.js';
 import { PLAYGROUND_SYSTEM_PROMPT, PLAYGROUND_ITERATE_PROMPT } from '../lib/playground-prompts.js';
 import { buildBrandContext, BRAND_SECTION_PRESETS } from '../lib/brandContextBuilder.js';
 import type { BrandGuideline } from '../../src/lib/figma-types.js';
@@ -296,11 +300,19 @@ router.post('/generate', playgroundRateLimit, authenticate, async (req: AuthRequ
   };
 
   let credited = false;
+  let source: DeductionSource | undefined;
+  // Só estorna o que foi cobrado de fato (admin/BYOK não pagam) e no máximo uma vez por request.
+  const refund = async () => {
+    if (!credited) return;
+    credited = false;
+    await refundCredits(req.userId!, 1, source).catch(() => {});
+  };
   try {
     send('status', { message: 'Composing your app...' });
 
-    await chargeCredits(req.userId!, 1);
-    credited = true;
+    const charge = await chargeCredits(req.userId!, 1);
+    credited = charge.charged;
+    source = charge.deductionSource;
 
     const systemInstruction =
       PLAYGROUND_SYSTEM_PROMPT +
@@ -372,7 +384,7 @@ router.post('/generate', playgroundRateLimit, authenticate, async (req: AuthRequ
         parsed = JSON.parse(cleaned);
       } catch {
         if (attempt === MAX_ATTEMPTS) {
-          await refundCredits(req.userId!, 1).catch(() => {});
+          await refund();
           send('error', { message: 'Failed to parse response. Try a simpler prompt.' });
           return res.end();
         }
@@ -387,7 +399,7 @@ router.post('/generate', playgroundRateLimit, authenticate, async (req: AuthRequ
       }
 
       if (parsed.clarification) {
-        await refundCredits(req.userId!, 1).catch(() => {});
+        await refund();
         send('clarification', {
           questions: (parsed as any).questions || [],
           suggestion: (parsed as any).suggestion || '',
@@ -398,7 +410,7 @@ router.post('/generate', playgroundRateLimit, authenticate, async (req: AuthRequ
 
       if (!parsed.root || !parsed.elements) {
         if (attempt === MAX_ATTEMPTS) {
-          await refundCredits(req.userId!, 1).catch(() => {});
+          await refund();
           send('error', { message: 'Invalid spec generated. Try rephrasing your prompt.' });
           return res.end();
         }
@@ -443,7 +455,7 @@ router.post('/generate', playgroundRateLimit, authenticate, async (req: AuthRequ
     }
 
     if (!spec) {
-      await refundCredits(req.userId!, 1).catch(() => {});
+      await refund();
       send('error', { message: 'Could not generate a valid app. Try a more specific prompt.' });
       return res.end();
     }
@@ -453,7 +465,7 @@ router.post('/generate', playgroundRateLimit, authenticate, async (req: AuthRequ
   } catch (err: any) {
     console.error('[playground/generate]', err);
     if (credited && !err?.message?.includes('Insufficient credits')) {
-      await refundCredits(req.userId!, 1).catch(() => {});
+      await refund();
     }
     send('error', {
       message: err?.message?.includes('Insufficient credits')
@@ -496,11 +508,19 @@ router.post('/iterate', playgroundRateLimit, authenticate, async (req: AuthReque
   };
 
   let credited = false;
+  let source: DeductionSource | undefined;
+  // Só estorna o que foi cobrado de fato (admin/BYOK não pagam) e no máximo uma vez por request.
+  const refund = async () => {
+    if (!credited) return;
+    credited = false;
+    await refundCredits(req.userId!, 1, source).catch(() => {});
+  };
   try {
     send('status', { message: 'Updating your app...' });
 
-    await chargeCredits(req.userId!, 1);
-    credited = true;
+    const charge = await chargeCredits(req.userId!, 1);
+    credited = charge.charged;
+    source = charge.deductionSource;
 
     const systemInstruction =
       PLAYGROUND_ITERATE_PROMPT +
@@ -575,16 +595,16 @@ router.post('/iterate', playgroundRateLimit, authenticate, async (req: AuthReque
             : `Updated with ${validation.issues.length} warning(s)`,
         });
       } else {
-        await refundCredits(req.userId!, 1).catch(() => {});
+        await refund();
         send('error', { message: 'Invalid spec. Try again.' });
       }
     } catch {
-      await refundCredits(req.userId!, 1).catch(() => {});
+      await refund();
       send('error', { message: 'Failed to parse. Try a simpler request.' });
     }
   } catch (err: any) {
     console.error('[playground/iterate]', err);
-    if (credited) await refundCredits(req.userId!, 1).catch(() => {});
+    await refund();
     send('error', { message: 'Update failed.' });
   } finally {
     res.end();
@@ -609,9 +629,17 @@ router.post('/quickstart', playgroundRateLimit, authenticate, async (req: AuthRe
   }
 
   let credited = false;
+  let source: DeductionSource | undefined;
+  // Só estorna o que foi cobrado de fato (admin/BYOK não pagam) e no máximo uma vez por request.
+  const refund = async () => {
+    if (!credited) return;
+    credited = false;
+    await refundCredits(req.userId!, 1, source).catch(() => {});
+  };
   try {
-    await chargeCredits(req.userId!, 1);
-    credited = true;
+    const charge = await chargeCredits(req.userId!, 1);
+    credited = charge.charged;
+    source = charge.deductionSource;
 
     let brandContext = '';
     if (brandGuidelineId) {
@@ -656,13 +684,13 @@ router.post('/quickstart', playgroundRateLimit, authenticate, async (req: AuthRe
     try {
       const parsed = JSON.parse(cleaned);
       if (!parsed.root || !parsed.elements) {
-        await refundCredits(req.userId!, 1).catch(() => {});
+        await refund();
         return res.status(422).json({ error: 'Invalid spec generated. Try rephrasing.' });
       }
       meta = parsed.meta || {};
       spec = { root: parsed.root, elements: parsed.elements };
     } catch {
-      await refundCredits(req.userId!, 1).catch(() => {});
+      await refund();
       return res.status(422).json({ error: 'Failed to parse generated spec.' });
     }
 
@@ -694,7 +722,7 @@ router.post('/quickstart', playgroundRateLimit, authenticate, async (req: AuthRe
   } catch (err: any) {
     console.error('[playground/quickstart]', err);
     if (credited && !err?.message?.includes('Insufficient credits')) {
-      await refundCredits(req.userId!, 1).catch(() => {});
+      await refund();
     }
     res.status(500).json({
       error: err?.message?.includes('Insufficient credits')

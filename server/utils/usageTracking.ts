@@ -3,14 +3,11 @@
 import { calculateImageCost } from '../../src/utils/pricing.js';
 import type { GeminiModel, Resolution } from '../../src/types/types.js';
 import { GEMINI_MODELS } from '../../src/constants/geminiModels.js';
-import { OPENAI_IMAGE_MODELS, isOpenAIImageModel } from '../../src/constants/openaiModels.js';
-import { isSeedreamModel } from '../../src/constants/seedreamModels.js';
-import { isImagenModel } from '../../src/constants/imagenModels.js';
-import { isIdeogramModel } from '../../src/constants/ideogramModels.js';
-import { isReveModel } from '../../src/constants/reveModels.js';
-import { lookupCredits } from '../lib/pricing-data.js';
 import { resolveModelAlias } from '../../src/constants/modelAliases.js';
-import { getVideoCreditsRequired as calcVideoCredits } from '../../src/utils/creditCalculator.js';
+import {
+  getCreditsRequired as calcImageCredits,
+  getVideoCreditsRequired as calcVideoCredits,
+} from '../../src/utils/creditCalculator.js';
 import { computeCost, isFreeModel } from '../lib/ai/cost.js';
 
 export type FeatureType = 'brandingmachine' | 'mockupmachine' | 'canvas' | 'branding' | 'figma';
@@ -42,110 +39,13 @@ export type GenerationSurface = 'ui' | 'mcp' | 'copilot';
 // vídeo. Duas tabelas do mesmo preço divergem em silêncio.
 
 /**
- * Get credits required for image generation based on model and resolution.
- * Derives values from CREDIT_COSTS in pricing-data.ts (single source of truth).
+ * Créditos de uma imagem. Fonte única: a mesma conta que a UI mostra
+ * (src/utils/creditCalculator.ts), igual ao vídeo. Antes havia uma cópia aqui e as duas
+ * divergiram em silêncio: GPT Image 2 2K cobrava 4 e a tela anunciava 3.
+ * `CREDIT_COSTS` (pricing-data.ts) só alimenta as docs; o creditPricingGuard garante que bate.
  */
 export function getCreditsRequired(model: GeminiModel | string, resolution?: Resolution): number {
-  model = resolveModelAlias(model);
-  const lookup = lookupCredits(
-    model,
-    resolution
-      ? `${resolution}${resolution === '1K' || resolution === 'HD' ? ' (HD)' : ''}`
-      : undefined
-  );
-  if (lookup !== undefined) return lookup;
-
-  if (isOpenAIImageModel(model)) {
-    switch (resolution) {
-      case '512px':
-      case 'HD':
-      case '1K':
-        return 2;
-      case '2K':
-        return 4;
-      case '4K':
-        return 4;
-      case '1080p':
-        return 3;
-      default:
-        return 2;
-    }
-  }
-
-  if (isReveModel(model)) {
-    switch (resolution) {
-      case '512px':
-      case 'HD':
-      case '1K':
-        return 2;
-      case '2K':
-        return 3;
-      default:
-        return 2;
-    }
-  }
-
-  if (isIdeogramModel(model)) {
-    switch (resolution) {
-      case '512px':
-      case 'HD':
-      case '1K':
-        return 2;
-      case '2K':
-        return 3;
-      case '4K':
-        return 4;
-      default:
-        return 2;
-    }
-  }
-
-  if (isSeedreamModel(model)) {
-    switch (resolution) {
-      case '2K':
-        return 2;
-      case '3K':
-        return 3;
-      case '4K':
-        return 4;
-      default:
-        return 2;
-    }
-  }
-
-  if (model === GEMINI_MODELS.FLASH || model === GEMINI_MODELS.IMAGE_FLASH) return 1;
-
-  if (model === GEMINI_MODELS.NB2 || model === GEMINI_MODELS.IMAGE_NB2) {
-    switch (resolution) {
-      case '512px':
-        return 1;
-      case '1K':
-      case 'HD':
-        return 2;
-      case '2K':
-        return 3;
-      case '4K':
-        return 4;
-      default:
-        return 2;
-    }
-  }
-
-  if (model === GEMINI_MODELS.PRO || model === GEMINI_MODELS.IMAGE_PRO) {
-    switch (resolution) {
-      case '1K':
-      case 'HD':
-        return 3;
-      case '2K':
-        return 5;
-      case '4K':
-        return 7;
-      default:
-        return 3;
-    }
-  }
-
-  return 1;
+  return calcImageCredits(resolveModelAlias(model), resolution);
 }
 
 /**

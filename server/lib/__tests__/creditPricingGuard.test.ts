@@ -1,8 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import { CREDIT_COSTS, CREDIT_PACKAGES, VISANT_INFRA_COSTS } from '../pricing-data.js';
 import { getImagePricing } from '../../../src/utils/pricing.js';
-import { getVideoCreditsRequired as uiCredits } from '../../../src/utils/creditCalculator.js';
-import { getVideoCreditsRequired as serverCredits } from '../../utils/usageTracking.js';
+import {
+  getVideoCreditsRequired as uiCredits,
+  getCreditsRequired as uiImageCredits,
+  getFeaturedCreditYields,
+} from '../../../src/utils/creditCalculator.js';
+import {
+  getVideoCreditsRequired as serverCredits,
+  getCreditsRequired as serverImageCredits,
+} from '../../utils/usageTracking.js';
 import { videoProviderCostUsd } from '../ai/cost.js';
 
 /**
@@ -42,6 +49,23 @@ describe('guarda de margem dos créditos', () => {
         t.creditsRequired
       );
     }
+  });
+
+  it('créditos da tabela de imagem = créditos que a UI mostra (e o servidor cobra)', () => {
+    // GPT Image 2 2K ficou 3 na tela e 4 na cobrança por dois meses: o guarda só olhava vídeo.
+    for (const t of CREDIT_COSTS) {
+      if (t.category !== 'image') continue;
+      const res = t.resolution.replace(' (HD)', '') as any;
+      const label = `${t.modelId} ${t.resolution}`;
+      expect(uiImageCredits(t.modelId, res), label).toBe(t.creditsRequired);
+      expect(serverImageCredits(t.modelId, res), label).toBe(t.creditsRequired);
+    }
+  });
+
+  it('a vitrine do modal de créditos não tem custo zerado nem modelo sumido', () => {
+    const itens = getFeaturedCreditYields();
+    expect(itens.length).toBeGreaterThanOrEqual(4);
+    for (const i of itens) expect(i.cost, i.id).toBeGreaterThan(0);
   });
 
   it('a tabela bate com o preço do código nos modelos de imagem com preço publicado', () => {

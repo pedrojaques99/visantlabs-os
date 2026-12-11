@@ -148,3 +148,59 @@ describe('POST /api/payments/webhook — Visant Club grant', () => {
     expect(updated?.creditsUsed).toBe(42);
   });
 });
+
+/**
+ * Pagamento assíncrono (PIX): `completed` chega com payment_status='unpaid'. Antes isso já
+ * concedia; quem fechava o QR sem pagar levava. Agora só concede no
+ * `async_payment_succeeded`, e uma vez só.
+ */
+describe('POST /api/payments/webhook — pagamento ainda não confirmado', () => {
+  const session = (email: string, id: string, payment_status: string) => ({
+    id,
+    object: 'checkout.session',
+    mode: 'payment',
+    payment_status,
+    customer: 'cus_async_test',
+    customer_email: email,
+    amount_total: 49900,
+    currency: 'brl',
+    metadata: { club: 'fundador', tier: 'club', lifetime: 'true', monthlyCredits: '1000' },
+  });
+  const send = async (type: string, body: Record<string, unknown>) => {
+    const { payload, signature } = buildWebhookRequest(type, body);
+    return (await request())
+      .post('/api/payments/webhook')
+      .set('Content-Type', 'application/json')
+      .set('stripe-signature', signature)
+      .send(payload);
+  };
+
+  it('completed com unpaid não concede nada', async () => {
+    const { user } = await createUser({ subscriptionTier: 'free' });
+    const res = await send(
+      'checkout.session.completed',
+      session(user.email, 'cs_async_unpaid', 'unpaid')
+    );
+    expect(res.status).toBe(200);
+    expect((await getMongoUser(user.email))?.subscriptionTier).toBe('free');
+  });
+
+  it('async_payment_succeeded concede depois do unpaid, uma vez só', async () => {
+    const { user } = await createUser({ subscriptionTier: 'free' });
+    await send('checkout.session.completed', session(user.email, 'cs_async_paid', 'unpaid'));
+    await send(
+      'checkout.session.async_payment_succeeded',
+      session(user.email, 'cs_async_paid', 'paid')
+    );
+    const granted = await getMongoUser(user.email);
+    expect(granted?.subscriptionTier).toBe('club');
+    const vaga = granted?.metadata?.clubFounderNumber;
+
+    // Reentrega do mesmo evento não reprocessa (trava por session.id).
+    await send(
+      'checkout.session.async_payment_succeeded',
+      session(user.email, 'cs_async_paid', 'paid')
+    );
+    expect((await getMongoUser(user.email))?.metadata?.clubFounderNumber).toBe(vaga);
+  });
+});

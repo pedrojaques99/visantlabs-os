@@ -10,7 +10,7 @@ import { ActiveBrandKitProvider } from './contexts/BrandKitContext';
 import { ActiveBrandProvider } from './contexts/ActiveBrandContext';
 import { DesktopOnlyGate } from './components/shared/DesktopOnlyGate';
 import { PremiumGate } from './components/shared/PremiumGate';
-import { FEATURE_COPILOT } from './config/featureFlags';
+import { FEATURE_COPILOT, FEATURE_PLAYGROUND } from './config/featureFlags';
 import { useLayout } from './hooks/useLayout';
 import { useActiveBrand } from './contexts/ActiveBrandContext';
 
@@ -474,31 +474,38 @@ const App: React.FC = () => {
                     <Route path="/create/projects" element={<CreativeProjectsPage />} />
                     <Route path="/content-studio" element={<ContentStudioPage />} />
                     <Route path="/campaigns" element={<CampaignsPage />} />
-                    <Route
-                      path="/playground"
-                      element={
-                        <PremiumGate toolName="Playground">
-                          <PlaygroundPage />
-                        </PremiumGate>
-                      }
-                    />
-                    <Route
-                      path="/playground/explore"
-                      element={
-                        <PremiumGate toolName="Playground">
-                          <PlaygroundGalleryPage />
-                        </PremiumGate>
-                      }
-                    />
-                    <Route path="/playground/shared/:shareId" element={<PlaygroundSharedPage />} />
-                    <Route
-                      path="/playground/:slug"
-                      element={
-                        <PremiumGate toolName="Playground">
-                          <PlaygroundPage />
-                        </PremiumGate>
-                      }
-                    />
+                    {FEATURE_PLAYGROUND && (
+                      <>
+                        <Route
+                          path="/playground"
+                          element={
+                            <PremiumGate toolName="Playground">
+                              <PlaygroundPage />
+                            </PremiumGate>
+                          }
+                        />
+                        <Route
+                          path="/playground/explore"
+                          element={
+                            <PremiumGate toolName="Playground">
+                              <PlaygroundGalleryPage />
+                            </PremiumGate>
+                          }
+                        />
+                        <Route
+                          path="/playground/shared/:shareId"
+                          element={<PlaygroundSharedPage />}
+                        />
+                        <Route
+                          path="/playground/:slug"
+                          element={
+                            <PremiumGate toolName="Playground">
+                              <PlaygroundPage />
+                            </PremiumGate>
+                          }
+                        />
+                      </>
+                    )}
                     <Route path="/community" element={<CommunityPage />} />
                     <Route path="/community/presets" element={<CommunityPresetsPage />} />
                     <Route path="/profile/:identifier" element={<CommunityProfilePage />} />

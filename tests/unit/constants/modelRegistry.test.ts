@@ -365,8 +365,9 @@ describe('Credit calculator', () => {
     });
 
     it('OpenAI credits scale with resolution', () => {
+      // 2K e 4K saem como quality=high (US$ 0,211): mesmo preço.
       expect(getCreditsRequired('gpt-image-2', '1K', 'openai')).toBe(2);
-      expect(getCreditsRequired('gpt-image-2', '2K', 'openai')).toBe(3);
+      expect(getCreditsRequired('gpt-image-2', '2K', 'openai')).toBe(4);
       expect(getCreditsRequired('gpt-image-2', '4K', 'openai')).toBe(4);
     });
 

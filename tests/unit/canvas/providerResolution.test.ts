@@ -50,8 +50,8 @@ describe('getCreditsRequired — OpenAI', () => {
     expect(getCreditsRequired(OPENAI_IMAGE_MODELS.GPT_IMAGE_2, '1K', 'openai')).toBe(2);
   });
 
-  it('returns 3 credits for 2K (high quality)', () => {
-    expect(getCreditsRequired(OPENAI_IMAGE_MODELS.GPT_IMAGE_2, '2K', 'openai')).toBe(3);
+  it('returns 4 credits for 2K (high quality, mesmo custo do 4K na OpenAI)', () => {
+    expect(getCreditsRequired(OPENAI_IMAGE_MODELS.GPT_IMAGE_2, '2K', 'openai')).toBe(4);
   });
 
   it('returns 4 credits for 4K (high quality)', () => {

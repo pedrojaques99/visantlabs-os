@@ -163,8 +163,16 @@ export const AuthButton: React.FC<AuthButtonProps> = ({
 
   const currentStatus = propSubscriptionStatus || subscriptionStatus;
   const tier = currentStatus?.subscriptionTier;
-  const tierLabel = tier === 'premium' ? 'Vision' : tier === 'pro' ? 'Pro' : 'Free';
-  const isLowCredits = availableCredits > 0 && availableCredits < 5;
+  // Tier vem do banco (plano do Stripe/Club): só "free" é Free. Antes vision/club/fundador/
+  // agency caíam em "Free" no menu de quem paga. `premium` é o nome legado do Vision.
+  const tierLabel =
+    !tier || tier === 'free'
+      ? 'Free'
+      : tier === 'premium'
+        ? 'Vision'
+        : tier.charAt(0).toUpperCase() + tier.slice(1);
+  // Saldo zerado também acende o aviso (antes o 0 ficava fora).
+  const isLowCredits = availableCredits < 5;
 
   if (user) {
     return (
