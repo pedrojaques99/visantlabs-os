@@ -452,12 +452,13 @@ export const brandGuidelineApi = {
     guidelineId: string,
     base64Data: string,
     label?: string,
-    contentType?: string
+    contentType?: string,
+    role?: 'application'
   ): Promise<{ media: any; allMedia: any[] }> {
     const response = await fetch(`${API_BASE_URL}/brand-guidelines/${guidelineId}/media`, {
       method: 'POST',
       headers: getAuthHeaders(),
-      body: JSON.stringify({ data: base64Data, label, contentType }),
+      body: JSON.stringify({ data: base64Data, label, contentType, role }),
     });
 
     if (!response.ok) throw new Error('Failed to upload media');
@@ -468,12 +469,13 @@ export const brandGuidelineApi = {
     guidelineId: string,
     url: string,
     label?: string,
-    type?: 'image' | 'pdf'
+    type?: 'image' | 'pdf',
+    role?: 'application'
   ): Promise<{ media: any; allMedia: any[] }> {
     const response = await fetch(`${API_BASE_URL}/brand-guidelines/${guidelineId}/media`, {
       method: 'POST',
       headers: getAuthHeaders(),
-      body: JSON.stringify({ url, label, type }),
+      body: JSON.stringify({ url, label, type, role }),
     });
 
     if (!response.ok) throw new Error('Failed to upload media from URL');

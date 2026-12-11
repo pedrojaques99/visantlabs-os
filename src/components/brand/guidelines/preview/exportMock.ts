@@ -122,6 +122,17 @@ ${clone.outerHTML}
   }
 }
 
+/** Rasterize a rendered mock to a PNG data URL (to save it as a real image). */
+export async function rasterizeMockElement(el: HTMLElement): Promise<string> {
+  if (!el || el.offsetWidth === 0) throw new Error('Element is not visible');
+  return Promise.race([
+    toPng(el, { pixelRatio: 2, cacheBust: true }),
+    new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('Export timed out')), EXPORT_TIMEOUT_MS)
+    ),
+  ]);
+}
+
 export const EXPORT_FORMATS: Array<{ id: ExportFormat; label: string }> = [
   { id: 'png', label: 'PNG' },
   { id: 'svg', label: 'SVG' },

@@ -145,6 +145,7 @@ export const BrandMediaSchema = z
     type: z.string().optional(),
     label: z.string().optional(),
     category: z.enum(['background', 'graphic', 'stock', 'product', 'texture', 'other']).optional(),
+    role: z.enum(['application']).optional(),
   })
   .passthrough();
 

@@ -34,7 +34,7 @@ export const ImageryChapter: React.FC<{
   const [viewer, setViewer] = useState<number | null>(null);
   const [failed, setFailed] = useState<Set<string>>(new Set());
   const images = (guideline.media || []).filter(
-    (m) => m.type === 'image' && m.url && !failed.has(m.id)
+    (m) => m.type === 'image' && m.url && m.role !== 'application' && !failed.has(m.id)
   );
   const docs = (guideline.media || []).filter((m) => m.type === 'pdf' && m.url);
   const logos = (guideline.logos || []).filter((l) => l.url);

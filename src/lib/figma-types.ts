@@ -1023,6 +1023,8 @@ export interface BrandGuideline {
     hash?: string;
     size?: number;
     phash?: string;
+    /** 'application' = curated into chapter 07; otherwise imagery (06). */
+    role?: 'application';
   }>;
   tokens?: {
     spacing?: Record<string, number>;

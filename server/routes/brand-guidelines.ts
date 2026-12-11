@@ -1484,7 +1484,8 @@ router.post('/:id/media', apiRateLimiter, authenticate, async (req: AuthRequest,
     });
     if (!guideline) return res.status(404).json({ error: 'Brand guideline not found' });
 
-    const { data, url, label, type: mediaType, contentType: ct } = req.body;
+    const { data, url, label, type: mediaType, contentType: ct, role } = req.body;
+    const mediaRole = role === 'application' ? ('application' as const) : undefined;
     const mediaId = crypto.randomUUID();
     let mediaUrl: string;
     let resolvedType: 'image' | 'pdf' = 'image';
@@ -1509,6 +1510,23 @@ router.post('/:id/media', apiRateLimiter, authenticate, async (req: AuthRequest,
       if (fp) {
         const dup = findDuplicate(fp, fingerprintIndex(guideline));
         if (dup?.kind === 'exact') {
+          // Same file already in the kit: saving it as an application promotes
+          // the existing item instead of skipping silently.
+          const current = (guideline.media as unknown as BrandGuidelineMedia[] | null) || [];
+          const hit = current.find((m) => m.id === dup.asset.id);
+          if (mediaRole && hit && hit.role !== mediaRole) {
+            const promoted = current.map((m) => (m.id === hit.id ? { ...m, role: mediaRole } : m));
+            await prisma.brandGuideline.update({
+              where: { id: guideline.id },
+              data: { media: promoted as any },
+            });
+            return res.status(200).json({
+              duplicate: 'exact',
+              existing: { ...hit, role: mediaRole },
+              skipped: true,
+              allMedia: promoted,
+            });
+          }
           return res.status(200).json({
             duplicate: 'exact',
             existing: dup.asset,
@@ -1546,6 +1564,7 @@ router.post('/:id/media', apiRateLimiter, authenticate, async (req: AuthRequest,
       url: mediaUrl,
       type: resolvedType,
       label,
+      ...(mediaRole ? { role: mediaRole } : {}),
       ...(fp ? { hash: fp.sha256, size: fp.size, ...(fp.phash ? { phash: fp.phash } : {}) } : {}),
     };
     const existingMedia = (guideline.media as unknown as BrandGuidelineMedia[] | null) || [];
