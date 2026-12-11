@@ -1,3 +1,4 @@
+import { FocusScope } from '@radix-ui/react-focus-scope';
 import React, { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from '@/lib/ui/icons';
@@ -206,5 +207,11 @@ export const Modal: React.FC<ModalProps> = ({
     </div>
   );
 
-  return createPortal(modalContent, document.body);
+  // Tab fica preso dentro do diálogo e o foco volta pro gatilho ao fechar (WCAG 2.4.3).
+  return createPortal(
+    <FocusScope asChild loop trapped>
+      {modalContent}
+    </FocusScope>,
+    document.body
+  );
 };

@@ -65,6 +65,9 @@ export const CreditRechargeSuccessPage: React.FC = () => {
   const [isVerifyingCredits, setIsVerifyingCredits] = useState(true);
   const [creditsPurchased, setCreditsPurchased] = useState<number | null>(null);
   const [previousCredits, setPreviousCredits] = useState<number | null>(null);
+  // true só quando o saldo no servidor SUBIU. Antes o fim do polling já contava como confirmado
+  // e a tela anunciava "+N créditos" mesmo sem nada ter caído.
+  const [creditsArrived, setCreditsArrived] = useState(false);
 
   useEffect(() => {
     // Get credits from URL query parameter
@@ -94,7 +97,15 @@ export const CreditRechargeSuccessPage: React.FC = () => {
           const status = await subscriptionService.getSubscriptionStatus();
           // Detection compares lifetime earned credits; the "before" row shows the
           // balance so it lines up with the "total" row (both totalCredits).
-          const startingCredits = status.totalCreditsEarned ?? 0;
+          // Linha de base gravada no clique de compra (ler aqui chega tarde: o webhook
+          // costuma cair antes e o aumento nunca era visto).
+          let startingCredits = status.totalCreditsEarned ?? 0;
+          try {
+            const pending = JSON.parse(localStorage.getItem('credit_purchase_pending') || 'null');
+            if (typeof pending?.earnedBefore === 'number') startingCredits = pending.earnedBefore;
+          } catch {
+            /* sem linha de base gravada: usa a lida agora */
+          }
           setPreviousCredits(status.totalCredits ?? 0);
           setSubscriptionStatus(status);
           setIsLoading(false);
@@ -104,8 +115,8 @@ export const CreditRechargeSuccessPage: React.FC = () => {
             setIsVerifyingCredits(true);
 
             let pollCount = 0;
-            const maxPolls = 10; // 10 polls * 1 second = 10 seconds total
-            const pollInterval = 1000; // 1 second
+            const maxPolls = 20; // PIX/cartão podem levar mais que 10s: 20 × 3s = 1 min
+            const pollInterval = 3000;
 
             pollCreditsInterval = setInterval(async () => {
               pollCount++;
@@ -126,7 +137,9 @@ export const CreditRechargeSuccessPage: React.FC = () => {
 
                   if (pollCreditsInterval) clearInterval(pollCreditsInterval);
                   setSubscriptionStatus(status);
+                  setCreditsArrived(true);
                   setIsVerifyingCredits(false);
+                  localStorage.removeItem('credit_purchase_pending');
                   return;
                 }
 
@@ -180,7 +193,10 @@ export const CreditRechargeSuccessPage: React.FC = () => {
   };
 
   const totalCredits = subscriptionStatus?.totalCredits ?? 0;
-  const creditsConfirmed = !isVerifyingCredits && subscriptionStatus !== null;
+  const creditsConfirmed =
+    !isVerifyingCredits && subscriptionStatus !== null && (!creditsPurchased || creditsArrived);
+  const creditsProcessing =
+    !isLoading && !isVerifyingCredits && !!creditsPurchased && !creditsArrived;
 
   // Animated values - only animate when credits are confirmed
   const animatedCreditsPurchased = useCountAnimation(
@@ -215,6 +231,10 @@ export const CreditRechargeSuccessPage: React.FC = () => {
               <span className="text-muted-foreground text-sm">
                 {t('creditRechargeSuccess.verifying')}
               </span>
+            </div>
+          ) : creditsProcessing ? (
+            <div className="mt-6 inline-block bg-warning/10 border border-warning/30 rounded-md px-4 py-2">
+              <p className="text-warning text-sm">{t('creditsPackages.purchaseProcessing')}</p>
             </div>
           ) : null}
         </div>

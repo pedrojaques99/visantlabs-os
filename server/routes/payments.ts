@@ -1906,7 +1906,7 @@ router.post('/webhook', webhookRateLimiter, async (req, res) => {
           // Fallback to email from customer data
           const customerEmail = data?.pixQrCode?.customer?.email || data?.customer?.email;
           if (!user && customerEmail) {
-            user = await db.collection('users').findOne({ email: customerEmail });
+            user = await db.collection('users').findOne({ email: emailMatch(customerEmail) });
             if (user) {
               userId = user._id;
               console.log('👤 Found user by email:', customerEmail);
@@ -2312,7 +2312,9 @@ router.post('/webhook', webhookRateLimiter, async (req, res) => {
                 ? await db.collection('users').findOne({ stripeCustomerId: customerId })
                 : null;
               if (!clubUser && customerEmail) {
-                clubUser = await db.collection('users').findOne({ email: customerEmail });
+                clubUser = await db
+                  .collection('users')
+                  .findOne({ email: emailMatch(customerEmail) });
                 if (clubUser && customerId) {
                   await db
                     .collection('users')
@@ -2641,7 +2643,7 @@ router.post('/webhook', webhookRateLimiter, async (req, res) => {
             // Step 4: By email (fallback - low priority)
             if (!user && customerEmail) {
               console.log('🔍 Step 4: Looking up user by email (fallback):', customerEmail);
-              user = await db.collection('users').findOne({ email: customerEmail });
+              user = await db.collection('users').findOne({ email: emailMatch(customerEmail) });
               console.log('🔍 User lookup by email:', { customerEmail, found: !!user });
 
               if (user) {
@@ -2675,15 +2677,23 @@ router.post('/webhook', webhookRateLimiter, async (req, res) => {
               });
 
               try {
-                await db.collection('pending_payments').insertOne({
-                  sessionId: session.id,
-                  customerEmail: customerEmail || null,
-                  amount: session.amount_total || 0,
-                  credits: credits,
-                  currency: session.currency || null,
-                  timestamp: new Date(),
-                  resolved: false,
-                });
+                // Upsert por sessionId: o Stripe entrega cada evento duas vezes (dois endpoints),
+                // e o insert simples criava 2 linhas = 2 resgates do mesmo pagamento.
+                await db.collection('pending_payments').updateOne(
+                  { sessionId: session.id },
+                  {
+                    $setOnInsert: {
+                      sessionId: session.id,
+                      customerEmail: customerEmail ? customerEmail.toLowerCase() : null,
+                      amount: session.amount_total || 0,
+                      credits: credits,
+                      currency: session.currency || null,
+                      timestamp: new Date(),
+                      resolved: false,
+                    },
+                  },
+                  { upsert: true }
+                );
                 console.log('📝 Pending payment created - requires manual resolution');
               } catch (pendingError: any) {
                 console.error('❌ Failed to create pending payment:', pendingError.message);
@@ -3122,6 +3132,15 @@ router.post('/webhook', webhookRateLimiter, async (req, res) => {
   }
 });
 
+/**
+ * E-mail do checkout bate com o do cadastro mesmo com caixa diferente ("Joao@" x "joao@").
+ * `$in` (e não regex) pra continuar usando o índice de email.
+ */
+function emailMatch(email: string) {
+  const lower = email.toLowerCase();
+  return lower === email ? email : { $in: [email, lower] };
+}
+
 // ========== ABACATEPAY ENDPOINTS ==========
 
 // Create PIX payment using AbacatePay (alternative to Stripe PIX)
@@ -3480,7 +3499,10 @@ router.post(
       // Ownership check: the payment's customer email must match the
       // requesting account — otherwise any authenticated user who learns a
       // sessionId could claim someone else's credits.
-      if (pendingPeek.customerEmail && user.email !== pendingPeek.customerEmail) {
+      // Sem e-mail no pagamento não há como provar o dono: só resolução manual (admin).
+      // Antes, e-mail nulo pulava a checagem e qualquer logado com o sessionId resgatava.
+      const paymentEmail = String(pendingPeek.customerEmail || '').toLowerCase();
+      if (!paymentEmail || String(user.email || '').toLowerCase() !== paymentEmail) {
         console.warn('🚫 Email mismatch in pending payment resolution — denied:', {
           userId: user._id,
           userEmail: user.email,

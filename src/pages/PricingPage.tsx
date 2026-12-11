@@ -166,6 +166,7 @@ export const PricingPage: React.FC = () => {
               <Button
                 variant="ghost"
                 onClick={() => setBillingCycle('monthly')}
+                aria-pressed={billingCycle === 'monthly'}
                 className={cn(
                   'relative z-10 px-6 py-2 text-sm rounded-full min-w-[104px] transition-colors',
                   billingCycle === 'monthly'
@@ -178,6 +179,7 @@ export const PricingPage: React.FC = () => {
               <Button
                 variant="ghost"
                 onClick={() => setBillingCycle('yearly')}
+                aria-pressed={billingCycle === 'yearly'}
                 className={cn(
                   'relative z-10 px-6 py-2 text-sm rounded-full min-w-[104px] flex items-center justify-center gap-2 transition-colors',
                   billingCycle === 'yearly'
