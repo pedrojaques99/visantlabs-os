@@ -119,8 +119,6 @@ export const PublicBrandGuideline: React.FC<{ idOverride?: string; onBack?: () =
   const [activeEditSection, setActiveEditSection] = useState<BrandEditorSection | null>(null);
   const [isAiPopulateOpen, setIsAiPopulateOpen] = useState(false);
   const [isMockupOpen, setIsMockupOpen] = useState(false);
-  // 'application' when opened from chapter 07: results are saved there, not in 06.
-  const [mockupSaveAs, setMockupSaveAs] = useState<'application' | undefined>();
   const [isShareOpen, setIsShareOpen] = useState(false);
   const [changeLogoOpen, setChangeLogoOpen] = useState(false);
   const [idCopied, setIdCopied] = useState(false);
@@ -377,12 +375,11 @@ export const PublicBrandGuideline: React.FC<{ idOverride?: string; onBack?: () =
     canEdit && guideline.id
       ? [{ label: t('cockpit.changeLogoDialog.title'), onSelect: () => setChangeLogoOpen(true) }]
       : undefined;
-  const openMockup = (saveAs?: 'application') => {
-    setMockupSaveAs(saveAs);
+  const openMockup = () => {
     setIsMockupOpen(true);
   };
   const mockupAction = canEdit
-    ? [{ label: t('brandbook.menu.mockup'), onSelect: () => openMockup('application') }]
+    ? [{ label: t('brandbook.menu.mockup'), onSelect: () => openMockup() }]
     : undefined;
   const canConnect = !!(slug || guideline.publicSlug || canEdit);
 
@@ -532,7 +529,6 @@ export const PublicBrandGuideline: React.FC<{ idOverride?: string; onBack?: () =
                 if (!open) refetchGuideline();
               }}
               guideline={guideline}
-              saveAs={mockupSaveAs}
             />
           )}
           {isShareOpen && (
