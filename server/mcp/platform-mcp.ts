@@ -567,6 +567,7 @@ You are connected via OAuth 2.1 or API key. If you need to authenticate a new ag
 
 - **OAuth discovery:** \`GET ${API_BASE_URL}/.well-known/oauth-authorization-server\`
 - **Scopes:** \`read\` (list/get), \`write\` (create/update), \`generate\` (AI generation — costs credits)
+- **Sign in with Visant:** scope \`identity\` (aliases \`openid profile email\`) only grants \`GET ${API_BASE_URL}/oauth/userinfo\`; it cannot call this MCP
 - **Token lifetime:** access token = 1 hour (JWT), refresh token = 30 days (rotated on use)
 - **Manage connected apps:** use \`oauth-authorized-apps\` tool to list, \`oauth-revoke-app\` to revoke
 
@@ -992,6 +993,7 @@ Content-Type: application/json
 - \`read\` — List and get resources
 - \`write\` — Create and modify resources
 - \`generate\` — AI generation (costs credits)
+- \`identity\` — Sign in only: \`GET /oauth/userinfo\` (aliases: \`openid\`, \`profile\`, \`email\`). Rejected by the MCP and REST API.
 
 ## Discovery
 \`GET https://api.visantlabs.com/.well-known/oauth-authorization-server\``,

@@ -15,6 +15,41 @@ export const MCP_ENDPOINT = `${API_BASE_URL}/api/mcp`;
 export const MCP_SCOPES = ['read', 'write', 'generate'] as const;
 export type McpScope = (typeof MCP_SCOPES)[number];
 
+/**
+ * "Entrar com Visant": o escopo `identity` só diz QUEM é a pessoa (GET /oauth/userinfo).
+ * Não abre a MCP nem a API REST. `openid`, `profile` e `email` (nomes que os apps de
+ * login esperam) viram `identity`.
+ */
+export const IDENTITY_SCOPE = 'identity';
+export const IDENTITY_SCOPE_ALIASES = ['openid', 'profile', 'email'] as const;
+export const OAUTH_SCOPES = [...MCP_SCOPES, IDENTITY_SCOPE] as const;
+
+/**
+ * Escopos pedidos no /oauth/authorize (ou device). Sem `scope` nenhum, ou só com nomes
+ * desconhecidos, vale o padrão de sempre (read write generate): clientes antigos não mudam.
+ */
+export function resolveRequestedScopes(raw: string | undefined | null): string[] {
+  const valid = new Set<string>(OAUTH_SCOPES);
+  const aliases = new Set<string>(IDENTITY_SCOPE_ALIASES);
+  const out: string[] = [];
+  for (const s of (raw || '').split(/[\s+]+/).filter(Boolean)) {
+    const name = aliases.has(s) ? IDENTITY_SCOPE : s;
+    if (valid.has(name) && !out.includes(name)) out.push(name);
+  }
+  return out.length > 0 ? out : [...MCP_SCOPES];
+}
+
+/** Token que só serve pra identidade: tem escopo, mas nenhum de read/write/generate. */
+export function isIdentityOnly(scopes: readonly string[] | string | undefined | null): boolean {
+  const list = Array.isArray(scopes)
+    ? scopes
+    : String(scopes || '')
+        .split(/\s+/)
+        .filter(Boolean);
+  if (list.length === 0) return false;
+  return !list.some((s) => (MCP_SCOPES as readonly string[]).includes(s));
+}
+
 export const MCP_RESULT_MAX_CHARS = 140_000;
 
 export const SUPPORT_EMAIL = 'contato@visant.co';

@@ -3,7 +3,7 @@ import jwt from 'jsonwebtoken';
 import { prisma } from '../db/prisma.js';
 import { JWT_SECRET } from '../utils/jwtSecret.js';
 import { authenticateApiKey } from './apiKeyAuth.js';
-import { MCP_ENDPOINT } from '../lib/mcp-constants.js';
+import { MCP_ENDPOINT, isIdentityOnly } from '../lib/mcp-constants.js';
 
 const isDev = process.env.NODE_ENV !== 'production';
 
@@ -80,6 +80,17 @@ export const authenticate = async (req: AuthRequest, res: Response, next: NextFu
       decoded.sub && (aud === mcpResource || (Array.isArray(aud) && aud.includes(mcpResource)));
 
     if (isOAuthToken && decoded.sub) {
+      // Token de "Entrar com Visant" (só identity) serve pra /oauth/userinfo, não pra API.
+      if (isIdentityOnly(decoded.scope)) {
+        res.setHeader(
+          'WWW-Authenticate',
+          'Bearer realm="Visant Labs", error="insufficient_scope", scope="read"'
+        );
+        return res.status(403).json({
+          error: 'insufficient_scope',
+          error_description: 'This token only grants sign-in (identity). It cannot call the API.',
+        });
+      }
       req.userId = decoded.sub;
       req.authMethod = 'oauth';
       req.authScopes = decoded.scope ? decoded.scope.split(/\s+/).filter(Boolean) : [];
@@ -170,6 +181,8 @@ export const optionalAuthenticate = async (
       decoded.sub && (aud === MCP_ENDPOINT || (Array.isArray(aud) && aud.includes(MCP_ENDPOINT)));
 
     if (isOAuthToken && decoded.sub) {
+      // Token só de identity (Entrar com Visant) segue como anônimo.
+      if (isIdentityOnly(decoded.scope)) return next();
       req.userId = decoded.sub;
       req.authMethod = 'oauth';
       req.authScopes = decoded.scope ? decoded.scope.split(/\s+/).filter(Boolean) : [];

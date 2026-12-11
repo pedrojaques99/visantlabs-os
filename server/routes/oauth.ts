@@ -1,6 +1,7 @@
 import express from 'express';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
+import { rateLimit } from 'express-rate-limit';
 import { prisma } from '../db/prisma.js';
 import { connectToMongoDB, getDb } from '../db/mongodb.js';
 import { JWT_SECRET } from '../utils/jwtSecret.js';
@@ -8,7 +9,10 @@ import {
   API_BASE_URL,
   MCP_ENDPOINT,
   MCP_SCOPES,
+  OAUTH_SCOPES,
   MCP_SPEC_VERSION,
+  isIdentityOnly,
+  resolveRequestedScopes,
   MCP_HINTS,
   DEVICE_CODE_GRANT,
   OOB_REDIRECT_URI,
@@ -17,6 +21,7 @@ import {
   langFrom,
   buildLoginPage,
   buildConsentPage,
+  buildSignInConsentPage,
   buildDeviceLoginPage,
   buildDeviceCodeEntryPage,
   buildDeviceConsentPage,
@@ -24,6 +29,7 @@ import {
   buildOobCodePage,
   buildErrorPage,
 } from './oauth-pages.js';
+import { firstPartyClient, ensureFirstPartyClient } from '../lib/oauth-first-party.js';
 
 const router = express.Router();
 
@@ -71,6 +77,26 @@ async function emailOf(userId: string): Promise<string | null> {
   }
 }
 
+/**
+ * Sessão de quem está no navegador (JWT de login do Visant). Token de acesso OAuth
+ * (tem `client_id`) NÃO vale como sessão: senão um token que um app recebeu (até um
+ * só de identidade) aprovaria sozinho um consentimento com read/write/generate.
+ */
+function sessionUserIdFrom(rawToken: string | undefined | null): string | null {
+  if (!rawToken) return null;
+  try {
+    const decoded = jwt.verify(rawToken, JWT_SECRET) as {
+      userId?: string;
+      sub?: string;
+      client_id?: string;
+    };
+    if (decoded.client_id) return null;
+    return decoded.userId || decoded.sub || null;
+  } catch {
+    return null;
+  }
+}
+
 function isLocalhostUri(uri: string): boolean {
   try {
     const u = new URL(uri);
@@ -112,6 +138,10 @@ function isClientIdUrl(clientId: string): boolean {
 }
 
 async function resolveOrRegisterClient(clientId: string) {
+  // Apps da casa: garante o cadastro mesmo se o seed do boot não rodou.
+  const fp = firstPartyClient(clientId);
+  if (fp) await ensureFirstPartyClient(fp).catch(() => {});
+
   const existing = await prisma.oAuthClient.findUnique({ where: { clientId } });
   if (existing) return existing;
 
@@ -207,12 +237,13 @@ router.get('/.well-known/oauth-authorization-server', (_req, res) => {
     token_endpoint: `${BASE_URL}/oauth/token`,
     registration_endpoint: `${BASE_URL}/oauth/register`,
     revocation_endpoint: `${BASE_URL}/oauth/revoke`,
+    userinfo_endpoint: `${BASE_URL}/oauth/userinfo`,
     code_challenge_methods_supported: ['S256'],
     device_authorization_endpoint: `${BASE_URL}/oauth/device/code`,
     grant_types_supported: ['authorization_code', 'refresh_token', DEVICE_CODE_GRANT],
     response_types_supported: ['code'],
     token_endpoint_auth_methods_supported: ['none'],
-    scopes_supported: [...MCP_SCOPES],
+    scopes_supported: [...OAUTH_SCOPES],
     client_id_metadata_document_supported: true,
     _agent_hint:
       'Register via POST ' +
@@ -350,23 +381,10 @@ router.get('/oauth/authorize', async (req, res) => {
     const bearerHeader = req.headers.authorization?.replace(/^Bearer\s+/i, '');
     const rawToken = tokenParam || bearerHeader;
 
-    let userId: string | null = null;
+    const userId = sessionUserIdFrom(rawToken);
 
-    if (rawToken) {
-      try {
-        const decoded = jwt.verify(rawToken, JWT_SECRET) as { userId?: string; sub?: string };
-        userId = decoded.userId || decoded.sub || null;
-      } catch {
-        // invalid token, treat as not logged in
-      }
-    }
-
-    // Validate requested scopes — default to all if not specified
-    const validScopes = new Set(MCP_SCOPES as readonly string[]);
-    const requestedScopes = scope
-      ? scope.split(/[\s+]+/).filter((s) => validScopes.has(s))
-      : [...MCP_SCOPES];
-    const resolvedScopes = requestedScopes.length > 0 ? requestedScopes : [...MCP_SCOPES];
+    // Escopos pedidos (openid/profile/email viram identity). Sem scope: read write generate.
+    const resolvedScopes = resolveRequestedScopes(scope);
 
     // Os mesmos parâmetros servem pro login voltar aqui e pro "trocar de conta".
     const authorizeUrl = `${BASE_URL}/oauth/authorize?${new URLSearchParams({
@@ -403,6 +421,32 @@ router.get('/oauth/authorize', async (req, res) => {
         res.setHeader('Content-Security-Policy', cspComFormAction(csp, redirect_uri));
     }
 
+    const hiddenFields = {
+      client_id,
+      redirect_uri,
+      code_challenge,
+      code_challenge_method: code_challenge_method || 'S256',
+      state: state || '',
+      resource: resource || MCP_RESOURCE,
+      scopes: resolvedScopes.join(' '),
+      token: rawToken || '',
+    };
+
+    // App da casa pedindo só identidade: é um login, não uma autorização de agente.
+    const fp = firstPartyClient(client_id);
+    if (fp && isIdentityOnly(resolvedScopes)) {
+      return res.send(
+        buildSignInConsentPage({
+          lang,
+          action: `${BASE_URL}/oauth/authorize`,
+          appName: fp.name,
+          accountEmail,
+          switchAccountUrl: authorizeUrl,
+          hidden: hiddenFields,
+        })
+      );
+    }
+
     return res.send(
       buildConsentPage({
         lang,
@@ -412,16 +456,7 @@ router.get('/oauth/authorize', async (req, res) => {
         returnHost: isOob ? null : new URL(redirect_uri).host,
         switchAccountUrl: authorizeUrl,
         scopes: resolvedScopes.join(' '),
-        hidden: {
-          client_id,
-          redirect_uri,
-          code_challenge,
-          code_challenge_method: code_challenge_method || 'S256',
-          state: state || '',
-          resource: resource || MCP_RESOURCE,
-          scopes: resolvedScopes.join(' '),
-          token: rawToken || '',
-        },
+        hidden: hiddenFields,
       })
     );
   } catch (err) {
@@ -488,15 +523,7 @@ router.post('/oauth/authorize', express.urlencoded({ extended: false }), async (
     const tokenInBody = (req.body as Record<string, string>).token;
     const bearerInHeader = req.headers.authorization?.replace(/^Bearer\s+/i, '');
     const rawToken = tokenInBody || bearerInHeader;
-    let userId: string | null = null;
-    if (rawToken) {
-      try {
-        const decoded = jwt.verify(rawToken, JWT_SECRET) as { userId?: string; sub?: string };
-        userId = decoded.userId || decoded.sub || null;
-      } catch {
-        // fall through
-      }
-    }
+    const userId = sessionUserIdFrom(rawToken);
 
     if (!userId) {
       return res.status(401).send(buildErrorPage({ lang, error: 'session' }));
@@ -513,7 +540,7 @@ router.post('/oauth/authorize', express.urlencoded({ extended: false }), async (
         userId,
         codeChallenge: code_challenge,
         resource: resource || MCP_RESOURCE,
-        scopes: (scopes || 'read write generate').split(' ').filter(Boolean),
+        scopes: resolveRequestedScopes(scopes),
         expiresAt,
         used: false,
       },
@@ -715,11 +742,7 @@ router.post('/oauth/device/code', async (req, res) => {
       return res.status(400).json({ error: 'invalid_client' });
     }
 
-    const validScopes = new Set(MCP_SCOPES as readonly string[]);
-    const requestedScopes = scope
-      ? scope.split(/[\s+]+/).filter((s) => validScopes.has(s))
-      : [...MCP_SCOPES];
-    const resolvedScopes = requestedScopes.length > 0 ? requestedScopes : [...MCP_SCOPES];
+    const resolvedScopes = resolveRequestedScopes(scope);
 
     const deviceCode = crypto.randomBytes(32).toString('hex');
     const userCode = generateUserCode();
@@ -760,14 +783,7 @@ router.get('/oauth/device', async (req, res) => {
   const tokenParam = req.query.token as string | undefined;
   const bearerHeader = req.headers.authorization?.replace(/^Bearer\s+/i, '');
   const rawToken = tokenParam || bearerHeader;
-
-  let userId: string | null = null;
-  if (rawToken) {
-    try {
-      const decoded = jwt.verify(rawToken, JWT_SECRET) as { userId?: string; sub?: string };
-      userId = decoded.userId || decoded.sub || null;
-    } catch {}
-  }
+  const userId = sessionUserIdFrom(rawToken);
 
   if (!userId) {
     return res.send(
@@ -832,13 +848,7 @@ router.post('/oauth/device', express.urlencoded({ extended: false }), async (req
     return res.status(400).send(buildErrorPage({ lang, error: 'missing' }));
   }
 
-  let userId: string | null = null;
-  if (token) {
-    try {
-      const decoded = jwt.verify(token, JWT_SECRET) as { userId?: string; sub?: string };
-      userId = decoded.userId || decoded.sub || null;
-    } catch {}
-  }
+  const userId = sessionUserIdFrom(token);
 
   if (!userId) {
     return res.status(401).send(
@@ -955,6 +965,74 @@ async function handleDeviceCodeExchange(req: express.Request, res: express.Respo
     return res.status(500).json({ error: 'server_error' });
   }
 }
+
+// ── UserInfo — "Entrar com Visant" ────────────────────────────────────────────
+//
+// Devolve quem é a pessoa dona do token de acesso OAuth. Vale pra qualquer token OAuth
+// (identity, read, write, generate). Sessão de login do site e chave de API não valem.
+
+const userinfoLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'rate_limited', error_description: 'Too many requests. Try again later.' },
+});
+
+function invalidToken(res: express.Response, description: string) {
+  res.setHeader(
+    'WWW-Authenticate',
+    `Bearer realm="Visant Labs", error="invalid_token", error_description="${description}"`
+  );
+  return res.status(401).json({ error: 'invalid_token', error_description: description });
+}
+
+router.get('/oauth/userinfo', userinfoLimiter, async (req, res) => {
+  const auth = req.headers.authorization || '';
+  const token = /^Bearer\s+/i.test(auth) ? auth.replace(/^Bearer\s+/i, '').trim() : '';
+  if (!token) {
+    res.setHeader('WWW-Authenticate', 'Bearer realm="Visant Labs"');
+    return res.status(401).json({ error: 'invalid_token', error_description: 'Missing token' });
+  }
+
+  let sub: string | undefined;
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET) as { sub?: string; client_id?: string };
+    // Só token de acesso OAuth (emitido por /oauth/token) tem sub + client_id.
+    if (decoded.sub && decoded.client_id) sub = decoded.sub;
+  } catch {
+    // inválido ou vencido
+  }
+  if (!sub || !/^[a-f\d]{24}$/i.test(sub)) return invalidToken(res, 'Invalid or expired token');
+
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: sub },
+      select: {
+        id: true,
+        name: true,
+        username: true,
+        email: true,
+        emailVerified: true,
+        picture: true,
+      },
+    });
+    if (!user) return invalidToken(res, 'User no longer exists');
+
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({
+      sub: user.id,
+      name: user.name ?? null,
+      preferred_username: user.username ?? null,
+      email: user.email,
+      email_verified: !!user.emailVerified,
+      picture: user.picture ?? null,
+    });
+  } catch (err) {
+    console.error('[OAuth] /oauth/userinfo error', err);
+    return res.status(500).json({ error: 'server_error' });
+  }
+});
 
 // ── Token Revocation (RFC 7009) ───────────────────────────────────────────
 
