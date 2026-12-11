@@ -3,7 +3,6 @@ import { Swatch } from '@/components/brand/brandbook/Swatch';
 import { toast } from 'sonner';
 import { RefreshCw, Copy, Loader2, Layout, ArrowUpRight, ArrowRight } from '@/lib/ui/icons';
 import { BrandRenderDialog } from '@/components/brand/guidelines/BrandRenderDialog';
-import { GlassPanel } from '@/components/ui/GlassPanel';
 import { cn } from '@/lib/utils';
 import { useBrandSuggestions, SUGGESTION_KIND_META } from '@/hooks/useBrandSuggestions';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -50,7 +49,7 @@ const STATIC_STARTERS: Array<{ titleKey: string; labelKey: string; prompt: strin
  *
  * Glass-minimal, themed off the brand CSS vars (`--brand-surface`, `--brand-text`,
  * `--accent`) exactly like the brandbook page — accent stays scarce
- * (primary action + selected state only). Reuses GlassPanel + MicroTitle; adds no
+ * (primary action + selected state only). One unframed section (no GlassPanel); adds no
  * new primitives.
  */
 
@@ -290,19 +289,21 @@ export const BrandInteractivePanel: React.FC<Props> = ({
   const aiConfigured = errorCode !== 'suggestions_not_configured';
 
   return (
-    <div
+    // UMA seção, sem moldura (plano COCKPIT-IDCARD §2): eram dois GlassPanels
+    // lado a lado, cada um com cards dentro — caixa dentro de caixa. Agora as
+    // duas colunas dividem a seção e uma linha fina separa "fazer" de "conectar".
+    // Os cards de ideia são o único nível de caixa.
+    <section
+      data-vsn-region="brand-interactive"
       className={cn(
-        'grid gap-4 lg:grid-cols-3',
-        fullWidth ? 'w-full' : 'mx-auto w-full max-w-6xl px-4 sm:px-6 my-8',
+        'grid gap-10 lg:grid-cols-3 lg:gap-8',
+        fullWidth ? 'w-full px-1' : 'mx-auto w-full max-w-6xl px-4 sm:px-6 my-8',
         className
       )}
     >
       {/* ── (A) Seasonal ideas ── */}
-      <GlassPanel
-        padding="lg"
-        className="lg:col-span-2 bg-[var(--brand-surface)]/20 border-[var(--brand-text)]/10"
-      >
-        <div className="flex items-baseline justify-between gap-4 mb-8">
+      <div className="min-w-0 lg:col-span-2">
+        <div className="flex items-baseline justify-between gap-4 mb-4">
           <div className="flex items-baseline gap-3 min-w-0">
             <span className="text-sm font-medium tracking-tight text-[var(--brand-text)]">
               {t('brandPanel.makeSomething')}
@@ -440,14 +441,11 @@ export const BrandInteractivePanel: React.FC<Props> = ({
             })}
           </div>
         )}
-      </GlassPanel>
+      </div>
 
       {/* ── (B) Connect to your AI ── */}
-      <GlassPanel
-        padding="lg"
-        className="bg-[var(--brand-surface)]/20 border-[var(--brand-text)]/10 flex flex-col"
-      >
-        <span className="mb-6 block text-sm font-medium tracking-tight text-[var(--brand-text)]">
+      <div className="flex min-w-0 flex-col lg:border-l lg:border-[var(--brand-text)]/10 lg:pl-8">
+        <span className="mb-4 block text-sm font-medium tracking-tight text-[var(--brand-text)]">
           {t('brandPanel.liveAiContext')}
         </span>
 
@@ -547,7 +545,7 @@ export const BrandInteractivePanel: React.FC<Props> = ({
             {t('brandPanel.notConfigured')}
           </p>
         )}
-      </GlassPanel>
+      </div>
 
       {renderOpen && (
         <BrandRenderDialog
@@ -557,6 +555,6 @@ export const BrandInteractivePanel: React.FC<Props> = ({
           initial={renderInitial}
         />
       )}
-    </div>
+    </section>
   );
 };

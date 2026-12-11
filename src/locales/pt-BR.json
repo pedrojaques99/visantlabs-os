@@ -3343,7 +3343,11 @@
       "title": "Conecte seu AI"
     },
     "hero": {
-      "palette": "Paleta da marca"
+      "palette": "Paleta da marca",
+      "colors": "Cores",
+      "fonts": "Fontes",
+      "voice": "Voz",
+      "notSet": "A definir"
     },
     "empty": {
       "cta": "Trazer minha marca",
