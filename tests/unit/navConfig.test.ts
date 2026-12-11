@@ -258,14 +258,28 @@ describe('isBrandScopedEditor', () => {
       '/canvas/abc123',
       '/mockupmachine',
       '/mockupmachine/expert',
-      '/image-lab',
       '/3d-studio',
+      '/ink-bleed',
+      '/favicon',
+      '/og-image',
+      '/watermark',
+    ]) {
+      expect(isBrandScopedEditor(p)).toBe(true);
+    }
+  });
+
+  it('app que não lê a marca ativa não mostra chip (alguns têm seletor próprio)', () => {
+    for (const p of [
+      '/image-lab',
       '/content-studio',
       '/branding-machine',
       '/moodboard',
       '/playground/xyz',
+      '/naming',
+      '/labs',
     ]) {
-      expect(isBrandScopedEditor(p)).toBe(true);
+      expect(isBrandScopedEditor(p)).toBe(false);
+      expect(isBrandContext(p)).toBe(false);
     }
   });
 
@@ -310,5 +324,24 @@ describe('editorHasOwnChrome / naming = editor focus', () => {
     ]) {
       expect(editorHasOwnChrome(p)).toBe(false);
     }
+  });
+});
+
+describe('rota que ninguém classificou', () => {
+  it('nasce em focus, sem rail e sem chip de marca', () => {
+    for (const p of ['/app-novo', '/developer', '/design-system/icons']) {
+      expect(classifyRoute(p)).toMatchObject({ shell: 'app', mode: 'focus' });
+      expect(isBrandContext(p)).toBe(false);
+    }
+  });
+
+  it('listas de trabalho declaradas mantêm o rail', () => {
+    for (const p of ['/create/projects', '/my-budgets', '/admin/products']) {
+      expect(classifyRoute(p).mode).toBe('full');
+    }
+  });
+
+  it('a LP do Atlas é site público', () => {
+    expect(classifyRoute('/atlas').shell).toBe('marketing');
   });
 });
