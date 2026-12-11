@@ -107,15 +107,10 @@
     "brandbook.voice.copyType.${c.type}",
     "canvasNodes.textureFilterNode.blend.${m.key}",
     "canvasPalette.categories.${category}",
-    "atlas.aiPoints.${i}",
-    "atlas.keeps.${tipo}",
     "atlas.kinds.${tipoDe(card)}",
     "atlas.kinds.${tipo}",
     "atlas.quem.${card.quem}",
-    "atlas.steps.${i}",
-    "atlas.views.${visao}",
-    "atlas.views.${v}",
-    "atlas.viewsCaption.${visao}"
+    "atlas.steps.${i}"
   ],
   "comments": {
     "${...}": "All ${...} entries are dynamic key construction — t('prefix.' + var). Their resolved keys must be defined in the locale (we can't validate that statically).",
@@ -142,14 +137,9 @@
     "brandbook.voice.copyType.${c.type}": "4 tipos de copy fixos",
     "canvasNodes.textureFilterNode.blend.${m.key}": "7 modos de mescla fixos",
     "canvasPalette.categories.${category}": "categorias do nodeRegistry (6 usadas, 7 no locale)",
-    "atlas.aiPoints.${i}": "LP do Atlas: chave montada pelo tipo/índice; todas existem em atlas.* nos dois locales.",
-    "atlas.keeps.${tipo}": "LP do Atlas: chave montada pelo tipo/índice; todas existem em atlas.* nos dois locales.",
     "atlas.kinds.${tipoDe(card)}": "LP do Atlas: chave montada pelo tipo/índice; todas existem em atlas.* nos dois locales.",
     "atlas.kinds.${tipo}": "LP do Atlas: chave montada pelo tipo/índice; todas existem em atlas.* nos dois locales.",
     "atlas.quem.${card.quem}": "LP do Atlas: chave montada pelo tipo/índice; todas existem em atlas.* nos dois locales.",
-    "atlas.steps.${i}": "LP do Atlas: chave montada pelo tipo/índice; todas existem em atlas.* nos dois locales.",
-    "atlas.views.${visao}": "LP do Atlas: chave montada pelo tipo/índice; todas existem em atlas.* nos dois locales.",
-    "atlas.views.${v}": "LP do Atlas: chave montada pelo tipo/índice; todas existem em atlas.* nos dois locales.",
-    "atlas.viewsCaption.${visao}": "LP do Atlas: chave montada pelo tipo/índice; todas existem em atlas.* nos dois locales."
+    "atlas.steps.${i}": "LP do Atlas: chave montada pelo tipo/índice; todas existem em atlas.* nos dois locales."
   }
 }
