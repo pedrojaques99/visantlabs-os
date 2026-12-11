@@ -23,6 +23,9 @@ import { cn } from '@/lib/utils';
 import { glassSurface } from '@/lib/ui/glass';
 import { hoverReveal } from '@/lib/ui/hoverReveal';
 import { BrandSummary } from '@/components/cockpit/BrandSummary';
+import { IdCard } from '@/components/ui/id-card';
+import { Swatch } from '@/components/brand/brandbook/Swatch';
+import { fontFamilyOf } from '@/components/brand/brand-shared-config';
 
 // Mockup generator dialog — owner-only, loaded on demand (same as brand view).
 const BrandMockupDialog = lazyWithRetry(() =>
@@ -72,10 +75,19 @@ const ChangeLogoDialog = lazyWithRetry(() =>
  * Shortcuts collapse into a compact footer row.
  */
 
-const cardCls = cn('rounded-xl', glassSurface.panel);
+/**
+ * UM nível de caixa (plano COCKPIT-IDCARD §2): só o crachá e as miniaturas têm
+ * moldura. As seções são blocos sem moldura — título + espaço, como o "Próximo
+ * passo" — porque painel de vidro em volta de painel de vidro era o que fazia a
+ * tela ler como caixa dentro de caixa.
+ */
+const sectionTitleCls = 'text-sm font-medium tracking-tight text-foreground';
 
-/** Inner tile inside a bento card (one radius step down from the card). */
+/** Media thumbnail — the one framed thing below the ID card. */
 const tileCls = cn('rounded-xl', glassSurface.tile);
+
+/** Palette dots on the ID card: enough to recognise the brand, one row. */
+const MAX_HERO_DOTS = 8;
 
 export const BrandCockpit: React.FC = () => {
   const { t, tOr } = useTranslation();
@@ -156,24 +168,42 @@ export const BrandCockpit: React.FC = () => {
     } as React.CSSProperties;
   }, [heroBrand, theme]);
 
-  // ── Capa da marca (estilo página de perfil) ───────────────────────────────
-  // Sai do acervo da PRÓPRIA marca, então duas marcas nunca abrem igual. A
-  // ordem de preferência não é estética, é de enquadramento: `background` e
-  // `texture` foram feitos pra serem fundo; `product` e `stock` são fotos com
-  // assunto no meio, que uma faixa de 180px corta na cabeça.
-  //
-  // Sem imagem (ou com a imagem quebrada) não há capa: degradê sintético no
-  // lugar de conteúdo é decoração, e uma faixa vazia é pior ainda.
-  const coverUrl = useMemo(() => {
-    const media = heroBrand?.media ?? [];
-    const rank: Record<string, number> = { background: 0, texture: 1, graphic: 2, other: 3 };
-    const img = [...media]
-      .filter((m) => m.type === 'image' && !!m.url)
-      .sort((a, b) => (rank[a.category ?? 'other'] ?? 9) - (rank[b.category ?? 'other'] ?? 9))[0];
-    return img?.url ?? null;
-  }, [heroBrand]);
-  const [failedCover, setFailedCover] = useState<string | null>(null);
-  const hasCover = !!coverUrl && coverUrl !== failedCover;
+  // ── O que o crachá mostra: paleta, famílias, voz ──────────────────────────
+  // A capa de 160px saiu (plano COCKPIT-IDCARD §2): o topo virou um crachá.
+  // Tudo vem do DETALHE: o placeholder da listagem não traz tipografia nem
+  // estratégia, e o crachá diria "a definir" pra uma marca que tem seis fontes.
+  const heroColors = useMemo(() => {
+    const seen = new Set<string>();
+    return [...(brandDetail?.colors ?? [])]
+      .sort((a, b) => (a.usageRank ?? 99) - (b.usageRank ?? 99))
+      .filter((c) => {
+        const hex = c.hex?.toLowerCase();
+        if (!hex || seen.has(hex)) return false;
+        seen.add(hex);
+        return true;
+      });
+  }, [brandDetail]);
+  const heroFonts = useMemo(() => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const f of brandDetail?.typography ?? []) {
+      const fam = fontFamilyOf(f);
+      if (!fam || seen.has(fam.toLowerCase())) continue;
+      seen.add(fam.toLowerCase());
+      out.push(fam);
+    }
+    return out.slice(0, 2);
+  }, [brandDetail]);
+  // Voz em duas palavras: os valores de voz nomeados; sem eles, a primeira
+  // oração do tom escrito ("Warm and unhurried, like…" → "Warm and unhurried").
+  const heroVoice = useMemo(() => {
+    const values = (brandDetail?.strategy?.voiceValues ?? [])
+      .map((v) => v.title)
+      .filter(Boolean)
+      .slice(0, 2);
+    if (values.length) return values.join(' · ');
+    return (brandDetail?.guidelines?.voice ?? '').split(/[,.;:\n]/)[0].trim();
+  }, [brandDetail]);
   // Thumb que falha some da galeria em vez de virar ícone de imagem quebrada.
   const [failedThumbs, setFailedThumbs] = useState<Set<string>>(() => new Set());
 
@@ -306,6 +336,11 @@ export const BrandCockpit: React.FC = () => {
     window.open(url, '_blank', 'noopener,noreferrer');
   }, [heroBrand?.publicSlug, activeBrandId]);
 
+  // Fato que falta no crachá: apagado, não em negrito — "a definir" não é dado.
+  const notSet = (
+    <span className="font-normal text-muted-foreground">{t('cockpit.hero.notSet')}</span>
+  );
+
   // ── Render ──
   // Guard defensivo FORA do AnimatePresence: o HomeRoute já garante marca ativa,
   // mas se cair aqui sem marca, redireciona ANTES de montar o AnimatePresence.
@@ -346,56 +381,27 @@ export const BrandCockpit: React.FC = () => {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="flex flex-col gap-5 flex-1"
+              className="flex flex-col gap-10 flex-1"
             >
-              {/* ── Capa + identidade, no padrão de página de perfil ──
-                  A marca deixa de ser um cabeçalho de texto e vira o assunto da
-                  tela. O avatar cavalga a borda da capa (o `-mt-*`), que é o que
-                  faz ler como perfil e não como banner com título embaixo. ── */}
-              {hasCover && coverUrl && (
-                <div data-vsn-region="brand-cover" className="-mx-4 sm:-mx-6 lg:-mx-8 -mt-8">
-                  <div className="relative h-32 sm:h-40 w-full overflow-hidden bg-muted">
-                    <img
-                      src={coverUrl}
-                      alt=""
-                      aria-hidden
-                      onError={() => setFailedCover(coverUrl)}
-                      className="h-full w-full object-cover"
-                    />
-                    {/* Véu: a capa é fundo, não conteúdo. Sem ele o nome disputa
-                        legibilidade com a foto e perde em metade das marcas. */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-background via-background/70 to-background/20" />
-                  </div>
-                </div>
-              )}
-
-              {/* `relative z-10`: o miolo da capa é `relative`, e elemento posicionado
-                  pinta ACIMA de estático mesmo vindo antes no DOM. Sem isto a capa
-                  cobria a metade de cima do nome da marca. */}
-              <header
-                className="relative z-10 flex items-end justify-between gap-4 flex-wrap"
+              {/* ── Crachá da marca (`@visant/id-card`) ──
+                  Substitui a capa de 160px + o cabeçalho solto: UMA caixa com
+                  quem a marca é (logo, nível, nome, a voz de hoje), a paleta em
+                  bolinhas e três fatos no rodapé. É a única moldura do topo. ── */}
+              <IdCard
+                as="section"
+                density="compact"
+                aria-label={brandName || t('cockpit.title')}
                 data-vsn-region="brand-hero"
-              >
-                {/* Só o AVATAR cavalga a capa (é ele que faz ler como perfil). O
-                    nome e a voz ficam abaixo da linha, onde nada os corta. */}
-                <div className="flex items-start gap-4 min-w-0">
-                  {/* Logo clicável → editor da marca (upload / selecionar da media /
-                      set-primary já existem no LogosSection). Dialog inline = follow-up. */}
+                className={glassSurface.panel}
+                media={
+                  // Logo clicável → trocar logo (upload / da media / promover existente).
                   <button
                     onClick={() => setChangeLogoOpen(true)}
                     aria-label={t('cockpit.changeLogo')}
                     title={t('cockpit.changeLogo')}
-                    className={cn(
-                      'relative group shrink-0 rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                      hasCover && '-mt-12 sm:-mt-14'
-                    )}
+                    className="relative group block rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
-                    <BrandAvatar
-                      brand={heroBrand}
-                      size={80}
-                      rounded="md"
-                      className="bg-muted ring-4 ring-background"
-                    />
+                    <BrandAvatar brand={heroBrand} size={56} rounded="md" className="bg-muted" />
                     <span
                       className={cn(
                         'absolute inset-0 flex items-center justify-center rounded-md bg-background/70',
@@ -405,41 +411,33 @@ export const BrandCockpit: React.FC = () => {
                       <ImageIcon size={16} className="text-foreground" />
                     </span>
                   </button>
-                  <div className="min-w-0">
-                    {/* O chip do topo já nomeia a marca: aqui o nome não disputa
-                        com ele em peso de título de página. */}
-                    <h2 className="text-xl font-semibold text-foreground tracking-tight truncate mt-0.5">
-                      {brandName}
-                    </h2>
-                    {/* A voz — a única linha da tela que não serve pra outra
-                        marca nem pra outro dia. Determinística, sem IA. */}
-                    {voice && (
-                      <p
-                        role="status"
-                        data-vsn-region="brand-voice"
-                        className="mt-1.5 text-sm leading-relaxed text-muted-foreground"
-                      >
-                        {t(`cockpit.voice.${voice.key}`, voice.params)}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                {/* Troca de marca vive no rail (SSoT). Aqui: Brand Depth — nível
-                    nomeado + barra + distância pro próximo (goal-gradient do RCD). */}
-                <div className="flex items-center gap-2">
-                  {/* Profundidade da marca: só o NOME do nível. Sem porcentagem
-                      (decisão do dono, 2026-10-06): número de completude virava meta
-                      de vaidade em vez de dizer o que a marca já faz. */}
-                  {brandDetail && (
+                }
+                // Profundidade da marca: só o NOME do nível, sem porcentagem
+                // (decisão do dono, 2026-10-06). Abre o editor da marca.
+                kicker={
+                  brandDetail ? (
                     <button
                       onClick={openGuideline}
-                      aria-label={t('cockpit.depth.title')}
                       title={t('cockpit.depth.title')}
-                      className="px-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                      className="transition-colors hover:text-foreground"
                     >
                       {t(`cockpit.depth.level.${depthLevel.key}`)}
                     </button>
-                  )}
+                  ) : undefined
+                }
+                title={brandName}
+                // A voz — a única linha da tela que não serve pra outra marca nem
+                // pra outro dia. Determinística, sem IA. Sem ela, a tagline.
+                description={
+                  voice ? (
+                    <span role="status" data-vsn-region="brand-voice">
+                      {t(`cockpit.voice.${voice.key}`, voice.params)}
+                    </span>
+                  ) : (
+                    heroBrand?.identity?.tagline || undefined
+                  )
+                }
+                action={
                   <Button
                     variant="surface"
                     size="sm"
@@ -449,8 +447,48 @@ export const BrandCockpit: React.FC = () => {
                     <ExternalLink size={14} />
                     {t('cockpit.viewGuidelines')}
                   </Button>
-                </div>
-              </header>
+                }
+                meta={
+                  brandDetail
+                    ? [
+                        {
+                          id: 'colors',
+                          label: t('cockpit.hero.colors'),
+                          // A paleta em bolinhas É o valor: mostrar a coisa, não a contagem.
+                          value: heroColors.length ? (
+                            <span
+                              className="flex items-center gap-1.5 py-0.5"
+                              role="img"
+                              aria-label={`${t('cockpit.hero.palette')}: ${heroColors.length}`}
+                              style={brandVars}
+                            >
+                              {heroColors.slice(0, MAX_HERO_DOTS).map((c) => (
+                                <Swatch key={c.hex} color={c} variant="dot" size={14} />
+                              ))}
+                              {heroColors.length > MAX_HERO_DOTS && (
+                                <span className="text-xs text-muted-foreground">
+                                  +{heroColors.length - MAX_HERO_DOTS}
+                                </span>
+                              )}
+                            </span>
+                          ) : (
+                            notSet
+                          ),
+                        },
+                        {
+                          id: 'fonts',
+                          label: t('cockpit.hero.fonts'),
+                          value: heroFonts.length ? heroFonts.join(' · ') : notSet,
+                        },
+                        {
+                          id: 'voice',
+                          label: t('cockpit.hero.voice'),
+                          value: heroVoice || notSet,
+                        },
+                      ]
+                    : undefined
+                }
+              />
 
               {/* ── Next Best Action — the gaps that deepen the brand, by weight.
                   Deterministic from the completeness scorer; each opens the guideline. ── */}
@@ -509,7 +547,7 @@ export const BrandCockpit: React.FC = () => {
               {activeBrand?.id && (
                 <div style={brandVars}>
                   <BrandSummary
-                    className={cn(cardCls, 'p-5')}
+                    className="px-1"
                     guideline={brandDetail}
                     loading={!brandDetail && !brandDetailError}
                     error={brandDetailError}
@@ -529,7 +567,7 @@ export const BrandCockpit: React.FC = () => {
                      andamento em cima, BrandInteractivePanel (MAKE SOMETHING +
                      LIVE AI CONTEXT) como faixa larga — ele precisa da largura
                      cheia pras suas 2 colunas internas não espremerem. ── */}
-              <div className="flex flex-col gap-4 flex-1">
+              <div className="flex flex-col gap-10 flex-1">
                 {/* ── Produção PRIMEIRO (RCD: o principal aparece atraente antes do
                     resto): MAKE SOMETHING + Mockup + LIVE AI CONTEXT no topo. ── */}
                 {activeBrand?.id && (
@@ -555,15 +593,13 @@ export const BrandCockpit: React.FC = () => {
                     Aberto sempre, ocupa meia dobra e trabalha antes de
                     alguém pedir. Vira convite de uma linha; quem quer, abre. ── */}
                 {activeBrand?.id && (
-                  <section data-vsn-region="free-mockups" className={cn(cardCls, 'p-2')}>
+                  <section data-vsn-region="free-mockups" className="px-1">
                     <button
                       onClick={() => setFreeMockupsOpen((v) => !v)}
                       aria-expanded={freeMockupsOpen}
-                      className="group flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition-colors hover:bg-muted/40"
+                      className="group flex w-full items-center justify-between gap-3 text-left"
                     >
-                      <span className="text-sm font-medium tracking-tight text-foreground">
-                        {t('cockpit.surprise.title')}
-                      </span>
+                      <span className={sectionTitleCls}>{t('cockpit.surprise.title')}</span>
                       <ChevronDown
                         size={14}
                         className={cn(
@@ -573,7 +609,7 @@ export const BrandCockpit: React.FC = () => {
                       />
                     </button>
                     {freeMockupsOpen && (
-                      <div className="mt-2 px-1 pb-1">
+                      <div className="mt-4">
                         <React.Suspense fallback={null}>
                           {/* `key` obrigatória: o hero guarda em ref um Set de pares já
                               vistos. Sem remontar por marca, os pares da marca A seguem
@@ -595,7 +631,7 @@ export const BrandCockpit: React.FC = () => {
                 <section
                   aria-label={t('cockpit.gallery.title')}
                   data-vsn-region="output-gallery"
-                  className={cn(cardCls, 'p-5 flex items-center justify-between gap-3')}
+                  className="px-1 flex items-center justify-between gap-3"
                 >
                   <p className="text-xs text-muted-foreground">{t('cockpit.gallery.loadError')}</p>
                   <Button variant="surface" size="xs" onClick={() => void refetchMockups()}>
@@ -609,12 +645,10 @@ export const BrandCockpit: React.FC = () => {
                 <section
                   aria-label={t('cockpit.gallery.title')}
                   data-vsn-region="output-gallery"
-                  className={cn(cardCls, 'p-5')}
+                  className="px-1"
                 >
                   <div className="flex items-center justify-between gap-3 mb-4">
-                    <span className="text-sm font-medium tracking-tight text-foreground">
-                      {t('cockpit.gallery.title')}
-                    </span>
+                    <span className={sectionTitleCls}>{t('cockpit.gallery.title')}</span>
                     <Button
                       variant="surface"
                       size="xs"

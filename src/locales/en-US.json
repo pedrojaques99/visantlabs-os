@@ -3343,7 +3343,11 @@
       "title": "Connect your AI"
     },
     "hero": {
-      "palette": "Brand palette"
+      "palette": "Brand palette",
+      "colors": "Colors",
+      "fonts": "Fonts",
+      "voice": "Voice",
+      "notSet": "Not set"
     },
     "empty": {
       "cta": "Bring your brand",
