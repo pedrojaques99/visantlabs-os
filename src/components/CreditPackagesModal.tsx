@@ -42,6 +42,8 @@ import { cn } from '@/lib/utils';
 
 // Função para tocar som de clique
 const playClickSound = () => {
+  // Quem pediu "reduzir movimento" no sistema também não recebe o som de clique.
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
   try {
     const audio = new Audio('/sounds/hihat.wav');
     audio.volume = 0.3;
