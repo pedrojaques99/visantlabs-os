@@ -10154,9 +10154,8 @@
       "title": "Visant Atlas: a map of the decisions behind every brand",
       "description": "Atlas keeps what the client approved, vetoed or left open, and shows it as one graph per brand. Open source, runs on your machine, connects to Claude over MCP."
     },
-    "eyebrow": "Visant Atlas · open source",
-    "title": "Your client’s taste, on a map.",
-    "lead": "Every brand becomes a graph of what the client approved, vetoed or left open. A new designer, a freelancer or an AI reads it before starting, and nobody repeats the round that already failed.",
+    "title": "The client changed their mind? Atlas remembers why.",
+    "lead": "In Orla’s third meeting, the blue went out and the sand came in. Six months later someone asks why, and the answer is right there: the client’s words, the decision, the reference and the packaging that came out of it.",
     "ctaInstall": "Install for free",
     "ctaGithub": "View on GitHub",
     "runs": "Runs on your machine. Your data never leaves it.",
@@ -10185,44 +10184,29 @@
       "cliente": "client",
       "estudio": "studio"
     },
-    "keepsTitle": "What gets recorded",
-    "keepsLead": "Four kinds of decision, each with its own mark on the map. Click one to see it in the graph.",
-    "keeps": {
-      "veto": "What the client never wants to see again.",
-      "gosto": "The direction they approved, and why.",
-      "aberta": "The question still waiting for an answer.",
-      "fonte": "Which file wins when two versions disagree."
-    },
-    "seeOnMap": "See on the map",
-    "changeTitle": "When the client changes their mind, the map remembers",
-    "changeLead": "The old decision doesn’t vanish: it’s struck through and points to the new one, with the line that changed it. Months later, nobody goes back to blue.",
-    "changeQuote": "“it looks like we sell boards”",
-    "changeQuoteWho": "Davi Rocha, owner of Orla",
-    "viewsTitle": "The same map, shaped by the question",
-    "views": {
-      "tempo": "Timeline",
-      "quadro": "Board",
-      "camadas": "Layers"
-    },
-    "viewsCaption": {
-      "tempo": "What changed and when, with replacements linked.",
-      "quadro": "Decisions by kind, like a work board.",
-      "camadas": "The brand at the center, decisions in rings."
-    },
-    "aiTitle": "Your AI reads the brand before it starts",
-    "aiLead": "Atlas is also an MCP server. Claude, or any agent, checks the vetoes and the taste before generating anything, and records what was decided in the conversation.",
-    "aiPoints": [
-      "Same permissions as the page: a freelancer sees only their brands.",
-      "The agent proposes; nothing enters the map until someone confirms.",
-      "Pulls tasks from Linear, GitHub, Board or a CSV."
-    ],
-    "installTitle": "Install in a minute",
-    "installLead": "Needs Node 22 or newer. Comes with two example brands you can click around freely.",
+    "installTitle": "Three commands and it’s running.",
+    "installLead": "Your data stays on your computer. AI comes in through the MCP you already use.",
     "steps": ["Get the code", "Install", "Open Atlas"],
     "copy": "Copy",
     "copied": "Copied",
     "doctor": "Something off? Run npm run doctor: it says what is missing and how to fix it.",
     "privacy": "Your data lives in workspace/, outside git. The code is open; your clients’ taste is not.",
-    "aiResult": "generating the packaging: no blue, no beach clichés"
+    "casesPrev": "Previous case",
+    "casesNext": "Next case",
+    "projectTitle": "Follow the project from start to finish.",
+    "projectLead": "Orla Coffee’s blend packaging went through three rounds and a change of mind halfway. The final version holds up because every choice has an owner and a date.",
+    "anatomyTitle": "From the brief to the finished piece.",
+    "anatomyLead": "“Put the sand up front” doesn’t die in the meeting notes. It becomes a color decision, tied to the reference behind it and the packaging that uses it.",
+    "treeTitle": "Each client’s art direction, growing, smart and visual.",
+    "treeLead": "Every approved project adds a branch: references, color, type, what’s off-limits. On the next job Atlas suggests where to go and shows where each idea came from. Try it: ask for a suggestion, then accept or discard it.",
+    "treeConcept": "Seaside coffee bar. Slow mornings, salt air, good beans.",
+    "treeSuggest": "Suggest direction",
+    "treeThinking": "Reading the tree…",
+    "treeAccept": "Accept",
+    "treeDiscard": "Discard",
+    "treeFrom": "from",
+    "treeRule": "Rule",
+    "treeNoDirection": "No direction yet",
+    "reelsTitle": "Four ways to look at a brand’s projects."
   }
 }
