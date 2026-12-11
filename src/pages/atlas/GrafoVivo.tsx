@@ -15,7 +15,8 @@ type N = NodeObject & No & { __a?: number; __alvoA?: number };
 type L = LinkObject<N> & Aresta;
 type Grafo = ForceGraph<N, L>;
 
-const ACENTO = '#e8ff3a';
+// espelho do token --atlas-accent (src/index.css); o canvas lê o token na montagem
+let ACENTO = '#e8ff3a';
 const TINTA = '236, 236, 236';
 const TROCA_EVENTO_MS = 2600;
 const NASCER_MS = 4200;
@@ -157,6 +158,7 @@ export const GrafoVivo: React.FC<{
     const monta = async () => {
       const { default: FG } = await import('force-graph');
       if (morto || !el) return;
+      ACENTO = getComputedStyle(el).getPropertyValue('--atlas-accent').trim() || ACENTO;
       const mapa = gerarMapa();
       const todos = mapa.nos.map((n) => ({ ...n }) as N);
       const porId = new Map(todos.map((n) => [n.id, n]));
