@@ -55,7 +55,7 @@ const Copiar: React.FC<{ texto: string; t: (k: string) => string }> = ({ texto, 
           setTimeout(() => setOk(false), 1400);
         })
       }
-      className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-1 text-xs text-neutral-400 transition-colors hover:bg-white/5 hover:text-neutral-100"
+      className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-2 py-1 text-xs text-neutral-400 transition-colors hover:bg-muted hover:text-neutral-100"
       aria-live="polite"
     >
       {ok ? <Check size={14} /> : <Copy size={14} />}
@@ -137,14 +137,14 @@ const Casos: React.FC<{ lang: 'pt' | 'en'; t: (k: string) => string }> = ({ lang
           exit={{ opacity: 0 }}
           transition={troca}
         >
-          <div className="mb-4 rounded-xl border border-white/10 bg-neutral-900/60 p-4">
+          <div className="mb-4 rounded-xl border border-border bg-neutral-900/60 p-4">
             <p className="text-base text-neutral-100">{caso.fala[lang]}</p>
             <p className="mt-1 text-xs text-neutral-500">{caso.quem[lang]}</p>
           </div>
           {caso.id === 'mudou' ? (
             <Constelacao lang={lang} ativo={ativo} onAtivo={setAtivo} t={t} />
           ) : (
-            <div className="grid gap-3 rounded-xl border border-white/10 bg-neutral-900/40 p-5 sm:p-8">
+            <div className="grid gap-3 rounded-xl border border-border bg-neutral-900/40 p-5 sm:p-8">
               {caso.fatos.map((f, k) => (
                 <motion.div
                   key={k}
@@ -252,7 +252,7 @@ const Anatomia: React.FC<{ lang: 'pt' | 'en' }> = ({ lang }) => {
               onClick={() => escolhe(n)}
               onPointerEnter={() => escolhe(n)}
               aria-pressed={n === k}
-              className="flex w-full items-start gap-3 rounded-xl p-3 text-left transition-colors hover:bg-white/5 aria-pressed:bg-white/5"
+              className="flex w-full items-start gap-3 rounded-xl p-3 text-left transition-colors hover:bg-muted aria-pressed:bg-muted"
             >
               <Glifo tipo={c.tipo} nome="Davi Rocha" size={22} />
               <span>
@@ -325,7 +325,7 @@ const Arvore: React.FC<{ lang: 'pt' | 'en'; t: (k: string) => string }> = ({ lan
   ];
 
   return (
-    <div className="mt-10 rounded-xl border border-white/10 bg-neutral-900/40 p-5 sm:p-8">
+    <div className="mt-10 rounded-xl border border-border bg-neutral-900/40 p-5 sm:p-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-lg font-semibold text-neutral-50">Orla Coffee</p>
@@ -340,7 +340,7 @@ const Arvore: React.FC<{ lang: 'pt' | 'en'; t: (k: string) => string }> = ({ lan
           <Sparkles size={15} /> {lendo ? t('atlas.treeThinking') : t('atlas.treeSuggest')}
         </Button>
       </div>
-      <div className="relative mt-6 border-l border-white/10 pl-5">
+      <div className="relative mt-6 border-l border-border pl-5">
         {ids.map((id) => {
           const sugs = fila.filter((s) => s.ramo === id);
           return (
@@ -350,7 +350,7 @@ const Arvore: React.FC<{ lang: 'pt' | 'en'; t: (k: string) => string }> = ({ lan
               transition={troca}
               className="relative pb-6 last:pb-0 md:grid md:grid-cols-[140px_minmax(0,1fr)] md:gap-4"
             >
-              <span className="absolute -left-5 top-3 h-px w-4 bg-white/10" aria-hidden />
+              <span className="absolute -left-5 top-3 h-px w-4 bg-border" aria-hidden />
               <p className="mb-2 pt-1 text-sm font-semibold text-neutral-200 md:mb-0">
                 {tx(NOMES_RAMO[id])}
               </p>
@@ -383,7 +383,7 @@ const Arvore: React.FC<{ lang: 'pt' | 'en'; t: (k: string) => string }> = ({ lan
                       animate={{ opacity: 1, scale: 1 }}
                       exit={{ opacity: 0, scale: 0.97 }}
                       transition={troca}
-                      className="flex gap-3 rounded-xl border border-dashed border-white/30 bg-neutral-900 p-3"
+                      className="flex gap-3 rounded-xl border border-dashed border-border-hover bg-neutral-900 p-3"
                     >
                       <Sparkles size={16} className="mt-0.5 shrink-0 text-neutral-200" />
                       <div className="min-w-0">
@@ -394,7 +394,7 @@ const Arvore: React.FC<{ lang: 'pt' | 'en'; t: (k: string) => string }> = ({ lan
                           {s.base.map((b) => (
                             <span
                               key={b.en}
-                              className="rounded-full bg-white/5 px-2 py-0.5 text-neutral-300"
+                              className="rounded-full bg-muted px-2 py-0.5 text-neutral-300"
                             >
                               {tx(b)}
                             </span>
@@ -427,7 +427,7 @@ const Arvore: React.FC<{ lang: 'pt' | 'en'; t: (k: string) => string }> = ({ lan
         })}
         {lacunas.length > 0 && (
           <section className="relative pt-2 md:grid md:grid-cols-[140px_minmax(0,1fr)] md:gap-4">
-            <span className="absolute -left-5 top-4 h-px w-4 bg-white/10" aria-hidden />
+            <span className="absolute -left-5 top-4 h-px w-4 bg-border" aria-hidden />
             <p className="mb-2 pt-1 text-sm text-neutral-500 md:mb-0">
               {t('atlas.treeNoDirection')}
             </p>
@@ -435,7 +435,7 @@ const Arvore: React.FC<{ lang: 'pt' | 'en'; t: (k: string) => string }> = ({ lan
               {lacunas.map((id) => (
                 <span
                   key={id}
-                  className="inline-flex items-center gap-1 rounded-full bg-white/5 px-3 py-1 text-xs text-neutral-400"
+                  className="inline-flex items-center gap-1 rounded-full bg-muted px-3 py-1 text-xs text-neutral-400"
                 >
                   <Plus size={12} /> {tx(NOMES_RAMO[id])}
                 </span>
@@ -474,7 +474,7 @@ const Reel: React.FC<{ id: string; titulo: string; lang: 'pt' | 'en' }> = ({
         playsInline
         preload="none"
         aria-label={titulo}
-        className="aspect-[1.6] w-full rounded-xl border border-white/10 bg-neutral-900 object-cover object-left-top"
+        className="aspect-[1.6] w-full rounded-xl border border-border bg-neutral-900 object-cover object-left-top"
       >
         <source src={`${base}.webm`} type="video/webm" />
         <source src={`${base}.mp4`} type="video/mp4" />
@@ -545,7 +545,7 @@ export const AtlasPage: React.FC = () => {
               <motion.li
                 key={i}
                 {...entra(i * 0.06)}
-                className="flex flex-col gap-3 rounded-xl border border-white/10 bg-neutral-900/40 p-5"
+                className="flex flex-col gap-3 rounded-xl border border-border bg-neutral-900/40 p-5"
               >
                 <Glifo tipo={p.tipo} size={26} />
                 <p className="font-semibold text-neutral-100">{p.titulo[lang]}</p>
@@ -585,7 +585,7 @@ export const AtlasPage: React.FC = () => {
               <motion.li
                 key={cmd}
                 {...entra(0.08 + i * 0.05)}
-                className="flex items-start gap-4 rounded-xl border border-white/10 bg-neutral-900/50 p-4"
+                className="flex items-start gap-4 rounded-xl border border-border bg-neutral-900/50 p-4"
               >
                 <div className="min-w-0 flex-1">
                   <p className="text-sm text-neutral-400">{t(`atlas.steps.${i}`)}</p>
