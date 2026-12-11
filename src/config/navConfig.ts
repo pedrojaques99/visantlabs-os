@@ -142,7 +142,7 @@ function isBare(p: string): boolean {
 /** Rotas de website público — sempre no MarketingShell, mesmo logado. */
 function isMarketing(p: string): boolean {
   if (p === '/') return true;
-  if (['/pricing', '/about', '/design-system'].includes(p)) return true;
+  if (['/pricing', '/about', '/design-system', '/atlas'].includes(p)) return true;
   if (['/privacy', '/terms', '/refund', '/usage-policy'].includes(p)) return true;
   if (p === '/docs' || p.startsWith('/docs/')) return true;
   // /community e /community/* NÃO são marketing: logado ganham o AppShell (rail),
@@ -171,25 +171,33 @@ function isMarketing(p: string): boolean {
 }
 
 /** Prefixos de editor — rota de app em modo `focus` (rail fina / oculta). */
-// Editores que PRODUZEM para uma marca (guideline = INPUT de geração) — a espinha
-// mostra o chip de marca ativa. /create e /canvas/:id são brand-scoped por natureza
-// (tratados à parte em isEditor/isBrandScopedEditor).
+// Editores que LEEM a marca ativa (useActiveBrand / useBrandDefaults): só neles a
+// espinha mostra o chip de marca, porque só neles trocar o chip muda o resultado.
+// /create e /canvas/:id são brand-scoped por natureza (tratados à parte).
+// Regra: um app entra aqui quando passa a consumir a marca ativa, não antes. Chip
+// num app que não lê a marca é um controle que não faz nada.
 const BRAND_EDITOR_PREFIXES = [
   '/mockupmachine',
+  '/3d-studio',
+  '/ink-bleed',
+  '/favicon',
+  '/og-image',
+  '/watermark',
+];
+
+// Apps em tela cheia que NÃO leem a marca ativa: sem chip. Alguns (content-studio,
+// playground, naming) têm seletor de marca próprio dentro do app; o chip global
+// ali seria um segundo seletor que não manda em nada.
+const APP_EDITOR_PREFIXES = [
   '/content-studio',
   '/branding-expert',
   '/branding-machine',
   '/budget-machine',
-  '/3d-studio',
   '/image-lab',
   '/editor',
   '/moodboard',
   '/grid-machine',
   '/grid-paint',
-  '/ink-bleed',
-  '/favicon',
-  '/og-image',
-  '/watermark',
   '/playground',
   '/labs',
   '/naming',
@@ -211,7 +219,11 @@ const UTILITY_TOOL_PREFIXES = [
   '/visual-search',
 ];
 
-const EDITOR_PREFIXES = [...BRAND_EDITOR_PREFIXES, ...UTILITY_TOOL_PREFIXES];
+const EDITOR_PREFIXES = [
+  ...BRAND_EDITOR_PREFIXES,
+  ...APP_EDITOR_PREFIXES,
+  ...UTILITY_TOOL_PREFIXES,
+];
 
 function isEditor(p: string): boolean {
   // /canvas (lista de projetos) é dashboard; /canvas/:id é editor.
@@ -255,6 +267,13 @@ export function editorHasOwnChrome(pathname: string): boolean {
 // `/references`: o switcher não FILTRA a lista (biblioteca é global), mas RANQUEIA
 // o feed pela marca ativa (feed inteligente). "Todas as marcas" = feed neutro.
 const BRAND_FILTERED_LISTS = ['/canvas', '/my-outputs', '/create/projects', '/references'];
+
+// Listas de trabalho sem seção L1 própria que ainda assim vivem no rail.
+const DASHBOARD_LISTS = ['/create/projects', '/my-budgets'];
+function isDashboardList(p: string): boolean {
+  if (p === '/admin' || p.startsWith('/admin/')) return true;
+  return DASHBOARD_LISTS.includes(p);
+}
 
 /** Rota de lista onde o switcher oferece "Todas as marcas" e filtra a lista. */
 export function isBrandFilteredList(pathname: string): boolean {
@@ -301,7 +320,13 @@ export function classifyRoute(pathname: string): RouteClass {
   if (isBare(p)) return { shell: 'bare', mode: 'focus', section: sectionFor(p) };
   if (isMarketing(p)) return { shell: 'marketing', mode: 'full', section: null };
   if (isEditor(p)) return { shell: 'app', mode: 'focus', section: sectionFor(p) };
-  return { shell: 'app', mode: 'full', section: sectionFor(p) };
+  // Rail cheio só para quem pertence à navegação: rota com seção L1 ou lista de
+  // trabalho declarada. Rota nova que ninguém classificou nasce em focus (espinha
+  // fina, sem rail): o padrão antigo era o contrário, e todo app novo herdava a
+  // sidebar e o chip de marca sem ter nada a ver com eles.
+  const section = sectionFor(p);
+  const dashboard = section !== null || isDashboardList(p);
+  return { shell: 'app', mode: dashboard ? 'full' : 'focus', section };
 }
 
 /**
@@ -330,21 +355,25 @@ export function routeMode(pathname: string): ShellMode {
  * (biblioteca de marcas, catálogo de apps, settings, admin — ali você transita
  * entre todas). Só nas rotas de produção o chrome (top bar) mostra a marca.
  */
-const BRAND_MANAGEMENT_SECTIONS = new Set<SectionId>(['brands', 'apps', 'profile']);
+// Rotas de PRODUÇÃO fora dos editores: aqui o chip de marca vale. Lista fechada:
+// rota que não está aqui não mostra o chip (antes era o contrário, e o chip
+// aparecia em qualquer app novo). Os editores seguem isBrandScopedEditor.
+const BRAND_PRODUCTION_ROUTES = [
+  '/copilot',
+  '/canvas',
+  '/my-outputs',
+  '/references',
+  '/create/projects',
+  '/mockups',
+  '/campaigns',
+];
 export function isBrandContext(pathname: string): boolean {
   const p = normalize(pathname);
-  if (p === '/admin' || p.startsWith('/admin/')) return false;
-  // O grid/biblioteca de marcas (e a view unificada ?id=) é GESTÃO, não produção
-  // — sem chip de marca. Mesmo agora que a seção dele é 'cockpit' (Início), o
-  // grid não opera "para" uma marca. Ver plano HOME-ADAPTIVE-IA.
-  // Sem chip de marca no ACERVO: `/cockpit` (Início) e `/brand-guidelines`
-  // mostram a LISTA, e ali você não está DENTRO de marca nenhuma. Já
-  // `/cockpit/:brandId` é o cockpit de trabalho de uma marca, e lá o chip vale.
-  if (p === '/cockpit' || p === '/brand-guidelines' || p.startsWith('/brand-guidelines/'))
-    return false;
-  const section = classifyRoute(p).section;
-  if (section && BRAND_MANAGEMENT_SECTIONS.has(section)) return false;
-  return true;
+  if (isBrandScopedEditor(p)) return true;
+  // `/cockpit/:brandId` é o cockpit de trabalho DE uma marca; `/cockpit` sem id é o
+  // acervo (lista de marcas), onde não se está dentro de marca nenhuma.
+  if (p.startsWith('/cockpit/')) return true;
+  return BRAND_PRODUCTION_ROUTES.some((r) => p === r || p.startsWith(r + '/'));
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
