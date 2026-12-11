@@ -10176,35 +10176,9 @@
       "description": "O Atlas guarda o que o cliente aprovou, vetou ou deixou em aberto, e mostra tudo num grafo por marca. Open source, roda na sua máquina, conecta com Claude por MCP."
     },
     "title": "O cliente mudou de ideia? O Atlas lembra por quê.",
-    "lead": "Na terceira reunião da Orla, o azul saiu e a areia entrou. Meio ano depois alguém pergunta o motivo, e a resposta tá ali: a frase do cliente, a decisão, a referência e a embalagem que saiu disso.",
     "ctaInstall": "Instalar de graça",
     "ctaGithub": "Ver no GitHub",
     "runs": "Roda na sua máquina. Seus dados não saem dela.",
-    "demoLabel": "Mapa de exemplo: Orla Coffee",
-    "demoHint": "Clique num ponto pra focar nele",
-    "demoReset": "Ver tudo",
-    "why": "Por quê",
-    "who": "Quem",
-    "replacedBy": "virou",
-    "replaces": "substitui",
-    "kinds": {
-      "veto": "Veto",
-      "gosto": "Gosto",
-      "aberta": "Em aberto",
-      "fonte": "Fonte da verdade",
-      "trocada": "Trocada",
-      "projeto": "Projeto",
-      "pessoa": "Pessoa",
-      "elemento": "Elemento",
-      "referencia": "Referência",
-      "peca": "Peça",
-      "tarefa": "Tarefa",
-      "marca": "Marca"
-    },
-    "quem": {
-      "cliente": "cliente",
-      "estudio": "estúdio"
-    },
     "installTitle": "Três comandos e tá rodando.",
     "installLead": "Seus dados ficam no seu computador. A IA entra pelo MCP que você já usa.",
     "steps": ["Baixe o código", "Instale", "Abra o Atlas"],
@@ -10212,22 +10186,38 @@
     "copied": "Copiado",
     "doctor": "Algo estranho? Rode npm run doctor: ele diz o que falta e como resolver.",
     "privacy": "Seus dados ficam em workspace/, fora do git. O código é aberto; o gosto dos seus clientes, não.",
-    "casesPrev": "Caso anterior",
-    "casesNext": "Próximo caso",
-    "projectTitle": "Acompanhe o projeto do começo ao fim.",
-    "projectLead": "A embalagem do blend da Orla Coffee teve três rodadas e uma mudança de ideia no meio. Deu pra defender a versão final porque cada escolha tem dono e data.",
-    "anatomyTitle": "Do briefing até a demanda pronta.",
-    "anatomyLead": "“Bota a areia na frente” não morre na ata. Vira decisão de cor, amarrada na referência que justifica e na embalagem que usa.",
-    "treeTitle": "A direção de arte de cada cliente evoluindo, inteligente e visual.",
-    "treeLead": "Todo projeto aprovado acrescenta um galho: referência, cor, tipografia, o que não pode. No job seguinte o Atlas sugere por onde ir e mostra de onde saiu cada ideia. Testa aqui: pede uma sugestão, aceita ou descarta.",
-    "treeConcept": "Café de beira-mar. Manhã devagar, maresia, grão bom.",
-    "treeSuggest": "Sugerir direção",
-    "treeThinking": "Lendo a árvore…",
-    "treeAccept": "Aceitar",
-    "treeDiscard": "Descartar",
-    "treeFrom": "a partir de",
-    "treeRule": "Regra",
-    "treeNoDirection": "Sem direção ainda",
-    "reelsTitle": "Quatro jeitos de olhar os projetos de uma marca."
+    "lead": "Cada decisão, referência e peça dos seus clientes num mapa só, vivo. Passa o mouse num ponto e vê o que se liga com o quê.",
+    "heroHint": "Passa o mouse num ponto. Clica numa marca pra chegar perto.",
+    "countDecisions": "decisões",
+    "countBrands": "marcas",
+    "countRefs": "referências",
+    "refsLabel": "Referências do estúdio",
+    "readingsTitle": "Um mapa, quatro jeitos de ler.",
+    "readings": {
+      "constelacao": {
+        "title": "Constelação",
+        "body": "Tudo que se liga: a fala do cliente, a decisão, a referência por trás e a peça que saiu dela."
+      },
+      "tempo": {
+        "title": "Linha do tempo",
+        "body": "Os mesmos pontos em ordem de data, uma faixa por marca. Dá pra ver quando cada coisa mudou e o que ela trocou."
+      },
+      "direcao": {
+        "title": "Direção de arte",
+        "body": "Agora por eixo: cor, tipografia, logo, imagem. No meio do caminho a IA sugere um galho novo e diz de onde ele saiu."
+      },
+      "marcas": {
+        "title": "Por marca",
+        "body": "Cada cliente com a própria constelação, e as referências do estúdio que circulam entre todos."
+      }
+    },
+    "appTitle": "É o app de verdade.",
+    "appLead": "O mapa ali em cima roda com o mesmo motor do Atlas. No seu computador ele lê seus projetos, suas pastas e o que a IA trouxer pelo MCP.",
+    "scenes": [
+      "Direção de arte, de perto: a lente vai até a troca do azul pela areia",
+      "Constelação: a marca inteira girando em volta das decisões",
+      "Linha do tempo: cada rodada na ordem em que aconteceu",
+      "No celular também: o mapa inteiro na mão"
+    ]
   }
 }

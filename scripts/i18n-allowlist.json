@@ -107,10 +107,10 @@
     "brandbook.voice.copyType.${c.type}",
     "canvasNodes.textureFilterNode.blend.${m.key}",
     "canvasPalette.categories.${category}",
-    "atlas.kinds.${tipoDe(card)}",
-    "atlas.kinds.${tipo}",
-    "atlas.quem.${card.quem}",
-    "atlas.steps.${i}"
+    "atlas.steps.${i}",
+    "atlas.readings.${l}.title",
+    "atlas.readings.${l}.body",
+    "atlas.scenes.${i}"
   ],
   "comments": {
     "${...}": "All ${...} entries are dynamic key construction — t('prefix.' + var). Their resolved keys must be defined in the locale (we can't validate that statically).",
@@ -137,9 +137,9 @@
     "brandbook.voice.copyType.${c.type}": "4 tipos de copy fixos",
     "canvasNodes.textureFilterNode.blend.${m.key}": "7 modos de mescla fixos",
     "canvasPalette.categories.${category}": "categorias do nodeRegistry (6 usadas, 7 no locale)",
-    "atlas.kinds.${tipoDe(card)}": "LP do Atlas: chave montada pelo tipo/índice; todas existem em atlas.* nos dois locales.",
-    "atlas.kinds.${tipo}": "LP do Atlas: chave montada pelo tipo/índice; todas existem em atlas.* nos dois locales.",
-    "atlas.quem.${card.quem}": "LP do Atlas: chave montada pelo tipo/índice; todas existem em atlas.* nos dois locales.",
-    "atlas.steps.${i}": "LP do Atlas: chave montada pelo tipo/índice; todas existem em atlas.* nos dois locales."
+    "atlas.steps.${i}": "LP do Atlas: chave montada pelo tipo/índice; todas existem em atlas.* nos dois locales.",
+    "atlas.readings.${l}.title": "LP do Atlas: uma chave por leitura (constelacao, tempo, direcao, marcas), nos dois locales.",
+    "atlas.readings.${l}.body": "LP do Atlas: uma chave por leitura (constelacao, tempo, direcao, marcas), nos dois locales.",
+    "atlas.scenes.${i}": "LP do Atlas: legenda de cada cena 3D (0..3), nos dois locales."
   }
 }
