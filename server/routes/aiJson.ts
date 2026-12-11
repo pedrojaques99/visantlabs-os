@@ -62,6 +62,15 @@ const aiJsonRateLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// Por IP, ANTES do authenticate: barra força bruta de token e é o que o CodeQL reconhece.
+const aiJsonIpLimiter = rateLimit({
+  windowMs: 60_000,
+  max: parseInt(process.env.RATE_LIMIT_AI_JSON_IP_MAX || '120', 10),
+  message: { error: 'rate_limited', message: 'Too many requests. Please try again later.' },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 function clampTemperature(value: unknown): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return DEFAULT_TEMPERATURE;
   return Math.min(1, Math.max(0, value));
@@ -86,6 +95,7 @@ const toCredits = (costUsd: number) => creditsFromCostUsd(costUsd, TEXT_COST_MAR
 
 router.post(
   '/json',
+  aiJsonIpLimiter,
   authenticate,
   requireScope('generate'),
   aiJsonRateLimiter,

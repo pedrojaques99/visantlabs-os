@@ -67,11 +67,12 @@ describe('cheapText router', () => {
     const { mod } = await load(
       { GROQ_API_KEY: 'g', OPENAI_API_KEY: 'o', GEMINI_API_KEY: 'k' },
       (url) => {
-        const id = url.includes('groq')
+        const host = new URL(url).hostname;
+        const id = host.endsWith('groq.com')
           ? 'groq'
-          : url.includes('openai.com')
+          : host === 'api.openai.com'
             ? 'openai'
-            : url.includes('generativelanguage')
+            : host === 'generativelanguage.googleapis.com'
               ? 'gemini'
               : 'other';
         calls.push(id);
