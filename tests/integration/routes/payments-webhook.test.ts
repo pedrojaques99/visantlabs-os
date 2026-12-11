@@ -166,7 +166,7 @@ describe('POST /api/payments/webhook — pagamento ainda não confirmado', () =>
     currency: 'brl',
     metadata: { club: 'fundador', tier: 'club', lifetime: 'true', monthlyCredits: '1000' },
   });
-  const send = async (type: string, body: object) => {
+  const send = async (type: string, body: Record<string, unknown>) => {
     const { payload, signature } = buildWebhookRequest(type, body);
     return (await request())
       .post('/api/payments/webhook')

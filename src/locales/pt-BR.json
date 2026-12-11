@@ -3977,7 +3977,8 @@
     "purchaseSuccess": "Créditos adicionados à sua conta",
     "subtitle": "Escolha o pacote pelo volume que você gera",
     "title": "Comprar créditos",
-    "viewPlans": "Ver planos de assinatura"
+    "viewPlans": "Ver planos de assinatura",
+    "purchaseProcessing": "Pagamento em processamento. Os créditos aparecem aqui assim que o banco confirmar."
   },
   "designSystem": {
     "actions": {
@@ -9094,7 +9095,8 @@
       "latest": "Novo",
       "popular": "Popular",
       "fast": "Rápido"
-    }
+    },
+    "linkMissing": "Esse pacote ainda não tem link de pagamento. Tente outro ou fale com a gente no Discord."
   },
   "byok": {
     "activeCharges": "BYOK ativo: a cobrança vai pra sua conta Google"

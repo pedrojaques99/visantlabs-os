@@ -3977,7 +3977,8 @@
     "purchaseSuccess": "Credits added to your account",
     "subtitle": "Pick the pack by how much you generate",
     "title": "Buy credits",
-    "viewPlans": "View subscription plans"
+    "viewPlans": "View subscription plans",
+    "purchaseProcessing": "Payment processing. Your credits show up here as soon as the bank confirms."
   },
   "designSystem": {
     "actions": {
@@ -9094,7 +9095,8 @@
       "latest": "New",
       "popular": "Popular",
       "fast": "Fast"
-    }
+    },
+    "linkMissing": "This pack has no payment link yet. Try another one or reach us on Discord."
   },
   "byok": {
     "activeCharges": "BYOK active: charges go to your Google account"

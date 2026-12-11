@@ -81,6 +81,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   const [isUsagePolicyOpen, setIsUsagePolicyOpen] = useState(false);
   const [subscriptionStatus, _setSubscriptionStatus] = useState<SubscriptionStatus | null>(null);
   const subscriptionStatusRef = useRef(subscriptionStatus);
+  const checkoutPollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   // Stable setter that only triggers re-render when status actually changes
   const setSubscriptionStatus = useCallback((status: SubscriptionStatus | null) => {
@@ -272,6 +273,10 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
       const maxPolls = 6; // 6 polls * 1 second = 6 seconds total
       const pollInterval = 1000; // 1 second
 
+      // O navigate acima muda o pathname, que é dependência deste efeito: o cleanup matava o
+      // polling no 1º tick e o verifySubscription de fallback nunca rodava. O intervalo agora
+      // vive num ref, só é limpo no unmount do Layout e se encerra sozinho.
+      if (checkoutPollRef.current) return;
       const pollSubscriptionStatus = setInterval(async () => {
         pollCount++;
 
@@ -318,9 +323,8 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
           clearInterval(pollSubscriptionStatus);
         }
       }, pollInterval);
-
-      // Cleanup interval on unmount
-      return () => clearInterval(pollSubscriptionStatus);
+      checkoutPollRef.current = pollSubscriptionStatus;
+      return;
     } else if (canceled) {
       // User canceled
       console.log('⚠️ Checkout canceled by user');
@@ -345,10 +349,11 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
 
             // Load initial status and get initial credits to compare
             (async () => {
-              let initialCredits = 0;
-
-              // Use isAuthenticated from context instead of verifying
-              if (isAuthenticated === true && !isCheckingAuth) {
+              // Saldo de ANTES da compra, gravado no clique. Ler aqui chegava tarde: o webhook
+              // quase sempre já tinha caído, o aumento nunca era visto e o aviso não aparecia.
+              let initialCredits =
+                typeof purchaseData.earnedBefore === 'number' ? purchaseData.earnedBefore : 0;
+              if (typeof purchaseData.earnedBefore !== 'number' && isAuthenticated === true) {
                 try {
                   const status = await subscriptionService.getSubscriptionStatus();
                   initialCredits = status.totalCreditsEarned ?? 0;
@@ -358,10 +363,10 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
                 }
               }
 
-              // Poll for credit update
+              // PIX/cartão podem levar mais que 10s pra confirmar: 20 tentativas a cada 3s.
               let pollCount = 0;
-              const maxPolls = 10; // 10 polls * 1 second = 10 seconds total
-              const pollInterval = 1000; // 1 second
+              const maxPolls = 20;
+              const pollInterval = 3000;
 
               pollCreditsStatus = setInterval(async () => {
                 pollCount++;
@@ -398,10 +403,17 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
 
                   // If we've polled max times, stop polling
                   if (pollCount >= maxPolls) {
-                    console.log('⏱️ Credit update polling timeout');
+                    // Não some calado: avisa que está processando. A flag fica até a janela de
+                    // 5 min vencer, então a próxima página continua conferindo.
                     if (pollCreditsStatus) clearInterval(pollCreditsStatus);
-                    // Clear the flag after timeout (might have been processed or user didn't complete)
-                    localStorage.removeItem('credit_purchase_pending');
+                    setSubscriptionStatus(status);
+                    if (!purchaseData.notified) {
+                      toast.info(t('creditsPackages.purchaseProcessing'), { duration: 6000 });
+                      localStorage.setItem(
+                        'credit_purchase_pending',
+                        JSON.stringify({ ...purchaseData, notified: true })
+                      );
+                    }
                   } else {
                     // Update status even if credits haven't increased yet
                     setSubscriptionStatus(status);
@@ -431,6 +443,13 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
       loadSubscriptionStatus();
     }
   }, [navigate, location.pathname, t, isAuthenticated, isCheckingAuth]);
+
+  useEffect(
+    () => () => {
+      if (checkoutPollRef.current) clearInterval(checkoutPollRef.current);
+    },
+    []
+  );
 
   // Centralized authentication check - única fonte de verdade para estado de autenticação
   useEffect(() => {

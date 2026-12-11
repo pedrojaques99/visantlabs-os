@@ -30,6 +30,8 @@ import { trackEvent } from '@/utils/analytics';
 import { useTranslation } from '@/hooks/useTranslation';
 import type { SubscriptionStatus } from '../services/subscriptionService';
 import { productService, type Product } from '../services/productService';
+import { authService } from '../services/authService';
+import { PixPaymentModal } from './PixPaymentModal';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { MicroTitle } from '@/components/ui/MicroTitle';
@@ -230,6 +232,16 @@ export const CreditPackagesModal: React.FC<CreditPackagesModalProps> = ({
   });
 
   const currentPackage = CREDIT_PACKAGES[selectedIndex];
+  // Moeda em que o link COBRA, não a do locale: sem preço/link em USD o Stripe cobra em BRL,
+  // e mostrar "$9.90" pra cobrar R$ 9,90 é preço errado na tela.
+  const chargeCurrency =
+    currencyInfo?.currency === 'USD' &&
+    currentPackage?.price.USD &&
+    currentPackage.paymentLinks?.USD
+      ? 'USD'
+      : 'BRL';
+  const [pixOpen, setPixOpen] = useState(false);
+  const [buyError, setBuyError] = useState<string | null>(null);
 
   const handlePrevious = () => {
     if (selectedIndex > 0) {
@@ -260,6 +272,16 @@ export const CreditPackagesModal: React.FC<CreditPackagesModalProps> = ({
     }
   }, [isOpen, onClose]);
 
+  /** Anexa quem está comprando ao Payment Link (o webhook acha o usuário por aqui, não pelo e-mail). */
+  const withBuyer = async (link: string) => {
+    const user = authService.getUser() || (await authService.ensureAuthenticated());
+    const params = new URLSearchParams();
+    if (user?.id) params.set('client_reference_id', user.id);
+    if (user?.email) params.set('prefilled_email', user.email);
+    const query = params.toString();
+    return query ? `${link}${link.includes('?') ? '&' : '?'}${query}` : link;
+  };
+
   const handleBuyCredits = async () => {
     if (!currencyInfo || !currentPackage) return;
 
@@ -269,68 +291,61 @@ export const CreditPackagesModal: React.FC<CreditPackagesModalProps> = ({
       JSON.stringify({
         timestamp: Date.now(),
         credits: currentPackage.credits,
+        // Linha de base pro Layout saber que o crédito caiu (ler depois da volta chega tarde).
+        earnedBefore: subscriptionStatus?.totalCreditsEarned ?? 0,
       })
     );
 
-    // Usar Payment Link diretamente
-    const paymentLink = getCreditPackageLink(currentPackage.credits, currencyInfo.currency);
-    if (!paymentLink) {
-      console.error('Payment link not found for credits:', currentPackage.credits);
+    // Payment Link estático: sem client_reference_id o webhook só acha o usuário pelo e-mail
+    // digitado no Stripe, e um e-mail diferente deixava o crédito preso. Mesmo padrão da /pricing.
+    const baseLink = getCreditPackageLink(currentPackage.credits, chargeCurrency);
+    if (!baseLink) {
+      setBuyError(t('creditsModal.linkMissing'));
       return;
     }
+    const paymentLink = await withBuyer(baseLink);
 
     // Redireciona para o Payment Link do Stripe
     trackEvent('checkout_started', {
       type: 'credits',
       credits: currentPackage.credits,
-      currency: currencyInfo.currency,
+      currency: chargeCurrency,
     });
     window.location.href = paymentLink;
   };
 
-  // Links estáticos do AbacatePay para cada pacote de créditos
-  // PIX: link vem do `abacateBillId` do pacote (antes era um mapa à parte, com um pacote de 50 que nem existe).
-  const ABACATEPAY_LINKS: Record<number, string> = Object.fromEntries(
-    CREDIT_PACKAGES.filter((p) => p.abacateBillId).map((p) => [
-      p.credits,
-      `https://www.abacatepay.com/pay/${p.abacateBillId}`,
-    ])
-  );
-
+  // PIX por usuário (/create-abacate-pix via PixPaymentModal). Antes era uma cobrança estática
+  // por pacote, igual pra todo comprador: depois do primeiro, os pagamentos viravam "duplicados".
   const handleBuyWithPix = () => {
     if (!currentPackage) return;
-
-    const pixLink = ABACATEPAY_LINKS[currentPackage.credits];
-    if (pixLink) {
-      // Flag no localStorage para detectar retorno do pagamento
-      localStorage.setItem(
-        'credit_purchase_pending',
-        JSON.stringify({
-          timestamp: Date.now(),
-          credits: currentPackage.credits,
-        })
-      );
-
-      trackEvent('checkout_started', {
-        type: 'credits',
-        method: 'pix',
-        credits: currentPackage.credits,
-        currency: 'BRL',
-      });
-      window.open(pixLink, '_blank');
-    }
+    trackEvent('checkout_started', {
+      type: 'credits',
+      method: 'pix',
+      credits: currentPackage.credits,
+      currency: 'BRL',
+    });
+    setPixOpen(true);
   };
 
-  const price =
-    currencyInfo && currentPackage
-      ? getCreditPackagePrice(currentPackage.credits, currencyInfo.currency)
-      : 0;
+  const price = currentPackage ? getCreditPackagePrice(currentPackage.credits, chargeCurrency) : 0;
 
   const animatedCredits = useAnimatedCounter(currentPackage?.credits ?? 0, 280);
   const animatedPrice = useAnimatedCounter(price, 280);
 
   if (!currentPackage) return null;
   if (!isOpen) return null;
+
+  if (pixOpen) {
+    return (
+      <PixPaymentModal
+        isOpen
+        credits={currentPackage.credits}
+        currency="BRL"
+        onClose={() => setPixOpen(false)}
+        onSuccess={onClose}
+      />
+    );
+  }
 
   return (
     <div
@@ -367,6 +382,15 @@ export const CreditPackagesModal: React.FC<CreditPackagesModalProps> = ({
               {contextMessage && (
                 <div className="flex items-start gap-2 p-3 rounded-xl bg-warning/10 border border-warning/30 text-warning text-xs leading-relaxed">
                   {contextMessage}
+                </div>
+              )}
+
+              {buyError && (
+                <div
+                  role="alert"
+                  className="flex items-start gap-2 p-3 rounded-xl bg-destructive/10 border border-destructive/30 text-destructive text-xs leading-relaxed"
+                >
+                  {buyError}
                 </div>
               )}
 
@@ -464,11 +488,7 @@ export const CreditPackagesModal: React.FC<CreditPackagesModalProps> = ({
                               </p>
                               <div className="flex items-baseline gap-1.5">
                                 <span className="text-3xl sm:text-4xl font-medium text-foreground tabular-nums">
-                                  {formatPrice(
-                                    animatedPrice,
-                                    currencyInfo.currency,
-                                    currencyInfo.locale
-                                  )}
+                                  {formatPrice(animatedPrice, chargeCurrency, currencyInfo.locale)}
                                 </span>
                               </div>
                             </div>
@@ -491,19 +511,18 @@ export const CreditPackagesModal: React.FC<CreditPackagesModalProps> = ({
                           <CreditCard size={14} />
                           {t('creditsPackages.buy')}
                         </Button>
-                        {currencyInfo?.currency === 'BRL' &&
-                          ABACATEPAY_LINKS[currentPackage.credits] && (
-                            <Button
-                              onClick={() => {
-                                playClickSound();
-                                handleBuyWithPix();
-                              }}
-                              className="w-full bg-success/80 hover:bg-success text-black"
-                            >
-                              <QrCode size={14} />
-                              {t('pix.payWithPix')}
-                            </Button>
-                          )}
+                        {chargeCurrency === 'BRL' && (
+                          <Button
+                            onClick={() => {
+                              playClickSound();
+                              handleBuyWithPix();
+                            }}
+                            className="w-full bg-success/80 hover:bg-success text-black"
+                          >
+                            <QrCode size={14} />
+                            {t('pix.payWithPix')}
+                          </Button>
+                        )}
                         <button
                           onClick={() => {
                             playClickSound();
@@ -560,12 +579,17 @@ export const CreditPackagesModal: React.FC<CreditPackagesModalProps> = ({
                         </div>
 
                         {/* 2-column plan cards */}
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           {filteredPlans.map((plan) => {
+                            // Preço e link na MESMA moeda: sem link em USD, mostra e cobra em BRL.
+                            const planCurrency =
+                              currencyInfo?.currency === 'USD' &&
+                              plan.priceUSD &&
+                              plan.paymentLinkUSD
+                                ? 'USD'
+                                : 'BRL';
                             const planPrice =
-                              currencyInfo?.currency === 'USD' && plan.priceUSD
-                                ? plan.priceUSD
-                                : plan.priceBRL;
+                              planCurrency === 'USD' ? plan.priceUSD : plan.priceBRL;
                             const benefits = (
                               plan.metadata?.features && Array.isArray(plan.metadata.features)
                                 ? plan.metadata.features
@@ -611,7 +635,7 @@ export const CreditPackagesModal: React.FC<CreditPackagesModalProps> = ({
                                     <span className="text-2xl font-semibold text-foreground tabular-nums">
                                       {formatPrice(
                                         planPrice,
-                                        currencyInfo?.currency || 'BRL',
+                                        planCurrency,
                                         currencyInfo?.locale || 'pt-BR'
                                       )}
                                     </span>
@@ -647,20 +671,22 @@ export const CreditPackagesModal: React.FC<CreditPackagesModalProps> = ({
 
                                 {/* CTA */}
                                 <Button
-                                  onClick={() => {
+                                  onClick={async () => {
                                     playClickSound();
                                     const link =
-                                      currencyInfo?.currency === 'USD'
+                                      planCurrency === 'USD'
                                         ? plan.paymentLinkUSD
                                         : plan.paymentLinkBRL;
-                                    if (link) {
-                                      trackEvent('checkout_started', {
-                                        type: 'subscription',
-                                        plan: plan.name,
-                                        currency: currencyInfo?.currency,
-                                      });
-                                      window.location.href = link;
+                                    if (!link) {
+                                      setBuyError(t('creditsModal.linkMissing'));
+                                      return;
                                     }
+                                    trackEvent('checkout_started', {
+                                      type: 'subscription',
+                                      plan: plan.name,
+                                      currency: planCurrency,
+                                    });
+                                    window.location.href = await withBuyer(link);
                                   }}
                                   variant={isPopular ? 'brand' : 'secondary'}
                                   className="w-full text-xs"
