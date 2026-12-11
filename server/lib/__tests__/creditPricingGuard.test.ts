@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { CREDIT_COSTS, CREDIT_PACKAGES, VISANT_INFRA_COSTS } from '../pricing-data.js';
 import { getImagePricing } from '../../../src/utils/pricing.js';
+import { CREDIT_PACKAGES as SOLD_PACKAGES } from '../../../src/utils/creditPackages.js';
+import { CREDIT_PACKAGES as DOCS_PACKAGES } from '../../../src/pages/docs/data/pricingData.js';
 import {
   getVideoCreditsRequired as uiCredits,
   getCreditsRequired as uiImageCredits,
@@ -153,5 +155,16 @@ describe('videoProviderCostUsd', () => {
       1.6,
       4
     );
+  });
+});
+
+describe('pacotes de crédito: o que as docs mostram = o que o modal vende', () => {
+  // O pacote de 50 ficou meses nas docs sem link de compra no modal.
+  const vendidos = SOLD_PACKAGES.map((p) => [p.credits, p.price.BRL]);
+  it('servidor (pricing-data)', () => {
+    expect(CREDIT_PACKAGES.map((p) => [p.credits, p.priceBRL])).toEqual(vendidos);
+  });
+  it('docs (pricingData)', () => {
+    expect(DOCS_PACKAGES.map((p) => [p.credits, p.priceBRL])).toEqual(vendidos);
   });
 });

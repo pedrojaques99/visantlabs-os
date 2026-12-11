@@ -171,6 +171,69 @@ const revokeProductForPayment = async (
   });
 };
 
+/**
+ * Reembolso total / chargeback de PACOTE DE CRÉDITOS → retira os créditos ainda não usados.
+ * Decisão do dono (2026-12): tira até o que foi comprado, sem deixar saldo negativo; o que
+ * já foi gasto fica. Assinatura não entra aqui (o cancelamento já volta o usuário pro free).
+ * Idempotente por payment_intent: o Stripe pode mandar refund e dispute do mesmo pagamento.
+ */
+export const clawbackCreditsForPayment = async (
+  db: ReturnType<typeof getDb>,
+  paymentIntent: string | Stripe.PaymentIntent | null | undefined,
+  reason: 'refund' | 'dispute',
+  eventId: string
+): Promise<void> => {
+  const paymentIntentId = typeof paymentIntent === 'string' ? paymentIntent : paymentIntent?.id;
+  if (!paymentIntentId) return;
+
+  const tx = await db
+    .collection('transactions')
+    .findOne({ stripePaymentIntentId: paymentIntentId, type: 'purchase' });
+  const credits = Number(tx?.credits) || 0;
+  if (!tx || credits <= 0) return; // não é pacote de crédito
+
+  const claimed = await claimPaymentEvent(db, 'stripe', `clawback:${paymentIntentId}`);
+  if (!claimed) return;
+
+  try {
+    const before = await db.collection('users').findOneAndUpdate(
+      { _id: tx.userId },
+      [
+        {
+          $set: {
+            totalCreditsEarned: {
+              $max: [0, { $subtract: [{ $ifNull: ['$totalCreditsEarned', 0] }, credits] }],
+            },
+          },
+        },
+      ],
+      { returnDocument: 'before' }
+    );
+    const had = Number(before?.totalCreditsEarned) || 0;
+    const removed = Math.min(had, credits);
+    await db.collection('transactions').updateOne(
+      { _id: tx._id },
+      {
+        $set: {
+          status: reason === 'refund' ? 'refunded' : 'disputed',
+          creditsClawedBack: removed,
+          updatedAt: new Date(),
+        },
+      }
+    );
+    console.warn(`🚫 Credits clawed back by ${reason}:`, {
+      userId: tx.userId,
+      purchased: credits,
+      removed,
+      alreadySpent: credits - removed,
+      eventId,
+    });
+  } catch (err) {
+    await releasePaymentEvent(db, 'stripe', `clawback:${paymentIntentId}`);
+    throw err;
+  }
+};
+
 const recordTransaction = async (
   db: ReturnType<typeof getDb>,
   transaction: {
@@ -3114,12 +3177,16 @@ router.post('/webhook', webhookRateLimiter, async (req, res) => {
           console.log('ℹ️ Partial refund, access kept:', { chargeId: charge.id });
           break;
         }
+        // Crédito primeiro: só depende do banco, então uma falha na API do Stripe (revogação
+        // de produto) não impede a retirada.
+        await clawbackCreditsForPayment(db, charge.payment_intent, 'refund', event.id);
         await revokeProductForPayment(charge.payment_intent, 'refund', event.id);
         break;
       }
 
       case 'charge.dispute.created': {
         const dispute = event.data.object as Stripe.Dispute;
+        await clawbackCreditsForPayment(db, dispute.payment_intent, 'dispute', event.id);
         await revokeProductForPayment(dispute.payment_intent, 'dispute', event.id);
         break;
       }
