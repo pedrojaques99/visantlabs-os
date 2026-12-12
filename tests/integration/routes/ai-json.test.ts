@@ -240,6 +240,33 @@ describe('POST /api/ai/json', () => {
     expect(rec.clientId).toBeUndefined();
   });
 
+  it('token OAuth sem write não apaga nem cria chave de API (escopo vale na API inteira)', async () => {
+    const { user } = await createUser({ monthlyCredits: 20, creditsUsed: 0 });
+    const token = oauthToken(user.id, 'read generate');
+    const agent = await request();
+    const del = await agent
+      .delete('/api/brand-guidelines/000000000000000000000000')
+      .set('Authorization', `Bearer ${token}`);
+    expect(del.status).toBe(403);
+    expect(del.body.scope).toBe('write');
+    const key = await agent
+      .post('/api/api-keys/create')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ name: 'x', scopes: ['read', 'write', 'generate'] });
+    expect(key.status).toBe(403);
+  });
+
+  it('token OAuth com write cria chave só com os escopos que tem', async () => {
+    const { user } = await createUser({ monthlyCredits: 20, creditsUsed: 0 });
+    const agent = await request();
+    const res = await agent
+      .post('/api/api-keys/create')
+      .set('Authorization', `Bearer ${oauthToken(user.id, 'read write')}`)
+      .send({ name: 'x', scopes: ['read', 'write', 'generate'] });
+    expect(res.status).toBe(403);
+    expect(res.body.error_description).toContain('generate');
+  });
+
   it('prompt grande demais: 413 sem cobrar', async () => {
     const { user } = await createUser({ monthlyCredits: 20, creditsUsed: 0 });
     const res = await post(signTestToken({ userId: user.id, email: user.email }), {

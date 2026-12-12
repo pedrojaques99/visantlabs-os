@@ -58,7 +58,7 @@ export function oauthScopeDenial(
 ): { scope: string; message: string } | null {
   const path = (req.originalUrl || '').split('?')[0];
   const has = (s: string) => scopes.includes(s);
-  if (/^\/api\/api-keys(\/|$)/.test(path) && !has('write')) {
+  if (/^(\/api)?\/api-keys(\/|$)/.test(path) && !has('write')) {
     return { scope: 'write', message: 'Managing API keys needs the write scope.' };
   }
   const method = (req.method || 'GET').toUpperCase();
@@ -70,6 +70,40 @@ export function oauthScopeDenial(
   }
   return null;
 }
+
+/**
+ * Aplica `oauthScopeDenial` em toda a API, montado logo depois do limitador global
+ * (app.ts). Só age em token OAuth de acesso (aud = Labs) que abre a API; o resto passa
+ * e cai no `authenticate` de cada rota. O MCP tem escopo por ferramenta, fica de fora.
+ */
+export const enforceOAuthTokenScope = (req: Request, res: Response, next: NextFunction) => {
+  const auth = req.headers.authorization || '';
+  if (!/^Bearer\s+/i.test(auth)) return next();
+  const path = (req.originalUrl || '').split('?')[0];
+  if (/^(\/api)?\/mcp(\/|$)/.test(path)) return next();
+  let decoded: { sub?: string; aud?: string | string[]; scope?: string };
+  try {
+    decoded = jwt.verify(auth.replace(/^Bearer\s+/i, '').trim(), JWT_SECRET) as typeof decoded;
+  } catch {
+    return next();
+  }
+  const aud = decoded.aud;
+  const isLabsOAuth =
+    !!decoded.sub && (aud === MCP_ENDPOINT || (Array.isArray(aud) && aud.includes(MCP_ENDPOINT)));
+  if (!isLabsOAuth || isIdentityOnly(decoded.scope)) return next();
+  const scopes = decoded.scope ? decoded.scope.split(/\s+/).filter(Boolean) : [];
+  const denied = oauthScopeDenial(req, scopes);
+  if (!denied) return next();
+  res.setHeader(
+    'WWW-Authenticate',
+    `Bearer realm="Visant Labs", error="insufficient_scope", scope="${denied.scope}"`
+  );
+  return res.status(403).json({
+    error: 'insufficient_scope',
+    error_description: denied.message,
+    scope: denied.scope,
+  });
+};
 
 export const authenticate = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
@@ -135,18 +169,6 @@ export const authenticate = async (req: AuthRequest, res: Response, next: NextFu
         });
       }
       const scopes = decoded.scope ? decoded.scope.split(/\s+/).filter(Boolean) : [];
-      const denied = oauthScopeDenial(req, scopes);
-      if (denied) {
-        res.setHeader(
-          'WWW-Authenticate',
-          `Bearer realm="Visant Labs", error="insufficient_scope", scope="${denied.scope}"`
-        );
-        return res.status(403).json({
-          error: 'insufficient_scope',
-          error_description: denied.message,
-          scope: denied.scope,
-        });
-      }
       req.userId = decoded.sub;
       req.authMethod = 'oauth';
       req.authScopes = scopes;
