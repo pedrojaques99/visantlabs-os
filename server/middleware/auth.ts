@@ -45,6 +45,66 @@ const isTrustedInternalRequest = (req: Request): boolean => {
   );
 };
 
+/**
+ * Escopo do token OAuth vale pra API inteira, não só pras rotas com `requireScope`.
+ * - Chave de API é permanente e dá acesso fora do token: mexer nelas pede `write`, mesmo no GET.
+ * - Apagar/alterar (DELETE/PUT/PATCH) pede `write`.
+ * - POST pede `write` ou `generate` (gerar é POST).
+ * - Leitura (GET) passa com qualquer escopo de API.
+ */
+export function oauthScopeDenial(
+  req: Pick<Request, 'method' | 'originalUrl'>,
+  scopes: string[]
+): { scope: string; message: string } | null {
+  const path = (req.originalUrl || '').split('?')[0];
+  const has = (s: string) => scopes.includes(s);
+  if (/^(\/api)?\/api-keys(\/|$)/.test(path) && !has('write')) {
+    return { scope: 'write', message: 'Managing API keys needs the write scope.' };
+  }
+  const method = (req.method || 'GET').toUpperCase();
+  if ((method === 'DELETE' || method === 'PUT' || method === 'PATCH') && !has('write')) {
+    return { scope: 'write', message: 'This token cannot change or delete data (needs write).' };
+  }
+  if (method === 'POST' && !has('write') && !has('generate')) {
+    return { scope: 'write', message: 'This token is read-only (needs write or generate).' };
+  }
+  return null;
+}
+
+/**
+ * Aplica `oauthScopeDenial` em toda a API, montado logo depois do limitador global
+ * (app.ts). Só age em token OAuth de acesso (aud = Labs) que abre a API; o resto passa
+ * e cai no `authenticate` de cada rota. O MCP tem escopo por ferramenta, fica de fora.
+ */
+export const enforceOAuthTokenScope = (req: Request, res: Response, next: NextFunction) => {
+  const auth = req.headers.authorization || '';
+  if (!/^Bearer\s+/i.test(auth)) return next();
+  const path = (req.originalUrl || '').split('?')[0];
+  if (/^(\/api)?\/mcp(\/|$)/.test(path)) return next();
+  let decoded: { sub?: string; aud?: string | string[]; scope?: string };
+  try {
+    decoded = jwt.verify(auth.replace(/^Bearer\s+/i, '').trim(), JWT_SECRET) as typeof decoded;
+  } catch {
+    return next();
+  }
+  const aud = decoded.aud;
+  const isLabsOAuth =
+    !!decoded.sub && (aud === MCP_ENDPOINT || (Array.isArray(aud) && aud.includes(MCP_ENDPOINT)));
+  if (!isLabsOAuth || isIdentityOnly(decoded.scope)) return next();
+  const scopes = decoded.scope ? decoded.scope.split(/\s+/).filter(Boolean) : [];
+  const denied = oauthScopeDenial(req, scopes);
+  if (!denied) return next();
+  res.setHeader(
+    'WWW-Authenticate',
+    `Bearer realm="Visant Labs", error="insufficient_scope", scope="${denied.scope}"`
+  );
+  return res.status(403).json({
+    error: 'insufficient_scope',
+    error_description: denied.message,
+    scope: denied.scope,
+  });
+};
+
 export const authenticate = async (req: AuthRequest, res: Response, next: NextFunction) => {
   try {
     // Internal MCP calls: trust x-mcp-user-id header from localhost or internal network
@@ -108,9 +168,10 @@ export const authenticate = async (req: AuthRequest, res: Response, next: NextFu
           error_description: 'This token only grants sign-in (identity). It cannot call the API.',
         });
       }
+      const scopes = decoded.scope ? decoded.scope.split(/\s+/).filter(Boolean) : [];
       req.userId = decoded.sub;
       req.authMethod = 'oauth';
-      req.authScopes = decoded.scope ? decoded.scope.split(/\s+/).filter(Boolean) : [];
+      req.authScopes = scopes;
       if (typeof decoded.client_id === 'string') req.oauthClientId = decoded.client_id;
       return next();
     }

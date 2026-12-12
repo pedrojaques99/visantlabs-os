@@ -274,6 +274,26 @@ describe('Atlas → Board (escopo board, audiência e introspecção)', () => {
     expect(claims.scope).toBe('identity generate');
   });
 
+  it('a board token cannot read the profile on /oauth/userinfo', async () => {
+    const { tokens } = await atlasLogin('identity generate board');
+    const { body } = await boardToken(tokens.refresh_token);
+    const agent = await request();
+    const res = await agent.get('/oauth/userinfo').set('Authorization', bearer(body.access_token));
+    expect(res.status).toBe(401);
+  });
+
+  it('refresh with a resource needs the client_id (that path does not rotate)', async () => {
+    const { tokens } = await atlasLogin('identity generate board');
+    const agent = await request();
+    const res = await agent.post('/oauth/token').type('form').send({
+      grant_type: 'refresh_token',
+      refresh_token: tokens.refresh_token,
+      resource: BOARD_RESOURCE,
+    });
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('invalid_grant');
+  });
+
   it('a board-audience token is refused by the Labs API and the MCP', async () => {
     const { tokens } = await atlasLogin('identity generate board');
     const { body } = await boardToken(tokens.refresh_token);

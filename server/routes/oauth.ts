@@ -142,6 +142,16 @@ function redirectUriMatches(presented: string, stored: string): boolean {
  * client_id em forma de URL (Client ID Metadata Document): só https e host público por nome.
  * Sem isso, o servidor buscaria qualquer endereço, inclusive a rede interna (SSRF).
  */
+/**
+ * `board` abre as demandas da Visant: só app da casa pode pedir. App de fora que pede
+ * só isso fica com `identity` (login), nunca com acesso ao board.
+ */
+function scopesForClient(scopes: string[], clientId: string | undefined): string[] {
+  if (firstPartyClient(clientId)) return scopes;
+  const out = scopes.filter((s) => s !== 'board');
+  return out.length ? out : ['identity'];
+}
+
 function isClientIdUrl(clientId: string): boolean {
   try {
     const u = new URL(clientId);
@@ -456,7 +466,7 @@ router.get('/oauth/authorize', async (req, res) => {
     const userId = sessionUserIdFrom(rawToken);
 
     // Escopos pedidos (openid/profile/email viram identity). Sem scope: read write generate.
-    const resolvedScopes = resolveRequestedScopes(scope);
+    const resolvedScopes = scopesForClient(resolveRequestedScopes(scope), client_id);
 
     // Os mesmos parâmetros servem pro login voltar aqui e pro "trocar de conta".
     const authorizeUrl = `${BASE_URL}/oauth/authorize?${new URLSearchParams({
@@ -798,7 +808,16 @@ async function handleRefreshToken(req: express.Request, res: express.Response) {
 
     // resource = servidor de recurso (Board, Atlas): token só pra ele, sem girar o refresh.
     const rs = resourceServerFor(resource);
-    if (rs) return handleResourceServerToken(res, stored, rs, scope);
+    if (rs) {
+      // Esse caminho não gira o refresh, então exige o client_id certo (não é opcional aqui).
+      if (client_id !== stored.clientId) {
+        return res.status(400).json({
+          error: 'invalid_grant',
+          error_description: 'client_id is required and must match the refresh token',
+        });
+      }
+      return handleResourceServerToken(res, stored, rs, scope);
+    }
 
     // Rotate: delete old, create new
     await prisma.oAuthRefreshToken.delete({ where: { id: stored.id } });
@@ -1013,7 +1032,7 @@ router.post('/oauth/device/code', async (req, res) => {
       return res.status(400).json({ error: 'invalid_client' });
     }
 
-    const resolvedScopes = resolveRequestedScopes(scope);
+    const resolvedScopes = scopesForClient(resolveRequestedScopes(scope), client_id);
 
     const deviceCode = crypto.randomBytes(32).toString('hex');
     const userCode = generateUserCode();
@@ -1285,9 +1304,24 @@ router.get('/oauth/userinfo', userinfoLimiter, async (req, res) => {
 
   let sub: string | undefined;
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as { sub?: string; client_id?: string };
-    // Só token de acesso OAuth (emitido por /oauth/token) tem sub + client_id.
-    if (decoded.sub && decoded.client_id) sub = decoded.sub;
+    const decoded = jwt.verify(token, JWT_SECRET) as {
+      sub?: string;
+      client_id?: string;
+      aud?: string | string[];
+      scope?: string;
+    };
+    // Só token de acesso OAuth (emitido por /oauth/token) tem sub + client_id. Token de outro
+    // servidor (Board, Atlas) e token só de `board` não leem o perfil: precisa identity ou API.
+    const scopes = (decoded.scope || '').split(/\s+/).filter(Boolean);
+    const canReadProfile = scopes.some((sc) => sc !== 'board');
+    if (
+      decoded.sub &&
+      decoded.client_id &&
+      !isResourceServerAudience(decoded.aud) &&
+      canReadProfile
+    ) {
+      sub = decoded.sub;
+    }
   } catch {
     // inválido ou vencido
   }

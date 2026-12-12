@@ -105,6 +105,7 @@ import { trackMcpValidationFailures } from './mcp/mcp-tracking.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { SSEServerTransport } from '@modelcontextprotocol/sdk/server/sse.js';
 import { authenticateApiKey } from './middleware/apiKeyAuth.js';
+import { enforceOAuthTokenScope } from './middleware/auth.js';
 import jwt from 'jsonwebtoken';
 import { JWT_SECRET } from './utils/jwtSecret.js';
 import { flagEnabled } from './lib/featureFlags.js';
@@ -314,7 +315,8 @@ export function createApp() {
     },
   });
 
-  app.use(`${routePrefix}/`, globalApiLimiter);
+  // Escopo do token OAuth vale na API inteira (DELETE/PUT/PATCH pedem write etc.).
+  app.use(`${routePrefix}/`, globalApiLimiter, enforceOAuthTokenScope);
 
   // Webhooks need raw body — register BEFORE json parser
   app.use(`${routePrefix}/payments/webhook`, express.raw({ type: 'application/json' }));
