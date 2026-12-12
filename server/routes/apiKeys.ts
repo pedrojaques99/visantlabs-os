@@ -30,6 +30,17 @@ router.post('/create', authenticate, async (req: AuthRequest, res: Response) => 
       }
     }
 
+    // Chave criada por um app (token OAuth/API key) nunca passa do que esse app já pode.
+    if (req.authScopes) {
+      const beyond = resolvedScopes.filter((sc: string) => !req.authScopes!.includes(sc));
+      if (beyond.length) {
+        return res.status(403).json({
+          error: 'insufficient_scope',
+          error_description: `This token cannot grant scopes it does not have: ${beyond.join(', ')}`,
+        });
+      }
+    }
+
     // Validate expiresAt if provided
     let parsedExpiresAt: Date | undefined;
     if (expiresAt) {
