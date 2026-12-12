@@ -154,6 +154,7 @@ router.post(
       temperature: clampTemperature(temperature),
       operation: 'ai-json',
       feature: 'ai-json',
+      ...(req.oauthClientId ? { clientId: req.oauthClientId } : {}),
       ...(pinned ? { preferProvider: pinned, modelOverride: { [pinned]: requestedModel } } : {}),
     };
 

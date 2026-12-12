@@ -49,6 +49,8 @@ export interface MeteredContext {
   /** Nome curto do que está rodando, ex. 'brand-extract', 'mockup-generate'. */
   operation: string;
   userId?: string | null;
+  /** App OAuth que pediu (client_id do token), quando a chamada veio por OAuth. */
+  clientId?: string | null;
   feature?: FeatureType | string;
   surface?: GenerationSurface;
   apiKeySource?: 'user' | 'system';
@@ -104,6 +106,7 @@ export function recordAiUsage(
           operation: ctx.operation,
           cost,
           feature: ctx.feature ?? null,
+          ...(ctx.clientId ? { clientId: ctx.clientId } : {}),
           apiKeySource: ctx.apiKeySource ?? 'system',
           byok: ctx.apiKeySource === 'user',
           ...(ctx.brandGuidelineId ? { brandGuidelineId: ctx.brandGuidelineId } : {}),

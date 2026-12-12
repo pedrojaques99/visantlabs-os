@@ -226,6 +226,18 @@ describe('POST /api/ai/json', () => {
     providerCall.mockResolvedValueOnce(providerReply('{"name":"x"}'));
     const res = await post(oauthToken(user.id, 'read generate'));
     expect(res.status).toBe(200);
+    // O gasto fica marcado com o app que pediu (client_id do token).
+    const [rec] = await waitForUsage(user.id, 1);
+    expect(rec.clientId).toBe('visant-atlas');
+  });
+
+  it('sem OAuth: usage_record não leva clientId', async () => {
+    const { user } = await createUser({ monthlyCredits: 20, creditsUsed: 0 });
+    providerCall.mockResolvedValueOnce(providerReply('{"name":"x"}'));
+    const res = await post(signTestToken({ userId: user.id, email: user.email }));
+    expect(res.status).toBe(200);
+    const [rec] = await waitForUsage(user.id, 1);
+    expect(rec.clientId).toBeUndefined();
   });
 
   it('prompt grande demais: 413 sem cobrar', async () => {

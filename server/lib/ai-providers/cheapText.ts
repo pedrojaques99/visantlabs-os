@@ -215,6 +215,8 @@ export interface CheapTextOptions {
   operation?: string;
   /** Feature de negócio do gasto, pro relatório de custo. */
   feature?: string;
+  /** App OAuth que pediu (client_id do token). Vai pro usage_record. */
+  clientId?: string;
   /** Timeout por tentativa. Default 15s (texto) / 90s (com imagem). */
   timeoutMs?: number;
 }
@@ -470,6 +472,7 @@ export async function completeText(opts: CheapTextOptions): Promise<CheapTextRes
       operation: opts.operation ?? 'cheap-text',
       userId: opts.userId,
       feature: opts.feature,
+      clientId: opts.clientId,
       promptLength: opts.user.length,
       hasInputImage: needsVision,
     } as const;

@@ -18,6 +18,8 @@ export interface AuthRequest extends Request {
   authMethod?: AuthMethod;
   /** Scopes carried by a scoped credential (API key / OAuth token). */
   authScopes?: string[];
+  /** App OAuth que emitiu o token (client_id). Vai pro usage_record: de onde veio o gasto. */
+  oauthClientId?: string;
 }
 
 /**
@@ -72,6 +74,7 @@ export const authenticate = async (req: AuthRequest, res: Response, next: NextFu
       sub?: string;
       aud?: string | string[];
       scope?: string;
+      client_id?: string;
     };
 
     // Token emitido pra outro servidor de recurso (Board, Atlas…) só vale lá, nunca na API do Labs.
@@ -108,6 +111,7 @@ export const authenticate = async (req: AuthRequest, res: Response, next: NextFu
       req.userId = decoded.sub;
       req.authMethod = 'oauth';
       req.authScopes = decoded.scope ? decoded.scope.split(/\s+/).filter(Boolean) : [];
+      if (typeof decoded.client_id === 'string') req.oauthClientId = decoded.client_id;
       return next();
     }
 
@@ -187,6 +191,7 @@ export const optionalAuthenticate = async (
       sub?: string;
       aud?: string | string[];
       scope?: string;
+      client_id?: string;
     };
 
     // Token de outro servidor de recurso (Board, Atlas…) segue como anônimo aqui.
@@ -203,6 +208,7 @@ export const optionalAuthenticate = async (
       req.userId = decoded.sub;
       req.authMethod = 'oauth';
       req.authScopes = decoded.scope ? decoded.scope.split(/\s+/).filter(Boolean) : [];
+      if (typeof decoded.client_id === 'string') req.oauthClientId = decoded.client_id;
       return next();
     }
 
