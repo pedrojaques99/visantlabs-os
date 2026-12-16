@@ -1325,7 +1325,9 @@ export interface DescribeImageResult {
 
 export const describeImage = async (
   image: UploadedImage | string,
-  apiKey?: string
+  apiKey?: string,
+  /** O que o app já sabe da imagem (ex.: o Atlas manda o título e o projeto). Orienta a leitura, sem virar fato. */
+  context?: string
 ): Promise<DescribeImageResult> => {
   return withRetry(
     async () => {
@@ -1362,7 +1364,15 @@ Retorne em formato JSON:
 {
   "description": "A detailed visual description...",
   "title": "Um título descritivo"
-}`;
+}${
+        context
+          ? `
+
+Contexto informado pelo app (use para reconhecer o que a imagem é; confie no que você vê se não bater):
+${context}
+Na descrição, diga que tipo de peça é (ex.: livro, embalagem, cartaz, mockup, fotografia, ilustração), os materiais e as técnicas visíveis.`
+          : ''
+      }`;
 
       const parts: any[] = [
         {
