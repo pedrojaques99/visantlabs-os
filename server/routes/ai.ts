@@ -133,6 +133,9 @@ router.post(
   async (req: AuthRequest, res, next) => {
     try {
       const { image } = req.body;
+      // Opcional: o que o app já sabe da imagem (título, projeto). Limitado pra não virar prompt livre.
+      const context =
+        typeof req.body?.context === 'string' ? req.body.context.trim().slice(0, 500) : '';
 
       if (!image) {
         return res.status(400).json({ error: 'Image is required' });
@@ -154,11 +157,20 @@ router.post(
           ? imageInput
           : (imageInput as any).base64 || (imageInput as any).url
       );
-      const cacheKey = CacheKey.aiText('describe', req.userId!, imageHash);
+      const cacheKey = CacheKey.aiText(
+        'describe',
+        req.userId!,
+        context ? hashQuery(`${imageHash}:${context}`) : imageHash
+      );
       const cached = await redisClient.get(cacheKey).catch(() => null);
       if (cached) {
         console.log(`[Cache] HIT ai:describe:${imageHash.slice(0, 8)}`);
-        return res.json({ ...JSON.parse(cached), fromCache: true });
+        const { inputTokens: _i, outputTokens: _o, ...rest } = JSON.parse(cached);
+        return res.json({
+          ...rest,
+          fromCache: true,
+          usage: { inputTokens: 0, outputTokens: 0, credits: 0, model: GEMINI_MODELS.TEXT },
+        });
       }
 
       // Try to use user's API key first, fallback to system key
@@ -169,8 +181,8 @@ router.post(
         // User doesn't have API key, will use system key
       }
 
-      await chargeCredits(req.userId!, 1, { isUserApiKey: !!userApiKey });
-      const result = await describeImage(imageInput, userApiKey);
+      const charge = await chargeCredits(req.userId!, 1, { isUserApiKey: !!userApiKey });
+      const result = await describeImage(imageInput, userApiKey, context || undefined);
 
       // 💾 CACHE SET
       await redisClient
@@ -211,6 +223,13 @@ router.post(
       res.json({
         description: result.description,
         title: result.title,
+        // Mesmo formato do /api/ai/json: o app sabe o que gastou sem perguntar de novo.
+        usage: {
+          inputTokens: result.inputTokens ?? 0,
+          outputTokens: result.outputTokens ?? 0,
+          credits: charge.charged ? charge.creditsDeducted : 0,
+          model: GEMINI_MODELS.TEXT,
+        },
       });
     } catch (error: any) {
       console.error('Error describing image:', error);

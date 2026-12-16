@@ -677,6 +677,12 @@ export function generateOpenAPISpec(
                       mimeType: { type: 'string' },
                     },
                   },
+                  context: {
+                    type: 'string',
+                    maxLength: 500,
+                    description:
+                      'Optional: what the app already knows about the image (title, project). Guides the reading; the model still trusts what it sees.',
+                  },
                 },
                 required: ['image'],
               },
@@ -686,7 +692,23 @@ export function generateOpenAPISpec(
         responses: {
           200: {
             description: 'Image description / extracted prompt',
-            schema: { type: 'object', properties: { description: { type: 'string' } } },
+            schema: {
+              type: 'object',
+              properties: {
+                description: { type: 'string' },
+                title: { type: 'string' },
+                usage: {
+                  type: 'object',
+                  description: 'Same shape as /ai/json: tokens and the credits actually charged (0 on cache hit or admin).',
+                  properties: {
+                    inputTokens: { type: 'number' },
+                    outputTokens: { type: 'number' },
+                    credits: { type: 'number' },
+                    model: { type: 'string' },
+                  },
+                },
+              },
+            },
           },
         },
       },
