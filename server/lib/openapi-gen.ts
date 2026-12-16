@@ -699,7 +699,8 @@ export function generateOpenAPISpec(
                 title: { type: 'string' },
                 usage: {
                   type: 'object',
-                  description: 'Same shape as /ai/json: tokens and the credits actually charged (0 on cache hit or admin).',
+                  description:
+                    'Same shape as /ai/json: tokens and the credits actually charged (0 on cache hit or admin).',
                   properties: {
                     inputTokens: { type: 'number' },
                     outputTokens: { type: 'number' },
