@@ -37,12 +37,13 @@ Content-Type: application/json
 }
 ```
 
-| Campo         | Obrigatório | Regra                                                                                                                                |
-| ------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `prompt`      | sim         | texto, até 60.000 caracteres                                                                                                         |
-| `schema`      | sim         | objeto JSON Schema, até 20.000 caracteres serializado                                                                                |
-| `model`       | não         | `gemini-3-flash-preview`, `gemini-3.1-flash-lite`, `gemini-2.5-flash`, `gpt-4o-mini`, `gpt-4o`. Sem `model`, vale a cascata (abaixo) |
-| `temperature` | não         | número; preso entre 0 e 1. Padrão 0.2                                                                                                |
+| Campo         | Obrigatório | Regra                                                                                                                                                                                                                     |
+| ------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `prompt`      | sim         | texto, até 60.000 caracteres                                                                                                                                                                                              |
+| `schema`      | sim         | objeto JSON Schema, até 20.000 caracteres serializado                                                                                                                                                                     |
+| `model`       | não         | `gemini-3-flash-preview`, `gemini-3.1-flash-lite`, `gemini-2.5-flash`, `gpt-4o-mini`, `gpt-4o`. Sem `model`, vale a cascata (abaixo)                                                                                      |
+| `temperature` | não         | número; preso entre 0 e 1. Padrão 0.2                                                                                                                                                                                     |
+| `images`      | não         | até 4 imagens (base64 cru ou data URI, até 10.000.000 caracteres cada). Com imagem, só responde quem enxerga (Gemini, gpt-4o): o modelo lê a imagem e o prompt juntos. A reserva de crédito soma ~1.600 tokens por imagem |
 
 A lista de modelos mora em `TEXT_JSON_MODELS` (`src/constants/geminiModels.ts`).
 

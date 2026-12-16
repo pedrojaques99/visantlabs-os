@@ -44,6 +44,12 @@ const router = Router();
 
 export const AI_JSON_MAX_PROMPT_CHARS = 60_000;
 export const AI_JSON_MAX_SCHEMA_CHARS = 20_000;
+/** Imagens opcionais: a cascata só usa provider que enxerga (`supportsVision`). */
+export const AI_JSON_MAX_IMAGES = 4;
+/** Por imagem, em caracteres de base64 (~7,5 MB de arquivo). */
+export const AI_JSON_MAX_IMAGE_CHARS = 10_000_000;
+/** Teto de tokens por imagem na reserva de crédito (Gemini cobra 258 a ~1.300; folga pro gpt-4o). */
+const IMAGE_TOKENS_ESTIMATE = 1_600;
 const DEFAULT_TEMPERATURE = 0.2;
 /** Tentativas quando o modelo devolve algo que não é JSON (1 + 1 retentativa). */
 const MAX_ATTEMPTS = 2;
@@ -100,7 +106,7 @@ router.post(
   requireScope('generate'),
   aiJsonRateLimiter,
   async (req: AuthRequest, res: Response) => {
-    const { prompt, schema, model: requestedModel, temperature } = req.body ?? {};
+    const { prompt, schema, model: requestedModel, temperature, images } = req.body ?? {};
 
     // ── Validação ──────────────────────────────────────────────────────────
     if (typeof prompt !== 'string' || !prompt.trim()) {
@@ -128,6 +134,25 @@ router.post(
         maxChars: AI_JSON_MAX_SCHEMA_CHARS,
       });
     }
+    if (
+      images !== undefined &&
+      (!Array.isArray(images) ||
+        images.length > AI_JSON_MAX_IMAGES ||
+        images.some((i) => typeof i !== 'string' || !i.trim()))
+    ) {
+      return res.status(400).json({
+        error: 'invalid_request',
+        message: `images must be an array of up to ${AI_JSON_MAX_IMAGES} base64 strings or data URIs`,
+      });
+    }
+    if (Array.isArray(images) && images.some((i: string) => i.length > AI_JSON_MAX_IMAGE_CHARS)) {
+      return res.status(413).json({
+        error: 'image_too_large',
+        message: `each image must be under ${AI_JSON_MAX_IMAGE_CHARS} base64 characters`,
+        maxChars: AI_JSON_MAX_IMAGE_CHARS,
+      });
+    }
+    const imageList: string[] = Array.isArray(images) ? images : [];
     if (requestedModel !== undefined && !TEXT_JSON_MODELS.includes(requestedModel)) {
       return res.status(400).json({
         error: 'invalid_model',
@@ -154,12 +179,15 @@ router.post(
       temperature: clampTemperature(temperature),
       operation: 'ai-json',
       feature: 'ai-json',
+      ...(imageList.length ? { images: imageList } : {}),
       ...(req.oauthClientId ? { clientId: req.oauthClientId } : {}),
       ...(pinned ? { preferProvider: pinned, modelOverride: { [pinned]: requestedModel } } : {}),
     };
 
     // ── Reserva: pior caso estimado, limitado ao saldo; exige saldo >= 1 ──
-    const estInput = estimateTextTokens(prompt.length + schemaText.length + SYSTEM_PROMPT.length);
+    const estInput =
+      estimateTextTokens(prompt.length + schemaText.length + SYSTEM_PROMPT.length) +
+      imageList.length * IMAGE_TOKENS_ESTIMATE;
     const worstCostPerAttempt = Math.max(
       0,
       ...candidateModels(textOpts).map((m) =>
