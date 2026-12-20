@@ -36,6 +36,7 @@ interface DriveFile {
   id: string;
   name: string;
   size?: number;
+  md5?: string;
 }
 
 let driveClient: any = null;
@@ -141,7 +142,7 @@ export async function findFileByName(
 
   const res = await drive.files.list({
     q: `name = '${escaped}' and trashed = false`,
-    fields: 'files(id, name, size)',
+    fields: 'files(id, name, size, md5Checksum)',
     pageSize: 10,
     supportsAllDrives: true,
     includeItemsFromAllDrives: true,
@@ -151,6 +152,7 @@ export async function findFileByName(
     id: f.id,
     name: f.name,
     size: f.size ? parseInt(f.size, 10) : undefined,
+    md5: f.md5Checksum || undefined,
   }));
   if (!files.length) return null;
 
@@ -183,6 +185,16 @@ function safeCacheName(fileName: string): string {
     .replace(/[^\w.\- À-ɏ]+/g, '_')
     .replace(/\.\./g, '_')
     .replace(/^\./, '_');
+}
+
+/**
+ * Nome no cache = nome do PSD + versão do conteúdo. Trocar o arquivo no Drive
+ * mantendo o nome gera outra versão; a antiga sai pelo LRU.
+ */
+export function cacheNameFor(file: DriveFile): string {
+  const { name, ext } = path.parse(safeCacheName(file.name));
+  const version = file.md5 ? file.md5.slice(0, 12) : `${file.id}-${file.size ?? 0}`;
+  return `${name}.${version}${ext}`;
 }
 
 const activeDownloads = new Map<string, Promise<void>>();
@@ -250,12 +262,11 @@ export async function getCachedOrDownload(
   folderScope?: string[]
 ): Promise<string> {
   mkdirSync(CACHE_DIR, { recursive: true });
-  const cachePath = path.join(CACHE_DIR, safeCacheName(fileName));
-
   // Mesmo com cache hit, o escopo precisa valer — o arquivo pode ter sido
   // baixado antes por um user de tier maior.
   const file = await findFileByName(fileName, folderScope);
   if (!file) throw new Error(`PSD não encontrado (ou fora do seu acesso): ${fileName}`);
+  const cachePath = path.join(CACHE_DIR, cacheNameFor(file));
 
   if (existsSync(cachePath)) {
     // touch atime pro LRU
