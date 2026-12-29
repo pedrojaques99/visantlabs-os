@@ -1774,6 +1774,15 @@ router.post('/hubla', webhookRateLimiter, async (req, res) => {
         await connectToMongoDB();
         await registrarCompra(getDb(), c);
       },
+      notificarDono: async (aviso, chave) => {
+        const { avisarDono } = await import('../services/avisoDono.js');
+        if (aviso.tipo !== 'teste') {
+          const { claimPaymentEvent } = await import('../lib/paymentIdempotency.js');
+          await connectToMongoDB();
+          if (!(await claimPaymentEvent(getDb(), 'hubla', chave))) return;
+        }
+        await avisarDono(aviso);
+      },
       log: (level, msg, data) => console[level](msg, data ?? {}),
     }
   );
