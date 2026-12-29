@@ -21,6 +21,7 @@
 //   assinatura fica ativa ou é reativada), por isso a fatura.
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { extrairComprador, type CompraHubla } from './hublaCompras.js';
+import { dadosDaFatura, type AvisoVenda } from './avisoDono.js';
 
 /** Produto da Hubla → SKU do Labs. Só produto listado aqui libera acesso. */
 export const HUBLA_PRODUCT_SKUS: Record<string, string> = {
@@ -146,6 +147,8 @@ export interface HublaDeps {
   releaseAviso?: (subscriptionId: string) => Promise<void>;
   /** Guarda a compra inteira (hubla_compras): o suporte acha a pessoa por e-mail, nome, telefone ou id. Opcional; falha não desfaz nada. */
   recordPurchase?: (c: Omit<CompraHubla, 'createdAt' | 'updatedAt'>) => Promise<void>;
+  /** Conta pro dono que vendeu ou que alguém perdeu o acesso. `chave` evita aviso repetido no reenvio da Hubla. */
+  notificarDono?: (aviso: AvisoVenda, chave: string) => Promise<void>;
   log: (level: 'info' | 'warn' | 'error', msg: string, data?: Record<string, unknown>) => void;
 }
 
@@ -218,7 +221,22 @@ export async function handleHublaWebhook(
     return { status: 200, body: { ignored: 'product' } };
   }
   const alvo = isClub ? 'club' : sku;
+  const produto = (isClub ? CLUB_ACESSO : HUBLA_ACESSO[sku])?.titulo || event.product?.name || alvo;
+  const notificar = async (tipo: AvisoVenda['tipo']) => {
+    await deps
+      .notificarDono?.(
+        { tipo, produto, nome: extrairComprador(event).nome, ...dadosDaFatura(event) },
+        `aviso-dono:${tipo}:${subscriptionId}`
+      )
+      .catch((e) =>
+        deps.log('error', '[hubla] aviso pro dono falhou', {
+          ...ctx,
+          error: e instanceof Error ? e.message : String(e),
+        })
+      );
+  };
   if (sandbox) {
+    await notificar('teste');
     deps.log('info', '[hubla] teste recebido (sandbox), nada liberado', { ...ctx, sku: alvo });
     return { status: 200, body: { sandbox: true, sku: alvo } };
   }
@@ -380,7 +398,11 @@ export async function handleHublaWebhook(
   };
 
   try {
-    return isClub ? await handleClub() : await handleProduct(sku);
+    const r = isClub ? await handleClub() : await handleProduct(sku);
+    // Renovação do Club não é venda nova; compra ignorada ou sem e-mail também não.
+    if (r.status === 200 && isMember && !r.body.ignored)
+      await notificar(type === 'customer.member_added' ? 'venda' : 'saida');
+    return r;
   } catch (err) {
     if (deps.isRevokedError(err)) {
       // Compra já reembolsada (o "removido" chegou antes): não libera, e está certo.
