@@ -1,7 +1,7 @@
-// Aviso de venda e reembolso pro dono, num canal privado do Discord (28/12/2026).
-// O Club manda dúvida, travada e post pro mesmo canal (lib/emails/aviso-discord.ts).
-// Sem AVISOS_DISCORD_WEBHOOK não sai nada. Só primeiro nome e valor: e-mail,
-// telefone e CPF ficam na mesa de suporte.
+// Aviso de venda e reembolso pro dono (28/12/2026). Sai pelo Club, no mesmo
+// canal do Discord que recebe dúvida e travada. Só primeiro nome e valor:
+// e-mail, telefone e CPF ficam na mesa de suporte.
+import { CLUB_BASE_URL } from '../lib/mcp-constants.js';
 
 export interface AvisoVenda {
   tipo: 'venda' | 'saida' | 'teste';
@@ -42,30 +42,34 @@ export function dadosDaFatura(event: any): Pick<AvisoVenda, 'centavos' | 'moeda'
   };
 }
 
-export function textoDoAviso(a: AvisoVenda): string {
+export function linhaDoAviso(a: AvisoVenda): string {
   let valor: string | undefined;
   if (a.centavos !== undefined) {
     const n = (a.centavos / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 });
     valor = !a.moeda || a.moeda === 'BRL' ? `R$ ${n}` : `${a.moeda} ${n}`;
   }
-  const linha = [a.produto, a.nome?.trim().split(/\s+/)[0], valor, a.metodo]
-    .filter(Boolean)
-    .join(' · ');
-  return `**${TITULOS[a.tipo]}**\n${linha}`.slice(0, 1900);
+  return [a.produto, a.nome?.trim().split(/\s+/)[0], valor, a.metodo].filter(Boolean).join(' · ');
 }
 
-/** Nunca lança: aviso que falha não pode fazer a Hubla reenviar a compra. */
-export async function avisarDono(a: AvisoVenda): Promise<void> {
-  const url = process.env.AVISOS_DISCORD_WEBHOOK?.trim();
-  if (!url) return;
+/**
+ * Entrega o aviso ao Club (POST /api/avisos), que manda no Discord e no e-mail
+ * do dono. A chave é a que os dois já dividem. Nunca lança: aviso que falha não
+ * pode fazer a Hubla reenviar a compra.
+ */
+export async function avisarDono(a: AvisoVenda, f: typeof fetch = fetch): Promise<void> {
+  const segredo = process.env.EMAIL_MODELO_SECRET;
+  if (!segredo) {
+    console.warn('[aviso-dono] EMAIL_MODELO_SECRET ausente: aviso não saiu');
+    return;
+  }
   try {
-    const r = await fetch(url, {
+    const r = await f(`${CLUB_BASE_URL}/api/avisos`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ content: textoDoAviso(a), allowed_mentions: { parse: [] } }),
-      signal: AbortSignal.timeout(5000),
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${segredo}` },
+      body: JSON.stringify({ assunto: TITULOS[a.tipo], texto: linhaDoAviso(a) }),
+      signal: AbortSignal.timeout(8000),
     });
-    if (!r.ok) console.error('[aviso-dono] discord respondeu', r.status);
+    if (!r.ok) console.error('[aviso-dono] o Club respondeu', r.status);
   } catch (e) {
     console.error('[aviso-dono] falhou', e instanceof Error ? e.message : String(e));
   }
