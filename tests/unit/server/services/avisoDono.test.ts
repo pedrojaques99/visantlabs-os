@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { dadosDaFatura, textoDoAviso } from '../../../../server/services/avisoDono';
+import { avisarDono, dadosDaFatura, linhaDoAviso } from '../../../../server/services/avisoDono';
 import { handleHublaWebhook, type HublaDeps } from '../../../../server/services/hublaWebhook';
 
 const TOKEN = 'tok';
@@ -41,7 +41,7 @@ describe('aviso pro dono', () => {
     await manda('customer.member_added', d);
     const [aviso, chave] = (d.notificarDono as any).mock.calls[0];
     expect(chave).toBe('aviso-dono:venda:sub-1');
-    const t = textoDoAviso(aviso);
+    const t = linhaDoAviso(aviso);
     expect(t).toContain('IA Labs · Ana · R$ 260,25 · Pix');
     expect(t).not.toMatch(/exemplo|Lima|9999/);
   });
@@ -68,6 +68,18 @@ describe('aviso pro dono', () => {
   });
   it('sem valor no evento, o aviso sai sem inventar número', () => {
     expect(dadosDaFatura({ subscription: {} }).centavos).toBeUndefined();
-    expect(textoDoAviso({ tipo: 'venda', produto: 'X' })).not.toContain('R$');
+    expect(linhaDoAviso({ tipo: 'venda', produto: 'X' })).not.toContain('R$');
+  });
+  it('entrega ao Club com a chave dividida, e Club fora do ar não lança', async () => {
+    vi.stubEnv('EMAIL_MODELO_SECRET', 'segredo');
+    const f = vi.fn(async (_u: any, _i: any) => new Response('{}'));
+    await avisarDono({ tipo: 'venda', produto: 'IA Labs' }, f as any);
+    expect(String(f.mock.calls[0][0])).toMatch(/\/api\/avisos$/);
+    expect(f.mock.calls[0][1].headers.Authorization).toBe('Bearer segredo');
+    const fora = vi.fn(async () => {
+      throw new Error('fora');
+    });
+    await expect(avisarDono({ tipo: 'venda', produto: 'X' }, fora as any)).resolves.toBeUndefined();
+    vi.unstubAllEnvs();
   });
 });
